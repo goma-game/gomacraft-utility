@@ -38,7 +38,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *
  * <ol>
  *   <li>EMI の作業台のレシピのうち、材料が全部ネットワークか手持ちに在るものを選ぶ(AE2 自身の
- *       {@code CraftingTermMenu#findMissingIngredients}。端末の手元の写しを読むだけ)。</li>
+ *       {@code CraftingTermMenu#findMissingIngredients}。端末の手元の写しを読むだけ)。一覧の品は出来上がりの品から
+ *       レシピを探し({@link #tryStart})、EMI の欄(クラフト履歴・作れるもの・お気に入り)の項目は、先にその項目の
+ *       レシピで試す({@link #tryRecipe}。機能 {@code emi_ae_sidebar_craft})。</li>
  *   <li>AE2 自身のレシピ移し({@code CraftingHelper#performTransfer} = {@code FillCraftingGridFromRecipePacket})で枠へ
  *       材料を詰める。材料の運びと権限・接続の確かめは AE2 のサーバがする。枠に前から在った品は、AE2 がネットワークへ戻す
  *       (EMI の「+」で移すときと同じ)。詰めた時点で、そのレシピを EMI のクラフト履歴に足す({@link CraftHistory})。
@@ -60,7 +62,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *   </li>
  * </ol>
  *
- * <p>⚠ EMI の手持ち・「作れるレシピ」は使わない。レシピは押したときに 1 回だけ引く。
+ * <p>⚠ EMI の手持ち・「作れるレシピ」の答えは使わない(作れるかは押したときに AE2 の写しで確かめ直す)。レシピは
+ * 押したときに 1 回だけ引く。
  */
 public final class GridCraft {
     /** 枠を詰めてから出来上がりが出るまで・作った品がカーソルに届くまで待つ時間。 */
