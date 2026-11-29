@@ -41,7 +41,11 @@ public final class EmiArsFeatures {
                 feature(CRAFT_HISTORY, ARS_AND_EMI, context -> gomacraft.utility.emiars.client.ArsCraftHistory.init()),
                 // 検索は EMI に依らない(書見台の検索欄)
                 feature(ENGLISH_SEARCH, ARS,
-                        context -> gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH)));
+                        context -> {
+                            gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH);
+                            gomacraft.utility.Features.registry().onActiveChange(ENGLISH_SEARCH,
+                                    active -> gomacraft.utility.emiars.client.ArsEnglishSearch.clear());
+                        }));
     }
 
     /** どれも画面の機能(専用サーバでは off)。 */

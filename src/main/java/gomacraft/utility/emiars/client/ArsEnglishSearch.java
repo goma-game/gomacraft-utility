@@ -1,0 +1,56 @@
+package gomacraft.utility.emiars.client;
+
+import gomacraft.utility.search.client.EnglishNames;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+
+/**
+ * 保管の書見台の名前の検索に足す英語名(#97)。書見台は検索の文字が変わったときだけでなく、在庫の更新が届くたびにも全部の品を
+ * 検索し直すので、英語名を品の訳のキーごとに覚えて使い回す。
+ *
+ * <p>覚えるのは、名前が引数の無い訳のキーだけの品(ふつうの品の名前)。名前を付け替えた品・引数のある名前は、そのたびに作る。
+ * 英語の索引が読み直されたら({@link EnglishNames#generation})、覚えた分を捨てる。描画の糸だけが触る。
+ */
+public final class ArsEnglishSearch {
+    private static final int LIMIT = 16384;
+    /** 英語名の無いキーの答え(覚えておく値に null を使わない)。 */
+    private static final String NONE = "";
+    private static final Map<String, String> BY_KEY = new HashMap<>();
+    private static int generation = -1;
+
+    private ArsEnglishSearch() {
+    }
+
+    /** その名前の英語(作れない・表示の名前と同じなら null)。 */
+    public static String english(Component name, String shown) {
+        String english;
+        if (name.getContents() instanceof TranslatableContents translatable && translatable.getArgs().length == 0
+                && name.getSiblings().isEmpty()) {
+            int now = EnglishNames.generation();
+            if (now != generation) {
+                BY_KEY.clear();
+                generation = now;
+            }
+            english = BY_KEY.get(translatable.getKey());
+            if (english == null) {
+                if (BY_KEY.size() >= LIMIT) {
+                    BY_KEY.clear();
+                }
+                String made = EnglishNames.render(name);
+                english = made == null ? NONE : made;
+                BY_KEY.put(translatable.getKey(), english);
+            }
+        } else {
+            english = EnglishNames.render(name);
+        }
+        return english == null || english.isEmpty() || english.equals(shown) ? null : english;
+    }
+
+    /** 覚えた分を捨てる(機能を止めたとき)。 */
+    public static void clear() {
+        BY_KEY.clear();
+        generation = -1;
+    }
+}

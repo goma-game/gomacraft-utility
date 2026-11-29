@@ -30,7 +30,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  *
  * <p>取り出しは、書見台の中の品を Shift + クリックしたのと同じ(Ars Nouveau 自身の通信 {@code ClientSlotClick} の
  * {@code SHIFT_PULL}。1 スタックを持ち物へ、入らない分は書見台へ戻す)。サーバの側の確かめ(書見台を開いているか・届くか)は
- * Ars Nouveau がする。書見台には自動クラフトが無いので、在庫の無い品と、数を決めて作る操作(中クリック)は扱わず、EMI に渡す。
+ * Ars Nouveau がする。書見台の選んでいるタブに無い品は、その旨を知らせて止める(EMI には渡さない。Refined Storage の側と
+ * 同じ)。書見台には自動クラフトが無いので、数を決めて作る操作(中クリック)は扱わず、EMI に渡す。
  * ⚠ 書見台の作業台へ材料を並べる口は Ars Nouveau が EMI の統合で持つ(EMI のレシピの「+」)ので、ここでは作らない。
  */
 public final class ArsQuickTake {
