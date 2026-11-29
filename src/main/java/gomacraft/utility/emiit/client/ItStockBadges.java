@@ -207,6 +207,27 @@ public final class ItStockBadges {
         return null;
     }
 
+    /** 開いている端末の、その品の種類のタブと、そのタブで引く形の品(数は 1)。 */
+    record Target<T>(TerminalStorageTabIngredientComponentClient<T, ?> tab, T prototype) {
+    }
+
+    /** EMI の品を、開いている端末のタブで引く形にする(品・液体でない・写しがまだ無いなら null)。 */
+    static Target<?> targetOf(ContainerTerminalStorageBase<?> menu, EmiStack stack) {
+        Object key = stack.getKey();
+        if (key instanceof Item) {
+            TerminalStorageTabIngredientComponentClient<ItemStack, ?> tab = tabFor(menu, IngredientComponent.ITEMSTACK);
+            ItemStack item = stack.getItemStack();
+            return tab == null || item.isEmpty() ? null : new Target<>(tab, item.copyWithCount(1));
+        }
+        if (key instanceof Fluid fluid) {
+            TerminalStorageTabIngredientComponentClient<FluidStack, ?> tab = tabFor(menu, IngredientComponent.FLUIDSTACK);
+            DataComponentPatch patch = stack.getComponentChanges();
+            return tab == null ? null : new Target<>(tab, new FluidStack(fluid.builtInRegistryHolder(), 1,
+                    patch == null ? DataComponentPatch.EMPTY : patch));
+        }
+        return null;
+    }
+
     private static StockIndex.Stock lookup(EmiStack stack) {
         Object key = stack.getKey();
         if (key instanceof Item) {

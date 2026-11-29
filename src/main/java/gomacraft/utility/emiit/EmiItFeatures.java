@@ -18,7 +18,20 @@ public final class EmiItFeatures {
     /** EMI の一覧に、Integrated Terminals の端末が見せているネットワークの在庫数と「クラフト可」の印を出す(端末を開いている間だけ)。 */
     public static final String STOCK = "emi_it_stock";
 
+    /**
+     * EMI の一覧の品を、Integrated Terminals の端末を開いたまま 1 回の操作で手持ちへ(在れば取り出し、無ければクラフトの画面を
+     * 開く)。操作のキーは AE2・Refined Storage の側と共有し、開いている端末で分ける。
+     */
+    public static final String QUICK_CRAFT = "emi_it_quick_craft";
+
+    /** Integrated Terminals の作業台つきのタブの出力の欄を Shift + クリックしたときに、そのレシピを EMI のクラフト履歴に足す。 */
+    public static final String CRAFT_HISTORY = "emi_it_craft_history";
+
+    /** Integrated Terminals の端末の検索で、品の英語名でも引けるようにする(表示の言語が英語でないとき)。 */
+    public static final String ENGLISH_SEARCH = "it_english_search";
+
     /** 当てる先の版。Integrated Terminals は 1.11 の系列(内部のクラスを読むので、系列が変われば切る)、EMI は 1.1 の系列。 */
+    static final List<Requirement> IT = List.of(Requirement.of("integratedterminals", "[1.11,1.12)"));
     static final List<Requirement> IT_AND_EMI =
             List.of(Requirement.of("integratedterminals", "[1.11,1.12)"), Requirement.of("emi", "[1.1,1.2)"));
 
@@ -27,15 +40,28 @@ public final class EmiItFeatures {
 
     public static List<Feature> all() {
         // ⚠ init はラムダの中で呼ぶ(メソッド参照にすると、一覧を作る時点で画面のクラスを引く)
-        return List.of(feature(STOCK, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItStockBadges.init()));
+        return List.of(
+                feature(STOCK, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItStockBadges.init()),
+                feature(QUICK_CRAFT, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItQuickCraft.init(bus)),
+                feature(CRAFT_HISTORY, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItCraftHistory.init()),
+                // 検索は EMI に依らない(Integrated Terminals の端末の検索欄)
+                withContext(ENGLISH_SEARCH, IT, true, context -> {
+                    gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH);
+                    gomacraft.utility.emiit.client.ItEnglishSearch.init();
+                }));
     }
 
     private static Feature feature(String id, List<Requirement> requirements, boolean clientOnly,
             Consumer<IEventBus> init) {
+        return withContext(id, requirements, clientOnly, context -> init.accept(context.modBus()));
+    }
+
+    private static Feature withContext(String id, List<Requirement> requirements, boolean clientOnly,
+            Consumer<FeatureContext> init) {
         return new Feature() {
             @Override
             public void init(FeatureContext context) {
-                init.accept(context.modBus());
+                init.accept(context);
             }
 
             @Override

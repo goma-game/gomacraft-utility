@@ -14,25 +14,35 @@ class EmiItFeaturesTest {
                 FeatureConfig.parse(""), s -> { }, dedicatedServer).line();
     }
 
-    private static String expect(String stock) {
-        return "gomacraft_utility: features emi_it_stock=" + stock;
+    /** EMI が要る 3 つ(在庫・取り出し・履歴)と、EMI に依らない英語名の検索。 */
+    private static String expect(String withEmi, String search) {
+        return "gomacraft_utility: features emi_it_stock=" + withEmi + " emi_it_quick_craft=" + withEmi
+                + " emi_it_craft_history=" + withEmi + " it_english_search=" + search;
     }
 
     @Test
     void onForTheVersionsThePackRuns() {
-        assertEquals(expect("on"), line(Map.of("integratedterminals", "1.11.1", "emi", "1.1.24+1.21.1"), false));
+        assertEquals(expect("on", "on"),
+                line(Map.of("integratedterminals", "1.11.1", "emi", "1.1.24+1.21.1"), false));
     }
 
     @Test
     void offOnTheDedicatedServer() {
-        assertEquals(expect("off(client only)"),
+        assertEquals(expect("off(client only)", "off(client only)"),
                 line(Map.of("integratedterminals", "1.11.1", "emi", "1.1.24+1.21.1"), true));
     }
 
     @Test
+    void searchDoesNotNeedEmi() {
+        assertEquals(expect("off(mod missing: emi)", "on"), line(Map.of("integratedterminals", "1.11.1"), false));
+    }
+
+    @Test
     void offForOtherSeriesAndMissingMods() {
-        assertEquals(expect("off(mod missing: integratedterminals)"), line(Map.of("emi", "1.1.24+1.21.1"), false));
-        assertEquals(expect("off(version: integratedterminals 1.12.0 outside [1.11,1.12})"),
+        assertEquals(expect("off(mod missing: integratedterminals)", "off(mod missing: integratedterminals)"),
+                line(Map.of("emi", "1.1.24+1.21.1"), false));
+        String version = "off(version: integratedterminals 1.12.0 outside [1.11,1.12})";
+        assertEquals(expect(version, version),
                 line(Map.of("integratedterminals", "1.12.0", "emi", "1.1.24+1.21.1"), false));
     }
 }
