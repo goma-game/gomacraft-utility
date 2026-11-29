@@ -115,6 +115,8 @@
   "gomacraft_utility.feature.minecolonies_jei_filter_cache.tooltip": "JEI に出す MineColonies の職ごとのレシピ一覧づくりを軽量化します。",
   "gomacraft_utility.feature.botanypots_recipe_cache": "Botany Pots レシピ照合",
   "gomacraft_utility.feature.botanypots_recipe_cache.tooltip": "Botany Pots の植木鉢のレシピの照合を軽量化します。",
+  "gomacraft_utility.feature.emi_tag_ingredient_index": "EMI タグのまとめ",
+  "gomacraft_utility.feature.emi_tag_ingredient_index.tooltip": "EMI の読み込みで、レシピの材料をタグにまとめる処理を軽量化します。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクリーンショット撮影時のチャットに、Discord への投稿ボタンを表示します。",
   "key.gomacraft_utility.ae2_fill_search": "ホバー中のアイテムを AE2 検索欄に入力",
