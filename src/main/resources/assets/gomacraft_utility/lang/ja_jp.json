@@ -98,6 +98,8 @@
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "AE2 ターミナルのアイテム並べ替え処理を軽量化します。",
   "gomacraft_utility.feature.ae2_repo_update_batch": "AE2 更新バッチ処理",
   "gomacraft_utility.feature.ae2_repo_update_batch.tooltip": "在庫更新時の再ソートをまとめて実行し、処理を軽量化します。",
+  "gomacraft_utility.feature.ars_emi_enchantable_cache": "Ars EMI エンチャント一覧",
+  "gomacraft_utility.feature.ars_emi_enchantable_cache.tooltip": "EMI で Ars Nouveau のエンチャントのレシピに出す、エンチャントできるアイテムの一覧づくりを軽量化します。",
   "gomacraft_utility.feature.sophisticated_replaced_recipe_index": "Sophisticated EMI レシピ判定",
   "gomacraft_utility.feature.sophisticated_replaced_recipe_index.tooltip": "EMI で Sophisticated 系の Mod が置き換えるレシピの判定を軽量化します。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",

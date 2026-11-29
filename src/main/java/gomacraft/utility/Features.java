@@ -43,7 +43,7 @@ public final class Features {
 
     static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
 
-    private static FeatureRegistry registry;
+    private static volatile FeatureRegistry registry;
 
     private Features() {
     }
@@ -65,6 +65,8 @@ public final class Features {
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
+        // 段 3(重さ)。EMI の作り直しの中の Ars Nouveau の「エンチャントできる品」の一覧づくりを軽くする(#75)
+        features.add(new gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache());
         // 段 3(重さ)。EMI の作り直しの中の Sophisticated 系の「置き換えるレシピ」の判定を表から引く(#82)
         features.add(new gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex());
         // 段 4(スクショの Discord への投稿)
@@ -83,7 +85,13 @@ public final class Features {
         return features;
     }
 
-    public static synchronized FeatureRegistry registry() {
+    /** lock を取らずに読める(できた後は何百万回呼ばれても軽い)。作るのは最初の 1 回だけ lock の中。 */
+    public static FeatureRegistry registry() {
+        FeatureRegistry r = registry;
+        return r != null ? r : create();
+    }
+
+    private static synchronized FeatureRegistry create() {
         if (registry == null) {
             registry = boot();
         }
