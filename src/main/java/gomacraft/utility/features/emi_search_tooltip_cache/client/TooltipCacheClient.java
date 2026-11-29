@@ -307,6 +307,7 @@ public final class TooltipCacheClient {
             Map<String, String[]> fresh = new HashMap<>();
             Set<String> changed = new java.util.HashSet<>();
             Set<String> failed = new java.util.HashSet<>();
+            Set<String> wobbly = new java.util.HashSet<>();
             int checked = 0;
             for (Baked b : session.baked) {
                 if (!b.served) {
@@ -317,7 +318,17 @@ public final class TooltipCacheClient {
                 }
                 String[] lines;
                 try {
-                    lines = TooltipLines.capture(withoutModName(b.stack, b.stack.getTooltipText()));
+                    lines = freshLines(b.stack);
+                    if (!java.util.Arrays.equals(lines, b.lines)) {
+                        // 違ったら、もう 1 回作って確かめる。2 回で違えば、作るたびに変わる文(時刻・描画のスレッドとの
+                        // 取り合いで揺れる Mod の文 —— 訳の表を一時に差し替える Mod がある)なので、文は前回のまま置き、
+                        // 不安定の印だけ付ける
+                        String[] again = freshLines(b.stack);
+                        if (!java.util.Arrays.equals(lines, again)) {
+                            wobbly.add(b.stackKey);
+                            continue;
+                        }
+                    }
                 } catch (RuntimeException e) {
                     // EMI の焼き付けなら、この品はツールチップの木に入らない(EMI が例外を拾う)
                     failed.add(b.stackKey);
@@ -339,11 +350,12 @@ public final class TooltipCacheClient {
             }
             boolean many = changed.size() + failed.size() > Math.max(MANY_CHANGED, checked * MANY_CHANGED_RATIO);
             if (changed.isEmpty() && failed.isEmpty()) {
-                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品は全部同じ({} ms)", checked, millis);
+                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品は同じ(作るたびに変わる品 {})({} ms)",
+                        checked, wobbly.size(), millis);
             } else {
-                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品のうち {} 品が違い、{} 品が例外"
-                                + "({} ms)。検索の木を作り直す。{}。例: {}",
-                        checked, changed.size(), failed.size(), millis,
+                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品のうち {} 品が違い、{} 品が例外、"
+                                + "{} 品が作るたびに変わる({} ms)。検索の木を作り直す。{}。例: {}",
+                        checked, changed.size(), failed.size(), wobbly.size(), millis,
                         many ? "多いので、鍵に無い何か(設定・サーバのデータ)が変わったとみて全部を書き直す"
                                 : "違った品は以後作り置きにしない",
                         changed.stream().limit(5).toList());
@@ -351,8 +363,9 @@ public final class TooltipCacheClient {
             }
             boolean newStacks = session.baked.stream().anyMatch(b -> !b.served && b.stackKey != null
                     && !session.stored.containsKey(b.stackKey));
-            if (!changed.isEmpty() || !failed.isEmpty() || newStacks) {
+            if (!changed.isEmpty() || !failed.isEmpty() || !wobbly.isEmpty() || newStacks) {
                 Set<String> unstable = new java.util.HashSet<>(failed);
+                unstable.addAll(wobbly);
                 if (!many) {
                     unstable.addAll(changed);
                 }
@@ -396,6 +409,11 @@ public final class TooltipCacheClient {
                 }
             }));
         }
+    }
+
+    /** 突き合わせのための作り直し(EMI の焼き付けと同じく描画のスレッドの外で作るので、player は null で呼ばれる)。 */
+    private static String[] freshLines(EmiStack stack) {
+        return TooltipLines.capture(withoutModName(stack, stack.getTooltipText()));
     }
 
     /** EMI が焼き付けの外で足す Mod の名前の 1 行を取り除く(足されていなければそのまま)。 */
