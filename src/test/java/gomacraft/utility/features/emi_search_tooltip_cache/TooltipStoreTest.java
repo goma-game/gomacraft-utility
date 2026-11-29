@@ -117,6 +117,19 @@ class TooltipStoreTest {
             byte[] truncated = Arrays.copyOf(bytes, cut);
             assertThrows(IOException.class, () -> TooltipStore.decode(new ByteArrayInputStream(truncated)), "cut " + cut);
         }
+        // 1 バイトを変えた保存は、読めないか、元と同じ中身になる(違う中身を黙って返さない —— gzip の CRC まで読む)
+        TooltipStore.Snapshot original = TooltipStore.decode(new ByteArrayInputStream(bytes));
+        for (int at = 0; at < bytes.length; at++) {
+            byte[] flipped = bytes.clone();
+            flipped[at] ^= 0x10;
+            try {
+                TooltipStore.Snapshot read = TooltipStore.decode(new ByteArrayInputStream(flipped));
+                assertEquals(original.key(), read.key(), "flip " + at);
+                assertEquals(original.entries(), read.entries(), "flip " + at);
+            } catch (IOException expected) {
+                // 読めない: 捨てて作り直す側
+            }
+        }
         Random random = new Random(75);
         for (int i = 0; i < 50; i++) {
             byte[] noise = new byte[random.nextInt(4096)];

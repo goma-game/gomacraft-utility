@@ -236,6 +236,10 @@ public final class TooltipStore {
         if (in.readInt() != END) {
             throw new IOException("no end mark");
         }
+        // 終わりまで読む: gzip の検査の値(CRC)は、流れの終わりに届いたときにだけ確かめられる
+        if (in.read() != -1) {
+            throw new IOException("trailing data");
+        }
         return new Snapshot(key, entries);
     }
 

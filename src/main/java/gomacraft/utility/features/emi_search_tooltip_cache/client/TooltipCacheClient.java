@@ -5,12 +5,14 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.ItemEmiStack;
 import dev.emi.emi.config.EmiConfig;
 import dev.emi.emi.runtime.EmiReloadManager;
+import dev.emi.emi.screen.EmiScreenManager;
 import dev.emi.emi.search.EmiSearch;
 import dev.emi.emi.search.SearchStack;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
+import gomacraft.utility.features.emi_search_tooltip_cache.ModifierLog;
 import gomacraft.utility.features.emi_search_tooltip_cache.TooltipLines;
 import gomacraft.utility.features.emi_search_tooltip_cache.TooltipStore;
 import gomacraft.utility.features.emi_search_tooltip_cache.TooltipStore.Entry;
@@ -18,17 +20,21 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.searchtree.SuffixArray;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
@@ -56,10 +62,13 @@ import org.slf4j.LoggerFactory;
  * <p>流れ(どれも {@code EmiSearchBakeMixin} から呼ぶ):
  * <ol>
  *   <li>{@link #begin}(焼き付けの頭。EMI の読み込みのスレッド): 今の鍵を作り、保存を読み、鍵が同じなら品ごとの文を使える状態にする。</li>
- *   <li>{@link #lookup} / {@link #record}(品ごと): 作り置きが在れば渡す。無ければ EMI が作った文を覚える。</li>
- *   <li>{@link #finish}(焼き付けの終わり): 作り置きを 1 つも使わなかったなら、そのまま保存する。使ったなら、裏で突き合わせる
+ *   <li>{@link #lookup} / {@link #record}(品ごと): 作り置きが在れば渡す。無ければ EMI が作った文を、作っていた時刻と覚える。</li>
+ *   <li>{@link #finish}(焼き付けの終わり): 作り置きを 1 つも使わなかったなら保存する。使ったなら、裏で突き合わせる
  *       ({@link Checker})。</li>
  * </ol>
+ *
+ * <p>修飾キー(Shift・Ctrl・Alt)を押していたかもしれない間に作った文は、品ごとに外す({@link ModifierLog})。焼き付けで作った分は
+ * 保存しない(次の回にまた作る)。突き合わせで作った分は、キーが離れてから作り直す。
  */
 public final class TooltipCacheClient {
     static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
@@ -70,15 +79,18 @@ public final class TooltipCacheClient {
     static final double MANY_CHANGED_RATIO = 0.02;
     /** EMI の読み込みの終わりを待つ上限。 */
     private static final long WAIT_LOADED_MILLIS = 180_000L;
+    /** 修飾キーで外した品を作り直す回数の上限と、キーが離れているのを待つ時間。 */
+    private static final int MAX_ROUNDS = 8;
+    private static final long KEYS_UP_NANOS = 1_000_000_000L;
+    private static final long WAIT_KEYS_UP_MILLIS = 120_000L;
+    /** 品を作り終えた後、描画のスレッドの tick が 1 回は来るのを待つ上限(押していたかを決めるため)。 */
+    private static final long WAIT_OBSERVED_MILLIS = 3_000L;
 
     /** 焼き付けの回。新しい焼き付けが始まったら、前の回の突き合わせと保存は捨てる。 */
     private static final AtomicInteger GENERATION = new AtomicInteger();
     /** 今の焼き付けの回の状態(焼き付けの間だけ。EMI の読み込みのスレッドだけが触る)。 */
     private static volatile Session session;
-    /** 焼き付けか突き合わせの間に Shift・Ctrl・Alt が押された(描画のスレッドの tick で見る)。 */
-    private static volatile boolean modifierSeen;
-    /** 焼き付けか突き合わせが動いている(tick で修飾キーを見るか)。 */
-    private static volatile boolean watching;
+    private static final ModifierLog MODIFIERS = new ModifierLog();
     private static final Object WRITE_LOCK = new Object();
 
     private TooltipCacheClient() {
@@ -86,8 +98,9 @@ public final class TooltipCacheClient {
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class,
-                event -> Features.guard(ID, TooltipCacheClient::watchModifiers));
-        // 設定の画面で止めた: 今の回の作り置きを捨てる(突き合わせは自分で isOn を見て止まる)
+                event -> Features.guard(ID, () -> MODIFIERS.observe(System.nanoTime(),
+                        Screen.hasShiftDown() || Screen.hasControlDown() || Screen.hasAltDown())));
+        // 設定の画面で止めた・動かし直した: 今の回の作り置きを捨てる(突き合わせと保存は回が変わったのを見て止まる)
         Features.registry().onActiveChange(ID, active -> {
             session = null;
             GENERATION.incrementAndGet();
@@ -98,20 +111,12 @@ public final class TooltipCacheClient {
         return FMLPaths.GAMEDIR.get().resolve(GomacraftUtility.MOD_ID).resolve("emi_search_cache").resolve("tooltips.bin");
     }
 
-    private static void watchModifiers() {
-        if (watching && (Screen.hasShiftDown() || Screen.hasControlDown() || Screen.hasAltDown())) {
-            modifierSeen = true;
-        }
-    }
-
     // ---- 焼き付けの中(EMI の読み込みのスレッド) ----
 
     /** 焼き付けの頭。 */
     public static void begin() {
         int generation = GENERATION.incrementAndGet();
         session = null;
-        modifierSeen = false;
-        watching = true;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) {
@@ -138,7 +143,7 @@ public final class TooltipCacheClient {
             // 壊れた・形が違う保存は捨てて普通に作る(次の保存で上書きする)
             outcome = "保存を読めないので作り直す(" + FeatureRegistry.describe(e) + ")";
         }
-        session = new Session(generation, key, stored, level.registryAccess());
+        session = new Session(generation, key, stored, level.registryAccess(), mc.getConnection());
         LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {}(鍵と読み込み {} ms)", outcome,
                 (System.nanoTime() - start) / 1_000_000L);
     }
@@ -151,22 +156,22 @@ public final class TooltipCacheClient {
         }
         s.pendingStack = stack;
         s.pendingKey = null;
-        if (stack.getClass() != ItemEmiStack.class) {
-            // 品(アイテム)だけを作り置く。液体などは軽く、EMI のほかの型は形を知らない
-            return null;
+        String stackKey = null;
+        Entry entry = null;
+        // 品(アイテム)だけを作り置く。液体などは軽く、EMI のほかの型は形を知らない
+        if (stack.getClass() == ItemEmiStack.class) {
+            stackKey = stackKey(s, stack);
+            entry = stackKey == null ? null : s.stored.get(stackKey);
         }
-        String stackKey = stackKey(s, stack);
         s.pendingKey = stackKey;
-        if (stackKey == null) {
-            return null;
+        if (entry != null && !entry.unstable() && entry.lines() != null) {
+            s.baked.add(new Baked(stack, stackKey, entry.lines(), true, 0L, 0L));
+            s.served++;
+            return TooltipLines.serve(entry.lines());
         }
-        Entry entry = s.stored.get(stackKey);
-        if (entry == null || entry.unstable()) {
-            return null;
-        }
-        s.baked.add(new Baked(stack, stackKey, entry.lines(), true));
-        s.served++;
-        return TooltipLines.serve(entry.lines());
+        // EMI が作る。作り始めの時刻(修飾キーを押していたかを、品ごとに見るため)
+        s.pendingStart = System.nanoTime();
+        return null;
     }
 
     /** EMI が作った文を覚える(保存と、作り直しの検索の木のため)。 */
@@ -175,10 +180,13 @@ public final class TooltipCacheClient {
         if (s == null) {
             return;
         }
-        String stackKey = s.pendingStack == stack ? s.pendingKey : null;
+        long end = System.nanoTime();
+        boolean same = s.pendingStack == stack;
+        String stackKey = same ? s.pendingKey : null;
+        long start = same ? s.pendingStart : end;
         s.pendingStack = null;
         s.pendingKey = null;
-        s.baked.add(new Baked(stack, stackKey, TooltipLines.capture(tooltip), false));
+        s.baked.add(new Baked(stack, stackKey, TooltipLines.capture(tooltip), false, start, end));
     }
 
     /** 焼き付けの終わり。 */
@@ -186,18 +194,22 @@ public final class TooltipCacheClient {
         Session s = session;
         session = null;
         if (s == null || s.generation != GENERATION.get()) {
-            watching = false;
             return;
         }
         Set<EmiStack> baked = EmiSearch.bakedStacks;
+        long bakeEnd = System.nanoTime();
         if (s.served == 0) {
-            watching = false;
-            Map<String, Entry> entries = entries(s, Map.of(), Set.of());
-            startThread("save", () -> save(s, entries, "作り直した " + entries.size() + " 品"));
+            startThread("save", () -> {
+                if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get())) {
+                    return;
+                }
+                Map<String, Entry> entries = entries(s, Map.of(), Set.of());
+                save(s, entries, "作り直した " + entries.size() + " 品");
+            });
             return;
         }
         LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {} 品を読み直した。裏で突き合わせる", s.served);
-        startThread("check", () -> new Checker(s, baked).run());
+        startThread("check", () -> new Checker(s, baked).check());
     }
 
     private static void startThread(String what, Runnable body) {
@@ -207,10 +219,32 @@ public final class TooltipCacheClient {
         thread.start();
     }
 
+    /** {@code time} の後に描画のスレッドの tick が来るまで待つ(来なければ false。押していたかを決められない)。 */
+    private static boolean waitObserved(long time, BooleanSupplier stale) {
+        long deadline = System.currentTimeMillis() + WAIT_OBSERVED_MILLIS;
+        while (!MODIFIERS.observedAfter(time)) {
+            if (stale.getAsBoolean() || System.currentTimeMillis() > deadline || !sleep(50L)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     // ---- 保存 ----
 
     /**
-     * 保存する品の文。鍵の無い品(液体など・components を書き出せない品)は入れない。
+     * 保存する品の文。鍵の無い品(液体など・components を書き出せない品)と、修飾キーを押していたかもしれない間に
+     * 焼き付けで作った品は入れない(次の回にまた作る)。
      *
      * @param fresh    突き合わせで作り直した文(品の鍵 → 文)
      * @param unstable 不安定の印を付ける品の鍵
@@ -225,18 +259,16 @@ public final class TooltipCacheClient {
             if (unstable.contains(b.stackKey) || (before != null && before.unstable())) {
                 // 前から不安定な品は、鍵が同じ間は不安定のまま(鍵が変われば stored は空なので消える)
                 out.put(b.stackKey, Entry.unstableEntry());
-            } else {
-                out.put(b.stackKey, Entry.of(fresh.containsKey(b.stackKey) ? fresh.get(b.stackKey) : b.lines));
+            } else if (fresh.containsKey(b.stackKey)) {
+                out.put(b.stackKey, Entry.of(fresh.get(b.stackKey)));
+            } else if (b.served || !MODIFIERS.touched(b.start, b.end)) {
+                out.put(b.stackKey, Entry.of(b.lines));
             }
         }
         return out;
     }
 
     private static void save(Session s, Map<String, Entry> entries, String what) {
-        if (modifierSeen) {
-            LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 修飾キー(Shift・Ctrl・Alt)が押されていたので保存しない");
-            return;
-        }
         synchronized (WRITE_LOCK) {
             if (s.generation != GENERATION.get() || !Features.registry().isOn(ID)) {
                 return;
@@ -263,10 +295,17 @@ public final class TooltipCacheClient {
     /**
      * 作り置きから渡した品の文を作り直して突き合わせる。違えば検索の木のツールチップの部分を作り直して差し替え、保存を書き直す。
      *
-     * <p>⚠ EMI の {@code ItemStackMixin} は、焼き付けの外では、ツールチップの終わりに Mod の名前の行を足す
-     * ({@code appendItemModId} と {@code appendModId} が入のとき)。焼き付けは足さないよう全体の旗を切るが、ここで旗を切ると
-     * 遊んでいる人のツールチップからも Mod の名前が消えるので、旗には触らず、足された 1 行を取り除いてから比べる
-     * ({@link #withoutModName})。
+     * <ul>
+     *   <li>⚠ EMI の {@code ItemStackMixin} は、焼き付けの外では、ツールチップの終わりに Mod の名前の行を足す
+     *       ({@code appendItemModId} と {@code appendModId} が入のとき)。焼き付けは足さないよう全体の旗を切るが、ここで旗を
+     *       切ると遊んでいる人のツールチップからも Mod の名前が消えるので、旗には触らず、足された 1 行を取り除いてから比べる
+     *       ({@link #withoutModName})。</li>
+     *   <li>違った品は、もう 1 回作って確かめる。2 回で違えば、作るたびに変わる文(時刻・描画のスレッドとの取り合いで揺れる
+     *       Mod の文 —— 訳の表を一時に切り替える Mod がある)なので、文は前回のまま置き、不安定の印だけ付ける。</li>
+     *   <li>修飾キーを押していたかもしれない間に作った品は、キーが離れてから作り直す(回数に上限。残りは確かめずに前回の文のまま)。</li>
+     *   <li>ワールドから抜けた・EMI が読み込み直し始めた・機能を止めたら、何も変えずにやめる(抜けた後は品の文を作れず、
+     *       例外を「品の不具合」と取り違えるので)。</li>
+     * </ul>
      */
     private static final class Checker {
         private final Session session;
@@ -278,84 +317,70 @@ public final class TooltipCacheClient {
         }
 
         private boolean stale() {
+            Minecraft mc = Minecraft.getInstance();
             return session.generation != GENERATION.get() || EmiSearch.bakedStacks != baked
-                    || !Features.registry().isOn(ID);
+                    || mc.level == null || mc.getConnection() != session.connection
+                    || !EmiReloadManager.isLoaded() || !Features.registry().isOn(ID);
         }
 
-        void run() {
-            try {
-                check();
-            } finally {
-                watching = false;
-            }
-        }
-
-        private void check() {
+        void check() {
             long deadline = System.currentTimeMillis() + WAIT_LOADED_MILLIS;
             while (!EmiReloadManager.isLoaded()) {
-                if (stale() || System.currentTimeMillis() > deadline) {
-                    return;
-                }
-                try {
-                    Thread.sleep(200L);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+                if (session.generation != GENERATION.get() || System.currentTimeMillis() > deadline || !sleep(200L)) {
                     return;
                 }
             }
             long start = System.nanoTime();
             Map<String, String[]> fresh = new HashMap<>();
-            Set<String> changed = new java.util.HashSet<>();
-            Set<String> failed = new java.util.HashSet<>();
-            Set<String> wobbly = new java.util.HashSet<>();
-            int checked = 0;
-            for (Baked b : session.baked) {
-                if (!b.served) {
-                    continue;
-                }
-                if ((checked++ & 255) == 0 && stale()) {
+            Set<String> changed = new HashSet<>();
+            Set<String> failed = new HashSet<>();
+            Set<String> wobbly = new HashSet<>();
+            List<Baked> queue = session.baked.stream().filter(Baked::served).toList();
+            int checked = queue.size();
+            int rounds = 0;
+            while (!queue.isEmpty() && rounds++ < MAX_ROUNDS) {
+                if (rounds > 1 && !waitKeysUp()) {
                     return;
                 }
-                String[] lines;
-                try {
-                    lines = freshLines(b.stack);
-                    if (!java.util.Arrays.equals(lines, b.lines)) {
-                        // 違ったら、もう 1 回作って確かめる。2 回で違えば、作るたびに変わる文(時刻・描画のスレッドとの
-                        // 取り合いで揺れる Mod の文 —— 訳の表を一時に差し替える Mod がある)なので、文は前回のまま置き、
-                        // 不安定の印だけ付ける
-                        String[] again = freshLines(b.stack);
-                        if (!java.util.Arrays.equals(lines, again)) {
-                            wobbly.add(b.stackKey);
-                            continue;
-                        }
+                List<Result> results = new ArrayList<>(queue.size());
+                int n = 0;
+                for (Baked b : queue) {
+                    if ((n++ & 255) == 0 && stale()) {
+                        return;
                     }
-                } catch (RuntimeException e) {
-                    // EMI の焼き付けなら、この品はツールチップの木に入らない(EMI が例外を拾う)
-                    failed.add(b.stackKey);
-                    continue;
+                    results.add(generate(b));
                 }
-                if (!java.util.Arrays.equals(lines, b.lines)) {
-                    changed.add(b.stackKey);
-                    fresh.put(b.stackKey, lines);
+                long last = System.nanoTime();
+                if (stale() || !waitObserved(last, this::stale)) {
+                    return;
                 }
+                List<Baked> retry = new ArrayList<>();
+                for (Result r : results) {
+                    if (MODIFIERS.touched(r.start, r.end)) {
+                        retry.add(r.baked);
+                    } else if (r.failed) {
+                        failed.add(r.baked.stackKey);
+                    } else if (!Arrays.equals(r.first, r.second)) {
+                        wobbly.add(r.baked.stackKey);
+                    } else if (!Arrays.equals(r.first, r.baked.lines)) {
+                        changed.add(r.baked.stackKey);
+                        fresh.put(r.baked.stackKey, r.first);
+                    }
+                }
+                queue = retry;
             }
             if (stale()) {
                 return;
             }
             long millis = (System.nanoTime() - start) / 1_000_000L;
-            if (modifierSeen) {
-                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせの間に修飾キーが押されたので、結果を使わない({} ms)",
-                        millis);
-                return;
-            }
             boolean many = changed.size() + failed.size() > Math.max(MANY_CHANGED, checked * MANY_CHANGED_RATIO);
             if (changed.isEmpty() && failed.isEmpty()) {
-                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品は同じ(作るたびに変わる品 {})({} ms)",
-                        checked, wobbly.size(), millis);
+                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品は同じ(作るたびに変わる品 {}、"
+                        + "修飾キーで確かめられなかった品 {})({} ms)", checked, wobbly.size(), queue.size(), millis);
             } else {
                 LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 突き合わせた {} 品のうち {} 品が違い、{} 品が例外、"
-                                + "{} 品が作るたびに変わる({} ms)。検索の木を作り直す。{}。例: {}",
-                        checked, changed.size(), failed.size(), wobbly.size(), millis,
+                                + "{} 品が作るたびに変わる、{} 品は修飾キーで確かめられなかった({} ms)。検索の木を作り直す。{}。例: {}",
+                        checked, changed.size(), failed.size(), wobbly.size(), queue.size(), millis,
                         many ? "多いので、鍵に無い何か(設定・サーバのデータ)が変わったとみて全部を書き直す"
                                 : "違った品は以後作り置きにしない",
                         changed.stream().limit(5).toList());
@@ -364,19 +389,35 @@ public final class TooltipCacheClient {
             boolean newStacks = session.baked.stream().anyMatch(b -> !b.served && b.stackKey != null
                     && !session.stored.containsKey(b.stackKey));
             if (!changed.isEmpty() || !failed.isEmpty() || !wobbly.isEmpty() || newStacks) {
-                Set<String> unstable = new java.util.HashSet<>(failed);
+                Set<String> unstable = new HashSet<>(failed);
                 unstable.addAll(wobbly);
                 if (!many) {
                     unstable.addAll(changed);
                 }
-                Map<String, Entry> entries = entries(session, fresh, unstable);
-                if (many) {
-                    // 鍵に無い何かが変わった: 品の不安定の印は付けず、作り直した文で全部を書き直す
-                    for (String k : failed) {
-                        entries.remove(k);
-                    }
+                save(session, entries(session, fresh, unstable), "突き合わせの後");
+            }
+        }
+
+        /** 修飾キーが {@link #KEYS_UP_NANOS} の間離れているのを待つ(待ちきれない・回が変わったら false)。 */
+        private boolean waitKeysUp() {
+            long deadline = System.currentTimeMillis() + WAIT_KEYS_UP_MILLIS;
+            while (MODIFIERS.downNow() || System.nanoTime() - MODIFIERS.lastTouched() < KEYS_UP_NANOS) {
+                if (stale() || System.currentTimeMillis() > deadline || !sleep(200L)) {
+                    return false;
                 }
-                save(session, entries, "突き合わせの後 " + entries.size() + " 品");
+            }
+            return true;
+        }
+
+        private Result generate(Baked b) {
+            long t0 = System.nanoTime();
+            try {
+                String[] first = freshLines(b.stack);
+                String[] second = Arrays.equals(first, b.lines) ? first : freshLines(b.stack);
+                return new Result(b, first, second, false, t0, System.nanoTime());
+            } catch (RuntimeException e) {
+                // EMI の焼き付けなら、この品はツールチップの木に入らない(EMI が例外を拾う)。抜けた後の例外は stale() が見る
+                return new Result(b, null, null, true, t0, System.nanoTime());
             }
         }
 
@@ -385,7 +426,7 @@ public final class TooltipCacheClient {
             SuffixArray<SearchStack> tooltips = new SuffixArray<>();
             for (Baked b : session.baked) {
                 String[] lines = b.lines;
-                if (b.served && b.stackKey != null) {
+                if (b.served) {
                     if (failed.contains(b.stackKey)) {
                         continue;
                     }
@@ -402,13 +443,20 @@ public final class TooltipCacheClient {
             }
             tooltips.generate();
             Minecraft.getInstance().execute(() -> Features.guard(ID, () -> {
-                if (EmiSearch.bakedStacks == baked && session.generation == GENERATION.get()) {
+                if (!stale()) {
                     EmiSearch.tooltips = tooltips;
-                    // 今の検索語の結果は、木を引いた時点で決まるので、引き直す
-                    EmiSearch.update();
+                    // 今の検索語の結果は、木を引いた時点で決まるので引き直す(空の検索語はツールチップを引かないので、ページを動かさない)
+                    var search = EmiScreenManager.search;
+                    if (search != null && !search.getValue().isEmpty()) {
+                        EmiSearch.update();
+                    }
                 }
             }));
         }
+    }
+
+    /** 突き合わせの 1 品の結果。 */
+    private record Result(Baked baked, String[] first, String[] second, boolean failed, long start, long end) {
     }
 
     /** 突き合わせのための作り直し(EMI の焼き付けと同じく描画のスレッドの外で作るので、player は null で呼ばれる)。 */
@@ -439,7 +487,11 @@ public final class TooltipCacheClient {
 
     /**
      * 今の鍵(文を変えうるものの名前 → 値)。1 つでも違えば作り置きを使わない。足すのはここだけ(名前は保存に書かれ、
-     * 外れたときにログに出る)。
+     * 外れたときにログに出る)。数えて 0 になるはずの無いもの(訳・登録)が 0 なら、取れなかったとみて毎回違う値にする
+     * (取れないまま同じ値になり、変わったのに気付かない形にしない)。
+     *
+     * <p>鍵に入れないもの: 設定のフォルダ(検索の履歴・統計など、遊ぶたびに書き換わるファイルがあり、入れると毎回外れる)・
+     * KubeJS のスクリプト・Mod が独自に同期するデータ。これらの変化は、裏の突き合わせが見つけて直す。
      */
     static Map<String, String> currentKey(Minecraft mc, ClientLevel level) {
         Map<String, String> key = new LinkedHashMap<>();
@@ -452,18 +504,28 @@ public final class TooltipCacheClient {
         key.put("mod_files", TooltipStore.fingerprint(ModList.get().getModFiles().stream()
                 .map(f -> describeFile(f.getFile().getFilePath()))));
         key.put("language", mc.getLanguageManager().getSelected());
-        // 訳の中身(資源のパック・Mod・KubeJS の訳を全部含む、読み込まれた後の表)
-        key.put("translations", TooltipStore.fingerprint(Language.getInstance().getLanguageData().entrySet().stream()
-                .map(e -> e.getKey() + "\u0000" + e.getValue())));
+        // 訳の中身(資源のパック・Mod・KubeJS の訳を含む、読み込まれた後の表)と、表を包む Mod の有無
+        Language language = Language.getInstance();
+        key.put("translations", nonEmpty(language.getClass().getName() + " " + TooltipStore.fingerprint(
+                language.getLanguageData().entrySet().stream().map(e -> e.getKey() + "\u0000" + e.getValue()))));
         key.put("resource_packs", String.join("\n", mc.getResourcePackRepository().getSelectedIds()));
+        // 同じ名前のまま中身を差し替えた資源のパックにも気付くよう、フォルダの中の名前・大きさ・更新の時刻も
+        key.put("resource_pack_files", resourcePackFiles());
         key.put("server", TooltipStore.digest(serverIdentity(mc)));
         RegistryAccess access = level.registryAccess();
-        key.put("registries", TooltipStore.fingerprint(access.registries()
-                .flatMap(e -> e.value().keySet().stream().map(id -> e.key().location() + " " + id))));
+        key.put("registries", nonEmpty(TooltipStore.fingerprint(access.registries()
+                .flatMap(e -> e.value().keySet().stream().map(id -> e.key().location() + " " + id)))));
         key.put("tags", TooltipStore.fingerprint(access.registries().flatMap(e -> tagLines(e.value()))));
         key.put("recipes", TooltipStore.fingerprint(level.getRecipeManager().getRecipes().stream()
                 .map(r -> r.id().toString())));
         return key;
+    }
+
+    /** 指紋が 0 個のものなら、取れなかったとみて毎回違う値にする。 */
+    private static String nonEmpty(String fingerprint) {
+        return fingerprint.contains(" 0:") || fingerprint.startsWith("0:")
+                ? "unavailable " + System.nanoTime()
+                : fingerprint;
     }
 
     private static <T> Stream<String> tagLines(Registry<T> registry) {
@@ -473,6 +535,18 @@ public final class TooltipCacheClient {
             String tag = name + " #" + pair.getFirst().location();
             return set.stream().map(h -> tag + " " + h.unwrapKey().map(k -> k.location().toString()).orElse("?"));
         });
+    }
+
+    private static String resourcePackFiles() {
+        Path dir = FMLPaths.GAMEDIR.get().resolve("resourcepacks");
+        if (!Files.isDirectory(dir)) {
+            return "none";
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            return TooltipStore.fingerprint(files.map(TooltipCacheClient::describeFile).toList().stream());
+        } catch (IOException | RuntimeException e) {
+            return "unavailable " + System.nanoTime();
+        }
     }
 
     private static String describeFile(Path path) {
@@ -513,8 +587,12 @@ public final class TooltipCacheClient {
 
     // ---- 状態 ----
 
-    /** 焼き付けで EMI に渡した文(作り置きから渡したか、EMI が作ったか)。並びは焼き付けの並び。 */
-    private record Baked(EmiStack stack, String stackKey, String[] lines, boolean served) {
+    /**
+     * 焼き付けで EMI に渡した文。並びは焼き付けの並び。
+     *
+     * @param served 作り置きから渡したか(false なら EMI が作り、{@code start}〜{@code end} がその時刻)
+     */
+    private record Baked(EmiStack stack, String stackKey, String[] lines, boolean served, long start, long end) {
     }
 
     private static final class Session {
@@ -522,17 +600,21 @@ public final class TooltipCacheClient {
         final Map<String, String> key;
         final Map<String, Entry> stored;
         final RegistryOps<Tag> ops;
+        final ClientPacketListener connection;
         final List<Baked> baked = new ArrayList<>();
         int served;
-        /** {@link #lookup} が鍵を作った品(続く {@link #record} が同じ品なら使う)。 */
+        /** {@link #lookup} が見た品(続く {@link #record} が同じ品なら、その鍵と作り始めの時刻を使う)。 */
         EmiStack pendingStack;
         String pendingKey;
+        long pendingStart;
 
-        Session(int generation, Map<String, String> key, Map<String, Entry> stored, RegistryAccess access) {
+        Session(int generation, Map<String, String> key, Map<String, Entry> stored, RegistryAccess access,
+                ClientPacketListener connection) {
             this.generation = generation;
             this.key = key;
             this.stored = stored;
             this.ops = access.createSerializationContext(NbtOps.INSTANCE);
+            this.connection = connection;
         }
     }
 }
