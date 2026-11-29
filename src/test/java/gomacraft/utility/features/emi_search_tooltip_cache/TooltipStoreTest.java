@@ -47,6 +47,7 @@ class TooltipStoreTest {
         key.put("language", "ja_jp");
         key.put("translations", "10:123");
         key.put("resource_packs", "vanilla\nmod_resources");
+        key.put("resource_pack_files", "2:abc");
         key.put("server", "aa");
         key.put("registries", "5:x");
         key.put("tags", "5:y");
@@ -72,6 +73,16 @@ class TooltipStoreTest {
             assertEquals(List.of(name), TooltipStore.mismatches(sampleKey(), missing), "抜け: " + name);
             assertEquals(List.of(name), TooltipStore.mismatches(missing, sampleKey()), "足し: " + name);
         }
+    }
+
+    @Test
+    void oversizeEntriesDoNotFit() {
+        assertTrue(TooltipStore.fits("a#1", null));
+        assertTrue(TooltipStore.fits("a#1", new String[] {"x"}));
+        assertFalse(TooltipStore.fits("a#1", new String[TooltipStore.MAX_LINES + 1]));
+        String big = "あ".repeat(TooltipStore.MAX_STRING_BYTES / 3 + 1);
+        assertFalse(TooltipStore.fits("a#1", new String[] {big}));
+        assertFalse(TooltipStore.fits(big, null));
     }
 
     @Test

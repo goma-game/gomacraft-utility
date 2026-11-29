@@ -92,6 +92,30 @@ public final class TooltipStore {
     public record Snapshot(Map<String, String> key, Map<String, Entry> entries) {
     }
 
+    /** 保存の上限に収まるか(収まらない品は保存しない。1 品のために全体の保存を止めない)。 */
+    public static boolean fits(String stackKey, String[] lines) {
+        if (utf8Length(stackKey) > MAX_STRING_BYTES) {
+            return false;
+        }
+        if (lines == null) {
+            return true;
+        }
+        if (lines.length > MAX_LINES) {
+            return false;
+        }
+        for (String line : lines) {
+            if (utf8Length(line) > MAX_STRING_BYTES) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int utf8Length(String s) {
+        // 1 文字は UTF-8 で 3 バイトまで(サロゲートの対は 2 文字で 4 バイト)。長さで足りる間は数えない
+        return s.length() * 3 <= MAX_STRING_BYTES ? s.length() : s.getBytes(StandardCharsets.UTF_8).length;
+    }
+
     /** 鍵の違う名前(違う値・片方にしか無い名前)。空なら同じ。 */
     public static List<String> mismatches(Map<String, String> stored, Map<String, String> current) {
         List<String> out = new ArrayList<>();

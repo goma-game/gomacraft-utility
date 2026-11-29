@@ -200,7 +200,7 @@ public final class TooltipCacheClient {
         long bakeEnd = System.nanoTime();
         if (s.served == 0) {
             startThread("save", () -> {
-                if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get())) {
+                if (!resolveBakeTaint(s, bakeEnd)) {
                     return;
                 }
                 Map<String, Entry> entries = entries(s, Map.of(), Set.of());
@@ -209,7 +209,27 @@ public final class TooltipCacheClient {
             return;
         }
         LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {} 品を読み直した。裏で突き合わせる", s.served);
-        startThread("check", () -> new Checker(s, baked).check());
+        startThread("check", () -> {
+            if (resolveBakeTaint(s, bakeEnd)) {
+                new Checker(s, baked).check();
+            }
+        });
+    }
+
+    /**
+     * 焼き付けで EMI が作った品のうち、修飾キーを押していたかもしれない間に作った品を決めて覚える(焼き付けの後の tick を
+     * 待ってから。区間の記録は古いものから捨てるので、保存の時まで待たずに、ここで 1 回だけ決める)。
+     */
+    private static boolean resolveBakeTaint(Session s, long bakeEnd) {
+        if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get())) {
+            return false;
+        }
+        for (Baked b : s.baked) {
+            if (!b.served && MODIFIERS.touched(b.start, b.end)) {
+                s.bakeTainted.add(b);
+            }
+        }
+        return true;
     }
 
     private static void startThread(String what, Runnable body) {
@@ -255,13 +275,18 @@ public final class TooltipCacheClient {
             if (b.stackKey == null) {
                 continue;
             }
+            String[] lines = fresh.containsKey(b.stackKey) ? fresh.get(b.stackKey) : b.lines;
+            if (!TooltipStore.fits(b.stackKey, lines)) {
+                // 保存の上限を越える品は保存しない(1 品のために全体の保存を止めない)
+                continue;
+            }
             Entry before = s.stored.get(b.stackKey);
             if (unstable.contains(b.stackKey) || (before != null && before.unstable())) {
                 // 前から不安定な品は、鍵が同じ間は不安定のまま(鍵が変われば stored は空なので消える)
                 out.put(b.stackKey, Entry.unstableEntry());
             } else if (fresh.containsKey(b.stackKey)) {
                 out.put(b.stackKey, Entry.of(fresh.get(b.stackKey)));
-            } else if (b.served || !MODIFIERS.touched(b.start, b.end)) {
+            } else if (b.served || !s.bakeTainted.contains(b)) {
                 out.put(b.stackKey, Entry.of(b.lines));
             }
         }
@@ -340,7 +365,11 @@ public final class TooltipCacheClient {
             int rounds = 0;
             while (!queue.isEmpty() && rounds++ < MAX_ROUNDS) {
                 if (rounds > 1 && !waitKeysUp()) {
-                    return;
+                    if (stale()) {
+                        return;
+                    }
+                    // キーが離れないまま待ちきれない: 残りは確かめずに前回の文のまま置き、確かめた分は使う
+                    break;
                 }
                 List<Result> results = new ArrayList<>(queue.size());
                 int n = 0;
@@ -602,6 +631,8 @@ public final class TooltipCacheClient {
         final RegistryOps<Tag> ops;
         final ClientPacketListener connection;
         final List<Baked> baked = new ArrayList<>();
+        /** 焼き付けで EMI が作った品のうち、修飾キーを押していたかもしれない間に作った品({@link #resolveBakeTaint})。 */
+        final Set<Baked> bakeTainted = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         int served;
         /** {@link #lookup} が見た品(続く {@link #record} が同じ品なら、その鍵と作り始めの時刻を使う)。 */
         EmiStack pendingStack;
