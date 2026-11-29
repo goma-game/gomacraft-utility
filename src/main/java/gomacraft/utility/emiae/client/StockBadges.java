@@ -12,6 +12,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.api.stack.ItemEmiStack;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiFavorite;
@@ -38,7 +39,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.joml.Matrix4f;
 
 /**
- * EMI の一覧の品に、AE のネットワークの在庫数(右下。EMI ができる数を右下に出す欄では右上)と「クラフト可」の印
+ * EMI の一覧の品に、AE のネットワークの在庫数(右下。EMI ができる数を右下に出す欄では上の帯)と「クラフト可」の印
  * (左上の +)を描く。
  *
  * <p>数は、端末を開いている間はその手元の写し({@link MEStorageMenu#getClientRepo})から {@link StockIndex} で引き、
@@ -144,8 +145,10 @@ public final class StockBadges {
                     // EMI は品を (cx + 1, cy + 1) に 16 × 16 で描く
                     int x = space.getX(xo, yo) + 1;
                     int y = space.getY(xo, yo) + 1;
-                    if (showsAmount(ingredient)) {
-                        drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock);
+                    TopBand band = topBand(ingredient);
+                    if (band != TopBand.NONE) {
+                        drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock,
+                                band == TopBand.BEFORE_FAVORITE_MARK);
                     } else {
                         drawBadge(font, buffer, mainMatrix, smallMatrix, largeFonts, format, key, x, y, stock);
                     }
@@ -194,27 +197,51 @@ public final class StockBadges {
         }
     }
 
-    /**
-     * EMI が右下にできる数を出す欄(クラフト履歴の、レシピの出力が 2 個以上の項目)か。EMI は数が 1 でない品の数を
-     * 右下に描くので、そこへ在庫の数を重ねると読めない(#58)。
-     *
-     * <p>⚠ 見るのはクラフト履歴の項目({@code EmiFavorite.Craftable})だけ。お気に入りに入れたレシピ(ただの
-     * {@code EmiFavorite})は、EMI がお気に入りのレシピの印を右上に描く({@code EmiRenderHelper#renderRecipeFavorite}。
-     * 履歴の項目はその印を消して描く —— EMI 1.1.24 の jar で確かめた)ので、右上に出すと印と重なる。お気に入りは
-     * 持ち主の決定どおり今のまま右下。
-     */
-    static boolean showsAmount(EmiIngredient ingredient) {
-        return ingredient instanceof EmiFavorite.Craftable favorite
-                && favorite.getStack() != null && favorite.getStack().getAmount() > 1;
+    /** 在庫の数を上の帯に出すか、出すなら右の限りはどこか。 */
+    enum TopBand {
+        /** 今のまま右下。 */
+        NONE,
+        /** 上の帯の右端(枠の右の縁の内側)まで。 */
+        TOP_RIGHT,
+        /** 上の帯の、EMI のお気に入りのレシピの印の手前まで。 */
+        BEFORE_FAVORITE_MARK
     }
 
     /**
-     * できる数が右下に出る欄の描き方(#58 の持ち主の決定): 在庫の数は右上に小さく、作れる印は左上の小さな「+」。
-     * 在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にし、左上の「+」と枠の右の縁の間に収まるまで
-     * 字を縮める({@link BadgeLayout#cornerScale})。
+     * EMI が右下にできる数を出す欄か(#58)。EMI は、レシピを持つお気に入りの項目で、数が 1 でない品の数を右下に描く
+     * ので、そこへ在庫の数を重ねると読めない。EMI 1.1.24 の jar で確かめたこと:
+     *
+     * <ul>
+     *   <li>数を描くのは品({@code ItemEmiStack#render}。条件は {@code amount != 1})だけ。液体は数を描かない
+     *       ({@code FluidEmiStack#render})ので、液体の出力は今のまま右下。</li>
+     *   <li>クラフト履歴と「作れるもの」の欄の項目({@code EmiFavorite.Craftable}。{@code EmiSidebars.craft} と
+     *       {@code EmiPlayerInventory#getCraftables} が作る)は、お気に入りのレシピの印を消して描くので、右上まで使える。</li>
+     *   <li>お気に入りに入れたレシピ(レシピを持つただの {@code EmiFavorite})は、印を右上({@code (x + 12, y)}、4 × 4)に
+     *       描く({@code EmiRenderHelper#renderRecipeFavorite})ので、印の手前で止める(持ち主の決定)。</li>
+     * </ul>
+     *
+     * <p>レシピを持たないお気に入り(品だけ)と一覧は今のまま右下。木の一括の項目({@code EmiFavorite.Synthetic})は、
+     * まだ見ていないので今のまま右下。
+     */
+    static TopBand topBand(EmiIngredient ingredient) {
+        if (!(ingredient instanceof EmiFavorite favorite) || favorite instanceof EmiFavorite.Synthetic
+                || favorite.getRecipe() == null) {
+            return TopBand.NONE;
+        }
+        if (!(favorite.getStack() instanceof ItemEmiStack stack) || stack.getAmount() == 1) {
+            return TopBand.NONE;
+        }
+        return favorite instanceof EmiFavorite.Craftable ? TopBand.TOP_RIGHT : TopBand.BEFORE_FAVORITE_MARK;
+    }
+
+    /**
+     * できる数が右下に出る欄の描き方(#58 の持ち主の決定): 在庫の数は上の帯に小さく、作れる印は左上の小さな「+」。
+     * 在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にし、左上の「+」と右の限り(枠の右の縁か、
+     * EMI のお気に入りのレシピの印の手前)の間に収まるまで字を縮める({@link BadgeLayout#cornerScale})。
      */
     private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
-            Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock) {
+            Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock,
+            boolean beforeFavoriteMark) {
         if (stock.craftable()) {
             drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
         }
@@ -225,9 +252,13 @@ public final class StockBadges {
                 () -> key.formatAmount(stock.stored(), AmountFormat.SLOT_LARGE_FONT));
         int width = font.width(label);
         float left = stock.craftable() ? BadgeLayout.plusRight(x, font.width("+")) + BadgeLayout.CORNER_GAP : x;
-        float scale = BadgeLayout.cornerScale(x, left, width);
+        float right = BadgeLayout.cornerRight(x, beforeFavoriteMark);
+        float scale = BadgeLayout.cornerScale(left, right, width);
+        if (scale <= 0.0f) {
+            return;
+        }
         cornerMatrix.set(base).scale(scale, scale, scale);
-        int drawX = BadgeLayout.cornerX(x, width, scale);
+        int drawX = BadgeLayout.cornerX(right, width, scale);
         int drawY = BadgeLayout.cornerY(y, scale);
         font.drawInBatch(label, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
                 Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);

@@ -60,20 +60,32 @@ public final class BadgeLayout {
     }
 
     /**
-     * 右上の札の倍率。小さな字の倍率を上限に、札が影ごと {@code [left, x + CORNER_RIGHT]} に収まるまで縮める。
+     * EMI がお気に入りのレシピの印(4 × 4)を描く左端: 品の左端 {@code x} からの距離
+     * ({@code EmiRenderHelper#renderRecipeFavorite} が {@code (x + 12, y)} に描く —— EMI 1.1.24)。
+     */
+    public static final float FAVORITE_MARK_LEFT = 12.0f;
+
+    /** 上の帯の札の右の限り。お気に入りのレシピでは EMI の印の手前、ほかは枠の右の縁の内側。 */
+    public static float cornerRight(float x, boolean beforeFavoriteMark) {
+        return beforeFavoriteMark ? x + FAVORITE_MARK_LEFT - CORNER_GAP : x + CORNER_RIGHT;
+    }
+
+    /**
+     * 上の帯の札の倍率。小さな字の倍率を上限に、札が影ごと {@code [left, right]} に収まるまで縮める。
      *
      * @param left      札の左の限り(左上に「+」があれば {@link #plusRight} + {@link #CORNER_GAP}、無ければ品の左端)
+     * @param right     札の右の限り({@link #cornerRight})
      * @param textWidth {@code font.width(札)}(字の後ろの 1 の空きを含む)
      */
-    public static float cornerScale(float x, float left, int textWidth) {
-        float room = x + CORNER_RIGHT - left;
+    public static float cornerScale(float left, float right, int textWidth) {
+        float room = Math.max(0.0f, right - left);
         // 右へ寄せるときの切り捨て(倍率 1 つ分)も含めて収める
         return Math.min(SCALE_SMALL, room / (textWidth + 1));
     }
 
-    /** 右上の札の x(倍率を掛けた座標)。影の右端が {@code x + CORNER_RIGHT} を越えない。 */
-    public static int cornerX(float x, int textWidth, float scale) {
-        return (int) Math.floor((x + CORNER_RIGHT) / scale - textWidth);
+    /** 上の帯の札の x(倍率を掛けた座標)。影の右端が {@code right} を越えない。 */
+    public static int cornerX(float right, int textWidth, float scale) {
+        return (int) Math.floor(right / scale - textWidth);
     }
 
     /** 右上の札の y(倍率を掛けた座標)。品の上端より上に出ない。 */
