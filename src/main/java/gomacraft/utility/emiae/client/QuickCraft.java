@@ -11,7 +11,9 @@ import appeng.menu.me.common.MEStorageMenu;
 import appeng.menu.me.items.CraftingTermMenu;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.emi.emi.api.EmiApi;
+import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.EmiStackInteraction;
+import dev.emi.emi.runtime.EmiFavorite;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
@@ -43,6 +45,8 @@ import org.lwjgl.glfw.GLFW;
  *   <li>設定 {@link QuickCraftSettings#SKIP_CONFIRM}(既定は切)を入にしたときだけ、計画の画面も飛ばして「すぐ始める」で作る
  *       (材料が足りなければ計画の画面が残る)。</li>
  *   <li>パターンが無く、作業台のレシピで材料が揃うアイテムは {@link GridCraft}(クラフト端末の枠に並べる。設定で作るところまで)。</li>
+ *   <li>EMI の欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目も、動きは同じ。{@link GridCraft} に並べるところだけ、
+ *       先にその項目のレシピで試す(機能 {@code emi_ae_sidebar_craft})。</li>
  * </ul>
  *
  * <p>通信は AE2 自身のもの({@code MEInteractionPacket}・{@code ConfirmAutoCraftPacket})だけを使う。サーバの
@@ -182,13 +186,29 @@ public final class QuickCraft {
         }
         // パターンは無いが、作業台のレシピで材料が揃うなら、クラフト端末の枠で作る(GridCraft)
         if (!stored && menu instanceof CraftingTermMenu craftingMenu
-                && Features.guard(EmiAeFeatures.GRID_CRAFT, () -> GridCraft.tryStart(craftingMenu, hovered.getStack()),
-                        false)) {
+                && Features.guard(EmiAeFeatures.GRID_CRAFT, () -> gridCraft(craftingMenu, hovered), false)) {
             return true;
         }
         say(mc, stored ? "gomacraft_utility.ae_quick_craft.not_an_item" : "gomacraft_utility.ae_quick_craft.unavailable",
                 key);
         return true;
+    }
+
+    /**
+     * 作業台のレシピで枠に並べる。EMI の欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目なら、先にその項目の
+     * レシピで試す(機能 {@code emi_ae_sidebar_craft})。並べられなければ、出来上がりの品からレシピを探す(一覧と同じ)。
+     */
+    private static boolean gridCraft(CraftingTermMenu menu, EmiStackInteraction hovered) {
+        // EMI は欄の項目を、項目({@code EmiFavorite})そのままで渡す(EMI 1.1.24 の
+        // {@code EmiScreenManager#getHoveredStack} の SidebarEmiStackInteraction)。木の一括の項目は除く
+        if (hovered.getStack() instanceof EmiFavorite favorite && !(favorite instanceof EmiFavorite.Synthetic)
+                && favorite.getRecipe() != null) {
+            EmiRecipe recipe = favorite.getRecipe();
+            if (Features.guard(EmiAeFeatures.SIDEBAR_CRAFT, () -> GridCraft.tryRecipe(menu, recipe), false)) {
+                return true;
+            }
+        }
+        return GridCraft.tryStart(menu, hovered.getStack());
     }
 
     private static void say(Minecraft mc, String translationKey, AEKey key) {

@@ -38,7 +38,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *
  * <ol>
  *   <li>EMI の作業台のレシピのうち、材料が全部ネットワークか手持ちに在るものを選ぶ(AE2 自身の
- *       {@code CraftingTermMenu#findMissingIngredients}。端末の手元の写しを読むだけ)。</li>
+ *       {@code CraftingTermMenu#findMissingIngredients}。端末の手元の写しを読むだけ)。一覧の品は出来上がりの品から
+ *       レシピを探し({@link #tryStart})、EMI の欄(クラフト履歴・作れるもの・お気に入り)の項目は、先にその項目の
+ *       レシピで試す({@link #tryRecipe}。機能 {@code emi_ae_sidebar_craft})。</li>
  *   <li>AE2 自身のレシピ移し({@code CraftingHelper#performTransfer} = {@code FillCraftingGridFromRecipePacket})で枠へ
  *       材料を詰める。材料の運びと権限・接続の確かめは AE2 のサーバがする。枠に前から在った品は、AE2 がネットワークへ戻す
  *       (EMI の「+」で移すときと同じ)。詰めた時点で、そのレシピを EMI のクラフト履歴に足す({@link CraftHistory})。
@@ -60,7 +62,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *   </li>
  * </ol>
  *
- * <p>⚠ EMI の手持ち・「作れるレシピ」は使わない。レシピは押したときに 1 回だけ引く。
+ * <p>⚠ EMI の手持ち・「作れるレシピ」の答えは使わない(作れるかは押したときに AE2 の写しで確かめ直す)。レシピは
+ * 押したときに 1 回だけ引く。
  */
 public final class GridCraft {
     /** 枠を詰めてから出来上がりが出るまで・作った品がカーソルに届くまで待つ時間。 */
@@ -114,36 +117,59 @@ public final class GridCraft {
             if (!ItemStack.isSameItemSameComponents(output, wanted.getItemStack())) {
                 continue;
             }
-            RecipeHolder<?> holder = recipe.getBackingRecipe();
-            if (holder == null) {
-                // 実体の無い(EMI が合成した)レシピは、AE2 へ渡す形を作れないので飛ばす
-                continue;
-            }
-            Map<Integer, Ingredient> slots = EmiUseCraftingRecipeHandler.getGuiSlotToIngredientMap(holder.value());
-            if (slots.isEmpty() || slots.keySet().stream().anyMatch(s -> s < 0 || s >= 9)) {
-                continue;
-            }
-            if (menu.findMissingIngredients(slots).anyMissingOrCraftable()) {
-                continue;
-            }
-            boolean craft =
-                    QuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(QuickCraftSettings.GRID_ACTION));
-            Step step = Screen.hasShiftDown() ? Step.CRAFT_STACK : Step.CRAFT_ONE;
-            // 並べて作るとき、作れないと分かる形は詰める前に断る(詰めてから断ると、材料が格子に残るだけになる)。
-            // 作る直前({@link #tick})にも同じことを確かめ直す(待つ間に持ち物が変わり得る)
-            if (craft && refuseCraft(menu, output, step)) {
+            if (fill(menu, recipe, output)) {
                 return true;
             }
-            CraftingHelper.performTransfer(menu, holder.id(), holder.value(), false);
-            CraftHistory.onGridFilled(recipe);
-            // 前の操作の待ちは、どちらの動きでも捨てる(残すと、並べるだけの操作の後で前の操作が作ってしまう)
-            pending = null;
-            if (craft) {
-                pending = new Pending(menu, output.copy(), step, System.currentTimeMillis() + PENDING_MS);
-            }
-            return true;
         }
         return false;
+    }
+
+    /**
+     * EMI の欄(クラフト履歴・作れるもの・お気に入り)の項目のレシピで、枠を詰める({@code emi_ae_sidebar_craft})。
+     * 作業台のレシピで、材料がネットワークか手持ちにそろっていれば詰めて true。詰められなければ何もせず false
+     * (呼び手は一覧と同じ動きへ戻る)。
+     */
+    static boolean tryRecipe(CraftingTermMenu menu, EmiRecipe recipe) {
+        if (refuseWhileMoving()) {
+            return true;
+        }
+        if (!recipe.getCategory().equals(VanillaEmiRecipeCategories.CRAFTING) || recipe.getOutputs().isEmpty()) {
+            return false;
+        }
+        ItemStack output = recipe.getOutputs().get(0).getItemStack();
+        return !output.isEmpty() && fill(menu, recipe, output);
+    }
+
+    /** そのレシピで枠を詰められれば詰めて(または作れないと分かって断って)true。使えないレシピなら何もせず false。 */
+    private static boolean fill(CraftingTermMenu menu, EmiRecipe recipe, ItemStack output) {
+        RecipeHolder<?> holder = recipe.getBackingRecipe();
+        if (holder == null) {
+            // 実体の無い(EMI が合成した)レシピは、AE2 へ渡す形を作れないので飛ばす
+            return false;
+        }
+        Map<Integer, Ingredient> slots = EmiUseCraftingRecipeHandler.getGuiSlotToIngredientMap(holder.value());
+        if (slots.isEmpty() || slots.keySet().stream().anyMatch(s -> s < 0 || s >= 9)) {
+            return false;
+        }
+        if (menu.findMissingIngredients(slots).anyMissingOrCraftable()) {
+            return false;
+        }
+        boolean craft =
+                QuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(QuickCraftSettings.GRID_ACTION));
+        Step step = Screen.hasShiftDown() ? Step.CRAFT_STACK : Step.CRAFT_ONE;
+        // 並べて作るとき、作れないと分かる形は詰める前に断る(詰めてから断ると、材料が格子に残るだけになる)。
+        // 作る直前({@link #tick})にも同じことを確かめ直す(待つ間に持ち物が変わり得る)
+        if (craft && refuseCraft(menu, output, step)) {
+            return true;
+        }
+        CraftingHelper.performTransfer(menu, holder.id(), holder.value(), false);
+        CraftHistory.onGridFilled(recipe);
+        // 前の操作の待ちは、どちらの動きでも捨てる(残すと、並べるだけの操作の後で前の操作が作ってしまう)
+        pending = null;
+        if (craft) {
+            pending = new Pending(menu, output.copy(), step, System.currentTimeMillis() + PENDING_MS);
+        }
+        return true;
     }
 
     /** 枠を詰めた後の続き(「並べて作る」のときだけ)。端末を閉じた・時間切れなら諦める(材料は枠に残る)。 */

@@ -15,6 +15,7 @@
     "emi_ae_stock.EmiScreenSpaceMixin",
     "emi_ae_quick_craft.EmiScreenManagerMixin",
     "emi_ae_craft_history.AEBaseScreenCraftHistoryMixin",
+    "emi_ae_craftables.EmiScreenManagerCraftablesMixin",
     "emi_search_history.EmiScreenManagerHistoryMixin",
     "ae2_english_search.NameSearchPredicateMixin",
     "ae2_english_search.PatternAccessTermScreenMixin",
