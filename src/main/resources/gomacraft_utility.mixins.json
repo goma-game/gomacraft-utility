@@ -44,6 +44,7 @@
     "ae2_repo_update_batch.RepoUpdateBatchMixin",
     "ars_emi_enchantable_cache.EmiArsNouveauPluginPassMixin",
     "ars_emi_enchantable_cache.EmiApparatusEnchantingRecipeMixin",
+    "sophisticated_replaced_recipe_index.RecipeViewerDisplayCatalogMixin",
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
     "chat_image_viewer.ChatScreenPreviewMixin"

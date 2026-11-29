@@ -102,6 +102,8 @@
   "gomacraft_utility.feature.ars_emi_enchantable_cache.tooltip": "Speeds up building the list of enchantable items for Ars Nouveau recipes in EMI.",
   "gomacraft_utility.feature.merrymaking_shape_cache": "Merrymaking block shapes",
   "gomacraft_utility.feature.merrymaking_shape_cache.tooltip": "Speeds up building Merrymaking block hitboxes at startup.",
+  "gomacraft_utility.feature.sophisticated_replaced_recipe_index": "Sophisticated EMI recipe check",
+  "gomacraft_utility.feature.sophisticated_replaced_recipe_index.tooltip": "Speeds up the check for recipes that Sophisticated mods replace in EMI.",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
   "gomacraft_utility.feature.screenshot_share.tooltip": "Adds a button to post screenshots to Discord in the chat.",
   "key.gomacraft_utility.ae2_fill_search": "Send hovered item to AE2 terminal search",

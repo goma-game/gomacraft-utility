@@ -69,6 +69,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache());
         // 段 3(重さ)。起動の Mod の組み立ての中の Merrymaking のブロックの形の計算を使い回す(#84)。サーバとクライアントの両方
         features.add(new gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache());
+        // 段 3(重さ)。EMI の作り直しの中の Sophisticated 系の「置き換えるレシピ」の判定を表から引く(#82)
+        features.add(new gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
