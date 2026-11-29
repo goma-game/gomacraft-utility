@@ -67,6 +67,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
         // 段 3(重さ)。EMI の作り直しの中の Ars Nouveau の「エンチャントできる品」の一覧づくりを軽くする(#75)
         features.add(new gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache());
+        // 段 3(重さ)。Botany Pots の植木鉢の候補の作り(ログインと /reload のたび)を軽くする(#87)
+        features.add(new gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
