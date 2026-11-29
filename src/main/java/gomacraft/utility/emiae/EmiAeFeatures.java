@@ -26,6 +26,11 @@ public final class EmiAeFeatures {
      * 作って手元へ(持ち主の決定)。AE2 の連携の部品(レシピ移し)を使うので、別に切れるようにする。
      */
     public static final String GRID_CRAFT = "emi_ae_grid_craft";
+    /**
+     * AE2 のクラフトターミナルの出力の欄をクリックしたときに、そのレシピを EMI のクラフト履歴に足す(EMI がバニラの
+     * 作業台で足すのと同じレシピの引き方。足すのはクリックの時点で、手持ちへ取れないと分かるクリックでは足さない)。
+     */
+    public static final String CRAFT_HISTORY = "emi_ae_craft_history";
 
     /**
      * 端末を閉じているときの在庫数の問い合わせ(サーバが答え、画面が問う)。サーバは AE2 だけが要る。
@@ -49,6 +54,7 @@ public final class EmiAeFeatures {
                 feature(CRAFT_CONFIRM, AE2_AND_EMI, true, bus -> { }),
                 feature(QUICK_CRAFT, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.QuickCraft.init(bus)),
                 feature(GRID_CRAFT, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.GridCraft.init(bus)),
+                feature(CRAFT_HISTORY, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.CraftHistory.init()),
                 // サーバと画面の両方: 通信の口(サーバは答え、画面は問う。どちらも optional)
                 feature(STOCK_QUERY, AE2, false, bus -> gomacraft.utility.emiae.net.ServerStock.init(bus)));
     }

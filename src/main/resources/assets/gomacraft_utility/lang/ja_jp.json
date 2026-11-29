@@ -74,6 +74,8 @@
   "gomacraft_utility.feature.emi_ae_quick_craft.tooltip": "EMI のアイテムを中クリックで個数を指定してクラフト、Alt+クリックで取り出しまたはクラフトします。",
   "gomacraft_utility.feature.emi_ae_grid_craft": "作業台グリッドでクラフト",
   "gomacraft_utility.feature.emi_ae_grid_craft.tooltip": "パターンの無いアイテムを、クラフトターミナルの作業台グリッドでクラフトします。",
+  "gomacraft_utility.feature.emi_ae_craft_history": "クラフト履歴に記録",
+  "gomacraft_utility.feature.emi_ae_craft_history.tooltip": "AE2 のクラフトターミナルで作ったアイテムを、EMI のクラフト履歴に追加します。",
   "gomacraft_utility.feature.ae_stock_query": "ターミナル外でも在庫を表示",
   "gomacraft_utility.feature.ae_stock_query.tooltip": "ターミナルを閉じていても、無線ターミナルが接続中のネットワークの在庫数を表示します。",
   "gomacraft_utility.feature.ttf_glyph_lock": "TTF フォント読み込み保護",
