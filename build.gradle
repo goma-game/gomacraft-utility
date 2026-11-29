@@ -105,6 +105,11 @@ repositories {
         forRepository { maven { url = 'https://cursemaven.com' } }
         filter { includeGroup 'curse.maven' }
     }
+    // MineColonies は作者(LDT Team)の maven。その版の jar の sha1 がパックの jar と同じことを確かめた
+    exclusiveContent {
+        forRepository { maven { url = 'https://ldtteam.jfrog.io/ldtteam/modding/' } }
+        filter { includeGroup 'com.ldtteam' }
+    }
 }
 
 dependencies {
@@ -150,6 +155,10 @@ dependencies {
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
     testRuntimeOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
+    // minecolonies_jei_filter_cache: 型(OptionalPredicate・CustomRecipesReloadedEvent)を使い、当て先の試験が jar を読む。
+    // pom の依存(Structurize・JEI など、runtime の範囲)は要らないので引かない
+    compileOnly("com.ldtteam:minecolonies:${minecolonies_version}") { transitive = false }
+    testRuntimeOnly("com.ldtteam:minecolonies:${minecolonies_version}") { transitive = false }
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
