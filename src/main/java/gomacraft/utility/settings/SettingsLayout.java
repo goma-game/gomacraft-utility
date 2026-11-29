@@ -5,6 +5,7 @@ import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.emiit.EmiItFeatures;
 import gomacraft.utility.emirs.EmiRsFeatures;
+import gomacraft.utility.emirs.RsQuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
 import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
@@ -136,6 +137,7 @@ public final class SettingsLayout {
                         group("english_name", List.of(),
                                 feature(SearchFeatures.AE2_ENGLISH_SEARCH),
                                 feature(SearchFeatures.EXTENDEDAE_SEARCH),
+                                feature(EmiRsFeatures.ENGLISH_SEARCH),
                                 feature(SearchFeatures.NATURESCOMPASS_SEARCH,
                                         setting(CompassFilterSettings.NATURES)),
                                 feature(SearchFeatures.EXPLORERSCOMPASS_SEARCH,
@@ -166,7 +168,11 @@ public final class SettingsLayout {
                         feature(EmiAeFeatures.CRAFTABLES))),
                 new Tab(RS_EMI, List.of(
                         feature(EmiRsFeatures.STOCK,
-                                feature(EmiRsFeatures.STOCK_QUERY)))),
+                                feature(EmiRsFeatures.STOCK_QUERY)),
+                        feature(EmiRsFeatures.QUICK_CRAFT,
+                                setting(RsQuickCraftSettings.ALT_CLICK,
+                                        setting(RsQuickCraftSettings.SKIP_CONFIRM))),
+                        feature(EmiRsFeatures.CRAFT_HISTORY))),
                 new Tab(IT_EMI, List.of(
                         feature(EmiItFeatures.STOCK))),
                 new Tab(SCREENSHOT, List.of(
