@@ -77,14 +77,13 @@ public final class TooltipCacheClient {
     /** 突き合わせで違った品がこれを越えたら(かつ下の割合も越えたら)、品ではなく鍵に無い何かが変わったとみる。 */
     static final int MANY_CHANGED = 64;
     static final double MANY_CHANGED_RATIO = 0.02;
-    /** EMI の読み込みの終わりを待つ上限。 */
-    private static final long WAIT_LOADED_MILLIS = 180_000L;
-    /** 修飾キーで外した品を作り直す回数の上限と、キーが離れているのを待つ時間。 */
+    /**
+     * 修飾キーで外した品を作り直す回数の上限と、キーが離れているのを待つ時間(待ちきれなければ、確かめた分だけを使い、
+     * 残りは保存から外す)。
+     */
     private static final int MAX_ROUNDS = 8;
     private static final long KEYS_UP_NANOS = 1_000_000_000L;
     private static final long WAIT_KEYS_UP_MILLIS = 120_000L;
-    /** 品を作り終えた後、描画のスレッドの tick が 1 回は来るのを待つ上限(押していたかを決めるため)。 */
-    private static final long WAIT_OBSERVED_MILLIS = 3_000L;
 
     /** 焼き付けの回。新しい焼き付けが始まったら、前の回の突き合わせと保存は捨てる。 */
     private static final AtomicInteger GENERATION = new AtomicInteger();
@@ -111,6 +110,23 @@ public final class TooltipCacheClient {
         return FMLPaths.GAMEDIR.get().resolve(GomacraftUtility.MOD_ID).resolve("emi_search_cache").resolve("tooltips.bin");
     }
 
+    /**
+     * 突き合わせの済んでいない印。作り置きを渡す前に置き、突き合わせが最後まで走ったら消す。印が残っていれば(ゲームを
+     * 閉じた・抜けた・機能を止めた・待ちが切れた)、次の回はその保存を信用せずに作り直す。
+     */
+    static Path uncheckedMark() {
+        return file().resolveSibling("tooltips.bin.unchecked");
+    }
+
+    private static void clearUncheckedMark() {
+        try {
+            Files.deleteIfExists(uncheckedMark());
+        } catch (IOException e) {
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 突き合わせの印を消せない(次の回は作り直す): {}",
+                    FeatureRegistry.describe(e));
+        }
+    }
+
     // ---- 焼き付けの中(EMI の読み込みのスレッド) ----
 
     /** 焼き付けの頭。 */
@@ -132,16 +148,26 @@ public final class TooltipCacheClient {
                 outcome = "保存が無いので作る";
             } else {
                 List<String> differ = TooltipStore.mismatches(snapshot.key(), key);
-                if (differ.isEmpty()) {
+                if (!differ.isEmpty()) {
+                    outcome = "鍵が違うので作り直す(違い: " + String.join(", ", differ) + ")";
+                } else if (Files.exists(uncheckedMark())) {
+                    outcome = "前の回の突き合わせが最後まで走らなかったので、保存を信用せずに作り直す";
+                } else {
+                    // 渡す前に印を置く(この回の突き合わせが最後まで走らなければ、次の回は信用しない)
+                    Files.createDirectories(uncheckedMark().getParent());
+                    Files.writeString(uncheckedMark(), "");
                     stored = snapshot.entries();
                     outcome = "鍵が同じ(" + stored.size() + " 品)";
-                } else {
-                    outcome = "鍵が違うので作り直す(違い: " + String.join(", ", differ) + ")";
                 }
             }
         } catch (IOException | RuntimeException e) {
-            // 壊れた・形が違う保存は捨てて普通に作る(次の保存で上書きする)
+            // 壊れた・形が違う保存・印を置けないときは、作り置きを使わずに普通に作る(次の保存で上書きする)
+            stored = Map.of();
             outcome = "保存を読めないので作り直す(" + FeatureRegistry.describe(e) + ")";
+        }
+        if (generation != GENERATION.get()) {
+            // 鍵を作っている間に設定で止めた・動かし直した: この回は作り置きを使わない
+            return;
         }
         session = new Session(generation, key, stored, level.registryAccess(), mc.getConnection());
         LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {}(鍵と読み込み {} ms)", outcome,
@@ -150,7 +176,7 @@ public final class TooltipCacheClient {
 
     /** 作り置きの文(無ければ null。EMI に作らせる)。 */
     public static List<Component> lookup(EmiStack stack) {
-        Session s = session;
+        Session s = current();
         if (s == null) {
             return null;
         }
@@ -176,7 +202,7 @@ public final class TooltipCacheClient {
 
     /** EMI が作った文を覚える(保存と、作り直しの検索の木のため)。 */
     public static void record(EmiStack stack, List<Component> tooltip) {
-        Session s = session;
+        Session s = current();
         if (s == null) {
             return;
         }
@@ -187,6 +213,12 @@ public final class TooltipCacheClient {
         s.pendingStack = null;
         s.pendingKey = null;
         s.baked.add(new Baked(stack, stackKey, TooltipLines.capture(tooltip), false, start, end));
+    }
+
+    /** 今の回のセッション(設定で止めた・動かし直した後の、前の回のセッションは使わない)。 */
+    private static Session current() {
+        Session s = session;
+        return s != null && s.generation == GENERATION.get() ? s : null;
     }
 
     /** 焼き付けの終わり。 */
@@ -200,36 +232,35 @@ public final class TooltipCacheClient {
         long bakeEnd = System.nanoTime();
         if (s.served == 0) {
             startThread("save", () -> {
-                if (!resolveBakeTaint(s, bakeEnd)) {
-                    return;
-                }
-                Map<String, Entry> entries = entries(s, Map.of(), Set.of());
+                resolveBakeTaint(s, bakeEnd);
+                Map<String, Entry> entries = entries(s, Map.of(), Set.of(), Set.of());
                 save(s, entries, "作り直した " + entries.size() + " 品");
             });
             return;
         }
         LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {} 品を読み直した。裏で突き合わせる", s.served);
         startThread("check", () -> {
-            if (resolveBakeTaint(s, bakeEnd)) {
-                new Checker(s, baked).check();
-            }
+            // 修飾キーを押していたかを決められなくても、突き合わせは続ける(保存だけを止める)
+            resolveBakeTaint(s, bakeEnd);
+            new Checker(s, baked).check();
         });
     }
 
     /**
      * 焼き付けで EMI が作った品のうち、修飾キーを押していたかもしれない間に作った品を決めて覚える(焼き付けの後の tick を
-     * 待ってから。区間の記録は古いものから捨てるので、保存の時まで待たずに、ここで 1 回だけ決める)。
+     * 待ってから。区間の記録は古いものから捨てるので、保存の時まで待たずに、ここで 1 回だけ決める)。決められなければ
+     * (tick を待つ間に回が変わった)、この回の保存を止める。
      */
-    private static boolean resolveBakeTaint(Session s, long bakeEnd) {
-        if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get())) {
-            return false;
+    private static void resolveBakeTaint(Session s, long bakeEnd) {
+        if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get(), "焼き付けの後の修飾キーの確かめ")) {
+            s.saveBlocked = true;
+            return;
         }
         for (Baked b : s.baked) {
             if (!b.served && MODIFIERS.touched(b.start, b.end)) {
                 s.bakeTainted.add(b);
             }
         }
-        return true;
     }
 
     private static void startThread(String what, Runnable body) {
@@ -239,11 +270,15 @@ public final class TooltipCacheClient {
         thread.start();
     }
 
-    /** {@code time} の後に描画のスレッドの tick が来るまで待つ(来なければ false。押していたかを決められない)。 */
-    private static boolean waitObserved(long time, BooleanSupplier stale) {
-        long deadline = System.currentTimeMillis() + WAIT_OBSERVED_MILLIS;
+    /**
+     * {@code time} の後に描画のスレッドの tick が来るまで待つ。時間では切らず、{@code stale} が真になったら切る
+     * (切ったら warn を出して false。押していたかを決められない)。
+     */
+    private static boolean waitObserved(long time, BooleanSupplier stale, String what) {
         while (!MODIFIERS.observedAfter(time)) {
-            if (stale.getAsBoolean() || System.currentTimeMillis() > deadline || !sleep(50L)) {
+            if (stale.getAsBoolean() || !sleep(50L)) {
+                LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: {}の待ちを切った(描画の tick の前に、回が変わった・抜けた・止めた)",
+                        what);
                 return false;
             }
         }
@@ -266,13 +301,16 @@ public final class TooltipCacheClient {
      * 保存する品の文。鍵の無い品(液体など・components を書き出せない品)と、修飾キーを押していたかもしれない間に
      * 焼き付けで作った品は入れない(次の回にまた作る)。
      *
-     * @param fresh    突き合わせで作り直した文(品の鍵 → 文)
-     * @param unstable 不安定の印を付ける品の鍵
+     * @param fresh      突き合わせで作り直した文(品の鍵 → 文)
+     * @param unstable   不安定の印を付ける品の鍵
+     * @param unverified 作り置きから渡したが、突き合わせで確かめられなかった品の鍵(保存しない。次の回にまた作る —— 保存の
+     *                   中身は全部、確かめたか EMI が作ったものにする)
      */
-    private static Map<String, Entry> entries(Session s, Map<String, String[]> fresh, Set<String> unstable) {
+    private static Map<String, Entry> entries(Session s, Map<String, String[]> fresh, Set<String> unstable,
+            Set<String> unverified) {
         Map<String, Entry> out = new LinkedHashMap<>();
         for (Baked b : s.baked) {
-            if (b.stackKey == null) {
+            if (b.stackKey == null || (b.served && unverified.contains(b.stackKey))) {
                 continue;
             }
             String[] lines = fresh.containsKey(b.stackKey) ? fresh.get(b.stackKey) : b.lines;
@@ -293,14 +331,24 @@ public final class TooltipCacheClient {
         return out;
     }
 
+    /**
+     * 保存する。書けたら、突き合わせの済んでいない印を消す(保存の中身は全部、確かめたか EMI が作ったもの)。
+     * 修飾キーを押していたかを決められなかった回は保存しない(印は残り、次の回は作り直す)。
+     */
     private static void save(Session s, Map<String, Entry> entries, String what) {
         synchronized (WRITE_LOCK) {
             if (s.generation != GENERATION.get() || !Features.registry().isOn(ID)) {
                 return;
             }
+            if (s.saveBlocked) {
+                LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 修飾キーを押していたかを決められなかったので保存しない"
+                        + "(次の回は作り直す)");
+                return;
+            }
             long start = System.nanoTime();
             try {
                 TooltipStore.write(file(), s.key, entries);
+                clearUncheckedMark();
                 LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 保存した({}。{} ms)", what,
                         (System.nanoTime() - start) / 1_000_000L);
             } catch (IOException e) {
@@ -327,9 +375,11 @@ public final class TooltipCacheClient {
      *       ({@link #withoutModName})。</li>
      *   <li>違った品は、もう 1 回作って確かめる。2 回で違えば、作るたびに変わる文(時刻・描画のスレッドとの取り合いで揺れる
      *       Mod の文 —— 訳の表を一時に切り替える Mod がある)なので、文は前回のまま置き、不安定の印だけ付ける。</li>
-     *   <li>修飾キーを押していたかもしれない間に作った品は、キーが離れてから作り直す(回数に上限。残りは確かめずに前回の文のまま)。</li>
-     *   <li>ワールドから抜けた・EMI が読み込み直し始めた・機能を止めたら、何も変えずにやめる(抜けた後は品の文を作れず、
-     *       例外を「品の不具合」と取り違えるので)。</li>
+     *   <li>修飾キーを押していたかもしれない間に作った品は、キーが離れてから作り直す(回数に上限。確かめられなかった品は、
+     *       この回の検索では前回の文のまま置き、保存からは外す)。</li>
+     *   <li>ワールドから抜けた・EMI が読み込み直し始めた・機能を止めたら、何も変えずにやめ、warn を出す(抜けた後は品の文を
+     *       作れず、例外を「品の不具合」と取り違えるので)。待ちは時間では切らない。やめた回は、突き合わせの済んでいない印
+     *       ({@link #uncheckedMark})が残り、次の回はその保存を信用せずに作り直す。</li>
      * </ul>
      */
     private static final class Checker {
@@ -348,10 +398,29 @@ public final class TooltipCacheClient {
                     || !EmiReloadManager.isLoaded() || !Features.registry().isOn(ID);
         }
 
+        /** 読み込みの終わりを待つ間に、待つ意味が無くなったか(読み込みが失敗した・抜けた・回が変わった・止めた)。 */
+        private boolean waitingStale() {
+            Minecraft mc = Minecraft.getInstance();
+            int status = EmiReloadManager.getStatus();
+            return session.generation != GENERATION.get() || (status != 1 && status != 2)
+                    || mc.level == null || mc.getConnection() != session.connection
+                    || !Features.registry().isOn(ID);
+        }
+
+        /**
+         * 途中でやめた。warn を出す。突き合わせの済んでいない印は残るので、次の回はこの回の保存を信用せずに作り直す
+         * (この回の検索は、作り置きの文のまま)。
+         */
+        private void abort(String where) {
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 突き合わせを{}でやめた(回が変わった・抜けた・EMI が読み込み直した・"
+                    + "止めた)。この回の検索は作り置きの文のまま。次の回は作り直す", where);
+        }
+
         void check() {
-            long deadline = System.currentTimeMillis() + WAIT_LOADED_MILLIS;
+            // 時間では切らない(EMI の読み込みが長い回もある)。待つ意味が無くなったら切る
             while (!EmiReloadManager.isLoaded()) {
-                if (session.generation != GENERATION.get() || System.currentTimeMillis() > deadline || !sleep(200L)) {
+                if (waitingStale() || !sleep(200L)) {
+                    abort("EMI の読み込みの終わりを待つ間");
                     return;
                 }
             }
@@ -366,21 +435,24 @@ public final class TooltipCacheClient {
             while (!queue.isEmpty() && rounds++ < MAX_ROUNDS) {
                 if (rounds > 1 && !waitKeysUp()) {
                     if (stale()) {
+                        abort("修飾キーが離れるのを待つ間");
                         return;
                     }
-                    // キーが離れないまま待ちきれない: 残りは確かめずに前回の文のまま置き、確かめた分は使う
+                    // キーが離れないまま待ちきれない: 確かめた分は使い、残りは保存から外す(次の回にまた作る)
                     break;
                 }
                 List<Result> results = new ArrayList<>(queue.size());
                 int n = 0;
                 for (Baked b : queue) {
                     if ((n++ & 255) == 0 && stale()) {
+                        abort("作り直しの途中");
                         return;
                     }
                     results.add(generate(b));
                 }
                 long last = System.nanoTime();
-                if (stale() || !waitObserved(last, this::stale)) {
+                if (stale() || !waitObserved(last, this::stale, "突き合わせの修飾キーの確かめ")) {
+                    abort("作り直しの後");
                     return;
                 }
                 List<Baked> retry = new ArrayList<>();
@@ -399,6 +471,7 @@ public final class TooltipCacheClient {
                 queue = retry;
             }
             if (stale()) {
+                abort("終わり");
                 return;
             }
             long millis = (System.nanoTime() - start) / 1_000_000L;
@@ -415,15 +488,24 @@ public final class TooltipCacheClient {
                         changed.stream().limit(5).toList());
                 rebuild(fresh, failed);
             }
+            Set<String> unverified = new HashSet<>();
+            for (Baked b : queue) {
+                unverified.add(b.stackKey);
+            }
             boolean newStacks = session.baked.stream().anyMatch(b -> !b.served && b.stackKey != null
                     && !session.stored.containsKey(b.stackKey));
-            if (!changed.isEmpty() || !failed.isEmpty() || !wobbly.isEmpty() || newStacks) {
+            if (!changed.isEmpty() || !failed.isEmpty() || !wobbly.isEmpty() || !unverified.isEmpty() || newStacks
+                    || session.saveBlocked) {
                 Set<String> unstable = new HashSet<>(failed);
                 unstable.addAll(wobbly);
                 if (!many) {
                     unstable.addAll(changed);
                 }
-                save(session, entries(session, fresh, unstable), "突き合わせの後");
+                // 書けたら印を消す。書けない回(修飾キーを決められなかった)は印が残り、次の回は作り直す
+                save(session, entries(session, fresh, unstable, unverified), "突き合わせの後");
+            } else {
+                // 全部確かめて同じだった: 保存はそのまま信用できる
+                clearUncheckedMark();
             }
         }
 
@@ -633,6 +715,8 @@ public final class TooltipCacheClient {
         final List<Baked> baked = new ArrayList<>();
         /** 焼き付けで EMI が作った品のうち、修飾キーを押していたかもしれない間に作った品({@link #resolveBakeTaint})。 */
         final Set<Baked> bakeTainted = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        /** 修飾キーを押していたかを決められなかった(この回は保存しない)。 */
+        volatile boolean saveBlocked;
         int served;
         /** {@link #lookup} が見た品(続く {@link #record} が同じ品なら、その鍵と作り始めの時刻を使う)。 */
         EmiStack pendingStack;

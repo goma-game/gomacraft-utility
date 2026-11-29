@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 /**
  * EMI の検索の焼き付け({@code EmiSearch.bake})がツールチップの文から使う分だけを取り出す・戻す(emi_search_tooltip_cache)。
  *
- * <p>EMI 1.1.24 の {@code bake} は、{@code stack.getTooltipText()} の戻りを次のように使う(使うのはここだけ)。
+ * <p>組み立ての版の EMI(版の正は {@code gradle.properties} の {@code emi_version})の {@code bake} は、{@code stack.getTooltipText()} の戻りを次のように使う(使うのはここだけ)。
  * <ul>
  *   <li>null なら何も入れない。</li>
  *   <li>1 行目(品の名前)は飛ばし、2 行目から、null でない行の {@code getString().toLowerCase()} を検索の木
