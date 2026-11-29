@@ -110,7 +110,9 @@ public final class ItQuickCraft {
         }
         ItStockBadges.Target<?> target = ItStockBadges.targetOf(menu, stack);
         if (target == null) {
-            // 品・液体のタブの写しがまだ無い(端末がネットワークにつながっていない): 端末と同じく何もしない
+            // 品・液体のタブの写しがまだ無い(端末がネットワークにつながっていない): 端末と同じく何もしない。
+            // ⚠ 扱ったことにしない(false)ので、クリックは EMI へ素通りする(EMI の一覧のふつうの操作になる。見た目の動きは
+            // 変えない。つながっていないと端末の欄も動かないので、害は無い)
             return false;
         }
         return handle(mc, menu, target, gesture, hovered);

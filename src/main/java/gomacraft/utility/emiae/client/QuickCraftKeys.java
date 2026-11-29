@@ -8,11 +8,11 @@ import net.neoforged.neoforge.client.settings.KeyModifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * EMI の一覧から取り出す・作る操作のキー(AE2 の {@code emi_ae_quick_craft} と Refined Storage の {@code emi_rs_quick_craft} で
- * 共有する —— #89)。AE2 のクラスにも Refined Storage のクラスにも依らない。
+ * EMI の一覧から取り出す・作る操作のキー(AE2 の {@code emi_ae_quick_craft}・Refined Storage の {@code emi_rs_quick_craft}・
+ * Integrated Terminals の {@code emi_it_quick_craft} で共有する —— #89)。どの Mod のクラスにも依らない。
  *
  * <p>共有するのは、同じ操作に 2 つのキーがあると、操作の設定に「重なり」の印が出て、割り当て直しも 2 回要るため。どちらが
- * 動くかは、開いている端末で決まる(AE2 の端末なら AE2、Refined Storage の格子なら Refined Storage)。キーの名前は前のまま
+ * 動くかは、開いている端末で決まる(AE2 の端末なら AE2、Refined Storage の格子なら Refined Storage、Integrated Terminals の端末なら Integrated Terminals)。キーの名前は前のまま
  * (割り当て直した人の設定を残す)。
  */
 public final class QuickCraftKeys {
