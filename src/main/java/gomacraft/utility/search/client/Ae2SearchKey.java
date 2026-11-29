@@ -1,17 +1,19 @@
 package gomacraft.utility.search.client;
 
 import appeng.client.gui.me.common.MEStorageScreen;
-import appeng.client.gui.me.common.RepoSlot;
 import appeng.client.gui.widgets.AETextField;
 import com.mojang.blaze3d.platform.InputConstants;
 import gomacraft.utility.Features;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.ae2_search_key.MEStorageScreenKeyAccessor;
+import gomacraft.utility.mixin.ae2_search_key.PatternAccessTermScreenKeyAccessor;
+import gomacraft.utility.mixin.extendedae_search.GuiExPatternTerminalAccessor;
 import gomacraft.utility.search.SearchFeatures;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -22,12 +24,14 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * AE2 の端末の検索のキー。
+ * AE2 の端末の検索のキー。効く端末は、AE2 の端末(パターンエンコーディングターミナルを含む)・パターンアクセスターミナル・
+ * ExtendedAE の拡張パターンアクセスターミナル({@link #searchField})。
  *
  * <ul>
  *   <li>マウスの下の品の名前をキー(既定は F)で検索欄へ送る。Alt を押しながらなら {@code @<Mod の名前空間>}。
- *       送り先は、端末の品の欄の品なら <b>EMI の</b>検索欄(端末で見つけた品のレシピを EMI で引くため。EMI が無ければ
- *       AE2 の検索欄)、それ以外(持ち物・EMI の一覧)なら AE2 の検索欄。</li>
+ *       送り先は、端末の品の欄の品(パターンアクセスターミナルではパターン。名前はパターンの主な出力)なら <b>EMI の</b>
+ *       検索欄(端末で見つけた品のレシピを EMI で引くため。EMI が無ければ AE2 の検索欄)、それ以外(持ち物・EMI の一覧)なら
+ *       端末の検索欄。</li>
  *   <li>F を <b>EMI の検索欄の上</b>で押したら、EMI の検索語を AE2 の検索欄へ写す(AE2 と EMI の検索を同期していないときに
  *       使う —— 持ち主の指定)。同じことをする専用のキーもある(既定は割り当てなし)。</li>
  *   <li>逆に、F を <b>AE2 の検索欄の上</b>で押したら(欄に focus が無いとき)、AE2 の検索語を EMI の検索欄へ入れる
@@ -91,15 +95,18 @@ public final class Ae2SearchKey {
     private static void onKey(ScreenEvent.KeyPressed.Pre event) {
         swallowCharFor = null;
         swallowKey = null;
-        if (!(event.getScreen() instanceof MEStorageScreen<?> screen)) {
+        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen)) {
+            return;
+        }
+        AETextField field = searchField(screen);
+        if (field == null) {
             return;
         }
         boolean fill = pressed(KEY, event);
         boolean copy = !fill && pressed(COPY_EMI, event);
-        if ((!fill && !copy) || typing(screen)) {
+        if ((!fill && !copy) || typing(screen, field)) {
             return;
         }
-        AETextField field = ((MEStorageScreenKeyAccessor) screen).gomacraftUtility$keySearchField();
         if (fill && emi()) {
             // F を EMI の検索欄の上で押したら、EMI の検索語を AE2 の検索欄へ写す(持ち主の指定)
             double[] mouse = mouse();
@@ -139,7 +146,7 @@ public final class Ae2SearchKey {
             if (text == null || text.isEmpty()) {
                 return;
             }
-            if (screen.getSlotUnderMouse() instanceof RepoSlot && emi()) {
+            if (Ae2Hover.isTerminalListSlot(screen.getSlotUnderMouse()) && emi()) {
                 EmiBridge.setSearchText(text);
                 sent = true;
             } else {
@@ -189,12 +196,32 @@ public final class Ae2SearchKey {
         return name.length() == 1 ? name.charAt(0) : 0;
     }
 
-    private static boolean typing(Screen screen) {
+    /**
+     * 画面の端末の検索欄(この機能の対象の端末でなければ null)。AE2 の端末({@code MEStorageScreen}。パターンエンコーディング
+     * ターミナルを含む)・パターンアクセスターミナル・ExtendedAE の拡張パターンアクセスターミナル。
+     *
+     * <p>拡張パターンアクセスターミナルの欄は、ExtendedAE の英語名の検索の機能の accessor で引く(⚠ isOn にしない: 英語名の
+     * 検索を設定の画面で止めると、F キーまで黙って止まる)。画面が accessor を持つか({@code instanceof})で見分けるので、
+     * ExtendedAE の class を名前で持たない。
+     */
+    private static AETextField searchField(Screen screen) {
+        if (screen instanceof MEStorageScreen<?>) {
+            return ((MEStorageScreenKeyAccessor) screen).gomacraftUtility$keySearchField();
+        }
+        if (screen instanceof PatternAccessTermScreenKeyAccessor accessor) {
+            return accessor.gomacraftUtility$keyPatternSearchField();
+        }
+        if (Features.registry().isLoaded(SearchFeatures.EXTENDEDAE_SEARCH)
+                && screen instanceof GuiExPatternTerminalAccessor accessor) {
+            return accessor.gomacraftUtility$exSearchField();
+        }
+        return null;
+    }
+
+    private static boolean typing(Screen screen, EditBox field) {
         if (screen.getFocused() instanceof EditBox box && box.isFocused()) {
             return true;
         }
-        MEStorageScreenKeyAccessor accessor = (MEStorageScreenKeyAccessor) screen;
-        EditBox field = accessor.gomacraftUtility$keySearchField();
         if (field != null && field.isFocused()) {
             return true;
         }

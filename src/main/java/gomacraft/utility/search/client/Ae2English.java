@@ -5,6 +5,7 @@ import appeng.api.stacks.AEKey;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -43,6 +44,22 @@ public final class Ae2English {
             CACHE.put(key, cached);
         }
         return cached.isEmpty() ? null : cached;
+    }
+
+    /**
+     * 品の名前の後ろに英語名を足す(拡張パターンアクセスターミナルの検索の語を作るところ)。英語にできない・今の名前と
+     * 同じなら、元の名前のまま。
+     */
+    public static Component withEnglish(AEKey key, Component name) {
+        if (key == null || name == null) {
+            return name;
+        }
+        String english = lowerCase(key);
+        String current = name.getString();
+        if (english == null || english.equals(current.toLowerCase(java.util.Locale.ROOT))) {
+            return name;
+        }
+        return Component.literal(current + " " + english);
     }
 
     /**
