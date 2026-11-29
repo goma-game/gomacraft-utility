@@ -110,6 +110,8 @@
   "gomacraft_utility.feature.minecolonies_jei_filter_cache.tooltip": "Speeds up building the MineColonies worker recipe lists in JEI.",
   "gomacraft_utility.feature.botanypots_recipe_cache": "Botany Pots recipe lookup",
   "gomacraft_utility.feature.botanypots_recipe_cache.tooltip": "Speeds up matching Botany Pots recipes.",
+  "gomacraft_utility.feature.emi_tag_ingredient_index": "EMI tag grouping",
+  "gomacraft_utility.feature.emi_tag_ingredient_index.tooltip": "Speeds up how EMI groups recipe ingredients into tags while loading.",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
   "gomacraft_utility.feature.screenshot_share.tooltip": "Adds a button to post screenshots to Discord in the chat.",
   "key.gomacraft_utility.ae2_fill_search": "Send hovered item to AE2 terminal search",
