@@ -19,7 +19,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 /**
  * Botany Pots のレシピから、{@code isCacheKey} が真になりうる品を引く(理由は {@link BotanyPotsRecipeCache})。
  *
- * <p>Botany Pots 21.1.44 の 4 つの種類の {@code isCacheKey} は、どれも材料の {@code Ingredient.test} だけを返す
+ * <p>読んだ版の Botany Pots では、下の種類の {@code isCacheKey} は、どれも材料の {@code Ingredient.test} だけを返す
  * (作物と土は {@code input}、肥料は {@code heldItem}、鉢への働きかけは {@code heldTest})。子の種類
  * (Botany Pots Mystical の {@code MysticalCrop}・Botany Pots の {@code BlockDerivedSoil} など)も、
  * {@code isCacheKey} と材料の取り出しを上書きしていなければ同じ。上書きしている種類と、知らない種類は null

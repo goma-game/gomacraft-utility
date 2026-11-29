@@ -30,6 +30,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code values()}(候補に入らなかったレシピの並びの初め)は、元の答えのまま。判定・候補への入れ方・ログは
  * Botany Pots のまま。
  *
+ * <p>表を使うのはクライアントの側の作り({@code level.isClientSide})だけ。シングルプレイの内蔵サーバの側の作りは、
+ * 同じ JVM でこの mixin が当たっていても元のまま。
+ *
  * <p>表と品は、この {@code RecipeCache} の 1 回の作りの間だけ持ち、作りの終わりで捨てる(作りは新しい
  * {@code RecipeCache} ごとに 1 回で、1 つのスレッドで走る。シングルプレイではクライアントとサーバの作りが
  * 同時に走りうるので、static には持たない)。
@@ -43,6 +46,16 @@ public abstract class RecipeCacheMixin {
 
     @Unique
     private CandidateIndex<Item, Object> gomacraftUtility$index;
+
+    /** この作りがクライアントの側か(サーバの側の作りは元のまま —— 理由は {@link BotanyPotsRecipeCache})。 */
+    @Unique
+    private boolean gomacraftUtility$clientSide;
+
+    @Group(name = "gomacraft_utility$botanypots_recipe_cache$side", min = 1)
+    @Inject(method = "buildCache(Lnet/minecraft/world/level/Level;)V", at = @At("HEAD"), require = 0)
+    private void gomacraftUtility$rememberSide(Level level, CallbackInfo ci) {
+        gomacraftUtility$clientSide = level != null && level.isClientSide;
+    }
 
     @Group(name = "gomacraft_utility$botanypots_recipe_cache$default_instance", min = 1)
     @WrapOperation(method = "buildCache(Lnet/minecraft/world/level/Level;)V",
@@ -64,7 +77,7 @@ public abstract class RecipeCacheMixin {
     private Collection<?> gomacraftUtility$candidates(Map<?, ?> recipes, Operation<Collection<?>> original) {
         Collection<?> all = original.call(recipes);
         Item key = gomacraftUtility$key;
-        if (key == null || !Features.registry().isOn(BotanyPotsRecipeCache.ID)) {
+        if (key == null || !gomacraftUtility$clientSide || !Features.registry().isOn(BotanyPotsRecipeCache.ID)) {
             return all;
         }
         return Features.guard(BotanyPotsRecipeCache.ID, () -> {
@@ -82,5 +95,6 @@ public abstract class RecipeCacheMixin {
     private void gomacraftUtility$forget(Level level, CallbackInfo ci) {
         gomacraftUtility$key = null;
         gomacraftUtility$index = null;
+        gomacraftUtility$clientSide = false;
     }
 }
