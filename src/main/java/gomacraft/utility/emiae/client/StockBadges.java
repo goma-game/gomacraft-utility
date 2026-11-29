@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.ItemEmiStack;
+import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiFavorite;
@@ -148,7 +149,7 @@ public final class StockBadges {
                     TopBand band = topBand(ingredient);
                     if (band != TopBand.NONE) {
                         drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock,
-                                band == TopBand.BEFORE_FAVORITE_MARK);
+                                band == TopBand.BEFORE_FAVORITE_MARK ? (EmiFavorite) ingredient : null);
                     } else {
                         drawBadge(font, buffer, mainMatrix, smallMatrix, largeFonts, format, key, x, y, stock);
                     }
@@ -238,10 +239,15 @@ public final class StockBadges {
      * できる数が右下に出る欄の描き方(#58 の持ち主の決定): 在庫の数は上の帯に小さく、作れる印は左上の小さな「+」。
      * 在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にし、左上の「+」と右の限り(枠の右の縁か、
      * EMI のお気に入りのレシピの印の手前)の間に収まるまで字を縮める({@link BadgeLayout#cornerScale})。
+     *
+     * <p>ただし、お気に入りのレシピ({@code favorite} が非 null)で左上に「+」が出るとき(#67)は、上の帯が「+」と EMI の
+     * 印で両側ふさがって字が読めないので、在庫の数を左下に出す。左下は EMI が何も描かない。右下のできる数と重ならない
+     * よう、右の限りをできる数の左端の手前にし、縮め方は上の帯と同じ。
      */
     private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
             Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock,
-            boolean beforeFavoriteMark) {
+            EmiFavorite favorite) {
+        boolean beforeFavoriteMark = favorite != null;
         if (stock.craftable()) {
             drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
         }
@@ -251,6 +257,22 @@ public final class StockBadges {
         String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> key.formatAmount(stock.stored(), AmountFormat.SLOT_LARGE_FONT));
         int width = font.width(label);
+        if (beforeFavoriteMark && stock.craftable()) {
+            int countWidth = font.width(EmiRenderHelper.getAmountText(favorite.getStack()));
+            float bottomRight = BadgeLayout.bottomLeftRight(x, countWidth);
+            float bottomScale = BadgeLayout.cornerScale(x, bottomRight, width);
+            if (bottomScale <= 0.0f) {
+                return;
+            }
+            cornerMatrix.set(base).scale(bottomScale, bottomScale, bottomScale);
+            int bx = BadgeLayout.bottomLeftX(x, bottomScale);
+            int by = BadgeLayout.bottomLeftY(y, bottomScale);
+            font.drawInBatch(label, bx + 1, by + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
+                    Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+            font.drawInBatch(label, bx, by, BadgeLayout.COLOR_TEXT, false, cornerMatrix, buffer,
+                    Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+            return;
+        }
         float left = stock.craftable() ? BadgeLayout.plusRight(x, font.width("+")) + BadgeLayout.CORNER_GAP : x;
         float right = BadgeLayout.cornerRight(x, beforeFavoriteMark);
         float scale = BadgeLayout.cornerScale(left, right, width);

@@ -93,6 +93,25 @@ public final class BadgeLayout {
         return (int) Math.ceil(y / scale);
     }
 
+    /**
+     * 左下の札(上の帯が両側ふさがるとき、#67)の右の限り。EMI は右下にできる数を、右の縁の内側({@link #CORNER_RIGHT})
+     * へ右寄せで描くので、その左端({@code countWidth} は EMI のできる数の幅)から {@link #CORNER_GAP} 手前まで。
+     * 左の限りは品の左端 {@code x}(左下は EMI が何も描かない)。縮め方は {@link #cornerScale} と同じ。
+     */
+    public static float bottomLeftRight(float x, int countWidth) {
+        return x + CORNER_RIGHT - countWidth - CORNER_GAP;
+    }
+
+    /** 左下の札の x(倍率を掛けた座標)。影を含めて左の限り {@code left} より左に出ない。 */
+    public static int bottomLeftX(float left, float scale) {
+        return (int) Math.ceil(left / scale);
+    }
+
+    /** 左下の札の y(倍率を掛けた座標)。影ごと品の下端({@code y + 16})を越えない。字の高さは影を含めて 8。 */
+    public static int bottomLeftY(float y, float scale) {
+        return (int) Math.floor((y + 16.0f) / scale - 8.0f);
+    }
+
     /** 描画フレーム間で {@code formatAmount} の文字列生成を使い回す上限付きキャッシュ。 */
     public static final class AmountLabelCache<K> {
         private record CachedEntry(long stored, boolean largeFonts, String label) {
