@@ -146,6 +146,9 @@ dependencies {
     // 公式の maven の版はパックの jar と中身が違う(sha1 が合わない)ので、パックと同じ CurseForge のファイルを引く
     compileOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
     testRuntimeOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
+    // merrymaking_shape_cache: 当て先(MMHShapes)の型を使い、当て先の試験が jar を読む。CurseForge のプロジェクト 430867
+    compileOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
+    testRuntimeOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
     // botanypots_recipe_cache: 型(RecipeCache とレシピの種類)を使い、当て先の試験が jar を読む。Bookshelf は Botany Pots の
     // 型の親(組み立てと試験でクラスを読むときに要る)。パックと同じ CurseForge のファイルを引く
     compileOnly "curse.maven:botany-pots-353928:${botanypots_file}"
@@ -156,6 +159,12 @@ dependencies {
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
     testRuntimeOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
+    // sophisticated_replaced_recipe_index: 型(RecipeViewerDisplayCatalog・CraftingDisplaySpec)を使い、当て先の試験が jar を読む。
+    // 表の試験は、本物の catalog と spec を使い、元の処理を jar を読んだとおりに書き直したものと答えを比べる
+    // (元の処理そのものは呼べない。版が上がって元の処理が変わっても、この試験は赤にならない)
+    compileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testCompileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testRuntimeOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
