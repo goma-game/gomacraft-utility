@@ -5,6 +5,7 @@ import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
+import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ShareSettings;
@@ -166,6 +167,7 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.AE2_TOOLTIP_SEARCH_CACHE),
                                 feature(Ae2RepoSortCache.ID),
                                 feature(Ae2RepoUpdateBatch.ID),
+                                feature(SophisticatedReplacedRecipeIndex.ID),
                                 feature(TtfGlyphLock.ID)))));
     }
 

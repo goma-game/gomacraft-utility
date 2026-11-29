@@ -146,6 +146,11 @@ dependencies {
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
     testRuntimeOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
+    // sophisticated_replaced_recipe_index: 型(RecipeViewerDisplayCatalog・CraftingDisplaySpec)を使い、当て先の試験が jar を読む。
+    // 表の試験は、mixin の当たっていない元の catalog と答えを比べる
+    compileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testCompileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testRuntimeOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
