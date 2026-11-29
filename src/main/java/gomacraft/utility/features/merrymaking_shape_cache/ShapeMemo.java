@@ -22,6 +22,7 @@ public final class ShapeMemo {
     }
 
     static void closeOnLoadComplete(IEventBus modBus) {
+        // 止めていても必ず捨てるため guard の外に置く(guard で包むと、止めている間は捨てない)
         modBus.addListener(FMLLoadCompleteEvent.class, event -> MEMO.close());
     }
 }

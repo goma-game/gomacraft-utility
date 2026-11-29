@@ -26,8 +26,8 @@ import java.util.List;
  * 続けると表が育つだけで当たらない。
  *
  * <p>⚠ 前提: {@code combineShapes} の答えが、渡された部品だけで決まること(1.21.1-17 は空の形から順に OR で
- * 合わせて {@code optimize} するだけ)。版の範囲はこの Mod の 1.21.1 の系列に絞る(上げたら当て先の試験が
- * メソッドの在りかを見る)。
+ * 合わせて {@code optimize} するだけ)。版の範囲は読んで確かめた 1.21.1-17 だけに絞る(パックが上げたら、
+ * この前提と、形の表の作り(向きだけで決まること)を読み直してから広げる)。
  *
  * <p>ブロックの登録はサーバとクライアントの両方で走るので、両方で効かせる。
  */
@@ -39,10 +39,13 @@ public final class MerrymakingShapeCache implements Feature {
         return ID;
     }
 
-    /** Merrymaking の版は {@code <Minecraft の版>-<番号>}。読んだ版から、その Minecraft の版の系列の終わりまで。 */
+    /**
+     * Merrymaking の版は {@code <Minecraft の版>-<番号>}。読んで確かめた版だけで効かせる(パックが上げたら、前提を
+     * 確かめ直して範囲を広げるまで止まる)。
+     */
     @Override
     public List<Requirement> requirements() {
-        return List.of(Requirement.of("merrymaking", "[1.21.1-17,1.21.2)"));
+        return List.of(Requirement.of("merrymaking", "[1.21.1-17,1.21.1-18)"));
     }
 
     /**
