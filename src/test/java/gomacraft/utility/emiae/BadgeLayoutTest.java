@@ -62,7 +62,7 @@ class BadgeLayoutTest {
     }
 
     /**
-     * 左下の札(#67)が、影ごと品の枠の中に収まり、右下の EMI のできる数(右寄せ。幅 6 の 1 字と 12 の 2 字。3 字以上は入れる幅が無く、倍率 0 で描かない)と
+     * 左下の札(#71)が、影ごと品の枠の中に収まり、右下の EMI のできる数(右寄せ。幅 6 の 1 字と 12 の 2 字。3 字以上は入れる幅が無く、倍率 0 で右上へ逃がす)と
      * 重ならない。字の幅の取り方は上の試験と同じ。
      */
     @Test
@@ -85,7 +85,15 @@ class BadgeLayoutTest {
                     assertTrue((drawY + 8) * s <= y + 16.0f + 1e-3f, at + " bottom");
                 }
             }
-            assertEquals(0.0f, BadgeLayout.cornerScale(x, BadgeLayout.bottomLeftRight(x, 18), 6));
+            // できる数が 3 字(幅 18)だと左下に幅が無い。そのときだけ右上へ逃がし、右上でも左上の「+」と
+            // お気に入りのレシピの印を避ける(幅が無ければ倍率 0 で描かない)
+            assertEquals(0.0f, BadgeLayout.bottomLeftScale(x, 18, 6));
+            assertTrue(BadgeLayout.bottomLeftScale(x, 12, 6) > 0.0f);
+            float plusRight = BadgeLayout.plusRight(x, 6) + BadgeLayout.CORNER_GAP;
+            float top = BadgeLayout.cornerScale(plusRight, BadgeLayout.cornerRight(x, false), 12);
+            assertTrue(top > 0.0f, "top band x=" + x);
+            assertTrue((BadgeLayout.cornerX(BadgeLayout.cornerRight(x, false), 12, top) + 12) * top
+                    <= BadgeLayout.cornerRight(x, false) + 1e-3f, "top right x=" + x);
         }
     }
 

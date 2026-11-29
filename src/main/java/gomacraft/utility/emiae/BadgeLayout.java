@@ -94,12 +94,17 @@ public final class BadgeLayout {
     }
 
     /**
-     * 左下の札(上の帯が両側ふさがるとき、#67)の右の限り。EMI は右下にできる数を、右の縁の内側({@link #CORNER_RIGHT})
+     * 左下の札(EMI ができる数を右下に出す欄、#71)の右の限り。EMI は右下にできる数を、右の縁の内側({@link #CORNER_RIGHT})
      * へ右寄せで描くので、その左端({@code countWidth} は EMI のできる数の幅)から {@link #CORNER_GAP} 手前まで。
      * 左の限りは品の左端 {@code x}(左下は EMI が何も描かない)。縮め方は {@link #cornerScale} と同じ。
      */
     public static float bottomLeftRight(float x, int countWidth) {
         return x + CORNER_RIGHT - countWidth - CORNER_GAP;
+    }
+
+    /** 左下の札の倍率。0 なら左下に幅が無い(できる数が 3 字以上のとき)。 */
+    public static float bottomLeftScale(float x, int countWidth, int textWidth) {
+        return cornerScale(x, bottomLeftRight(x, countWidth), textWidth);
     }
 
     /**

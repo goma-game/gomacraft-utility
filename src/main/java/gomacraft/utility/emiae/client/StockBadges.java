@@ -39,7 +39,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.joml.Matrix4f;
 
 /**
- * EMI の一覧の品に、AE のネットワークの在庫数(右下。EMI ができる数を右下に出す欄では上の帯)と「クラフト可」の印
+ * EMI の一覧の品に、AE のネットワークの在庫数(右下。EMI ができる数を右下に出す欄では左下)と「クラフト可」の印
  * (左上の +)を描く。
  *
  * <p>数は、端末を開いている間はその手元の写し({@link MEStorageMenu#getClientRepo})から {@link StockIndex} で引き、
@@ -148,7 +148,7 @@ public final class StockBadges {
                     TopBand band = topBand(ingredient);
                     if (band != TopBand.NONE) {
                         drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock,
-                                band == TopBand.BEFORE_FAVORITE_MARK ? (EmiFavorite) ingredient : null);
+                                (EmiFavorite) ingredient, band == TopBand.BEFORE_FAVORITE_MARK);
                     } else {
                         drawBadge(font, buffer, mainMatrix, smallMatrix, largeFonts, format, key, x, y, stock);
                     }
@@ -197,13 +197,13 @@ public final class StockBadges {
         }
     }
 
-    /** 在庫の数を上の帯に出すか、出すなら右の限りはどこか。 */
+    /** EMI ができる数を右下に出す欄か。出すなら、在庫の数を左下(幅が無いときの右上の右の限り付き)に出す。 */
     enum TopBand {
-        /** 今のまま右下。 */
+        /** できる数が出ない: 今のまま右下。 */
         NONE,
-        /** 上の帯の右端(枠の右の縁の内側)まで。 */
+        /** できる数が出る。右上へ逃がすときは、枠の右の縁の内側まで。 */
         TOP_RIGHT,
-        /** 上の帯の、EMI のお気に入りのレシピの印の手前まで。 */
+        /** できる数が出る。右上へ逃がすときは、EMI のお気に入りのレシピの印の手前まで。 */
         BEFORE_FAVORITE_MARK
     }
 
@@ -235,19 +235,16 @@ public final class StockBadges {
     }
 
     /**
-     * できる数が右下に出る欄の描き方(#58 の持ち主の決定): 在庫の数は上の帯に小さく、作れる印は左上の小さな「+」。
-     * 在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にし、左上の「+」と右の限り(枠の右の縁か、
-     * EMI のお気に入りのレシピの印の手前)の間に収まるまで字を縮める({@link BadgeLayout#cornerScale})。
+     * できる数が右下に出る欄の描き方(#71 の持ち主の決定): 在庫の数は、どの欄でも左下に揃える。作れる印は左上の小さな
+     * 「+」。在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にする。
      *
-     * <p>ただし、お気に入りのレシピ({@code favorite} が非 null)で左上に「+」が出るとき(#67)は、上の帯が「+」と EMI の
-     * 印で両側ふさがって字が読めないので、在庫の数を左下に出す。左下は EMI が何も描かない。右下のできる数と重ならない
-     * よう、右の限りをできる数の左端の手前にし、縮め方は上の帯と同じ。上の帯と左下の両方で倍率を計算し、大きい
-     * (読みやすい)ほうに描く。両方とも幅が無いときだけ描かない。
+     * <p>左下は EMI が何も描かない。右下のできる数と重ならないよう、右の限りをできる数の左端の手前にし、字は影ごと枠に
+     * 収まるまで縮める({@link BadgeLayout#cornerScale})。できる数が 3 字以上で左下に幅が無いときだけ、上の帯(右上)へ
+     * 逃がす。上の帯でも、左上の「+」と、お気に入りのレシピでは EMI の印を避け、それでも幅が無ければ描かない。
      */
     private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
             Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock,
-            EmiFavorite favorite) {
-        boolean beforeFavoriteMark = favorite != null;
+            EmiFavorite favorite, boolean beforeFavoriteMark) {
         if (stock.craftable()) {
             drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
         }
@@ -257,34 +254,31 @@ public final class StockBadges {
         String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> key.formatAmount(stock.stored(), AmountFormat.SLOT_LARGE_FONT));
         int width = font.width(label);
+        long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
+        int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
+        float bottomScale = BadgeLayout.bottomLeftScale(x, countWidth, width);
+        if (bottomScale > 0.0f) {
+            cornerMatrix.set(base).scale(bottomScale, bottomScale, bottomScale);
+            drawCornerText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, bottomScale),
+                    BadgeLayout.bottomLeftY(y, bottomScale));
+            return;
+        }
         float left = stock.craftable() ? BadgeLayout.plusRight(x, font.width("+")) + BadgeLayout.CORNER_GAP : x;
         float right = BadgeLayout.cornerRight(x, beforeFavoriteMark);
         float scale = BadgeLayout.cornerScale(left, right, width);
-        if (beforeFavoriteMark && stock.craftable()) {
-            // 上の帯(「+」と印の間)と左下の両方で縮め方を計算し、大きい(読みやすい)ほうに描く
-            long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
-            int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
-            float bottomScale = BadgeLayout.cornerScale(x, BadgeLayout.bottomLeftRight(x, countWidth), width);
-            if (bottomScale > scale) {
-                cornerMatrix.set(base).scale(bottomScale, bottomScale, bottomScale);
-                int bx = BadgeLayout.bottomLeftX(x, bottomScale);
-                int by = BadgeLayout.bottomLeftY(y, bottomScale);
-                font.drawInBatch(label, bx + 1, by + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
-                        Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-                font.drawInBatch(label, bx, by, BadgeLayout.COLOR_TEXT, false, cornerMatrix, buffer,
-                        Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-                return;
-            }
-        }
         if (scale <= 0.0f) {
             return;
         }
         cornerMatrix.set(base).scale(scale, scale, scale);
-        int drawX = BadgeLayout.cornerX(right, width, scale);
-        int drawY = BadgeLayout.cornerY(y, scale);
-        font.drawInBatch(label, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
+        drawCornerText(font, buffer, cornerMatrix, label, BadgeLayout.cornerX(right, width, scale),
+                BadgeLayout.cornerY(y, scale));
+    }
+
+    private static void drawCornerText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
+            String label, int drawX, int drawY) {
+        font.drawInBatch(label, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, matrix, buffer,
                 Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-        font.drawInBatch(label, drawX, drawY, BadgeLayout.COLOR_TEXT, false, cornerMatrix, buffer,
+        font.drawInBatch(label, drawX, drawY, BadgeLayout.COLOR_TEXT, false, matrix, buffer,
                 Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
     }
 
