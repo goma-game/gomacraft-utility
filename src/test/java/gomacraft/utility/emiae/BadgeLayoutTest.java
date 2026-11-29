@@ -61,6 +61,40 @@ class BadgeLayoutTest {
                 BadgeLayout.cornerScale(10.0f, BadgeLayout.cornerRight(10.0f, false), 18));
     }
 
+    /**
+     * 左下の札(#67)が、影ごと品の枠の中に収まり、右下の EMI のできる数(右寄せ。幅 6 の 1 字と 12 の 2 字。3 字以上は入れる幅が無く、倍率 0 で描かない)と
+     * 重ならない。字の幅の取り方は上の試験と同じ。
+     */
+    @Test
+    void bottomLeftLabelStaysInsideTheSlotAndLeftOfTheCount() {
+        for (float x : new float[] {0.0f, 1.0f, 37.0f, 100.5f, 313.0f}) {
+            float y = x + 3.0f;
+            for (int countWidth : new int[] {6, 12}) {
+                float right = BadgeLayout.bottomLeftRight(x, countWidth);
+                // できる数の左端(右の縁の内側から右寄せ)より左
+                assertTrue(right <= x + BadgeLayout.CORNER_RIGHT - countWidth, "right x=" + x);
+                for (int width : new int[] {6, 12, 14, 18}) {
+                    float s = BadgeLayout.cornerScale(x, right, width);
+                    String at = "x=" + x + " count=" + countWidth + " width=" + width;
+                    assertTrue(s > 0.0f && s <= BadgeLayout.SCALE_SMALL, at + " scale " + s);
+                    int drawX = BadgeLayout.bottomLeftX(x, s);
+                    int drawY = BadgeLayout.bottomLeftY(y, s);
+                    assertTrue(drawX * s >= x - 1e-3f, at + " left");
+                    assertTrue((drawX + width) * s <= right + 1e-3f, at + " right");
+                    assertTrue(drawY * s >= y - 1e-3f, at + " top");
+                    assertTrue((drawY + 8) * s <= y + 16.0f + 1e-3f, at + " bottom");
+                }
+            }
+            assertEquals(0.0f, BadgeLayout.cornerScale(x, BadgeLayout.bottomLeftRight(x, 18), 6));
+        }
+    }
+
+    @Test
+    void emiCountWidthIsCappedAtFourteen() {
+        assertEquals(6, BadgeLayout.emiCountWidth(6));
+        assertEquals(14, BadgeLayout.emiCountWidth(30));
+    }
+
     @Test
     void cachesFormattedLabelsPerAmountAndFontSizeAndEvictsAtLimit() {
         BadgeLayout.AmountLabelCache<String> cache = new BadgeLayout.AmountLabelCache<>(2);
