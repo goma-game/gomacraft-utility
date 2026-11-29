@@ -27,8 +27,8 @@ public final class EmiAeFeatures {
      */
     public static final String GRID_CRAFT = "emi_ae_grid_craft";
     /**
-     * AE2 のクラフトターミナルの出力の欄から作った分を、EMI のクラフト履歴に足す(バニラの作業台で作ったときに EMI が
-     * 足すのと同じ扱い)。
+     * AE2 のクラフトターミナルの出力の欄をクリックしたときに、そのレシピを EMI のクラフト履歴に足す(EMI がバニラの
+     * 作業台で足すのと同じレシピの引き方。足すのはクリックの時点で、手持ちへ取れないと分かるクリックでは足さない)。
      */
     public static final String CRAFT_HISTORY = "emi_ae_craft_history";
 
