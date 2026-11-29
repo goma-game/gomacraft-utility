@@ -47,9 +47,10 @@ SHAPES = [
     ("VPN の番地", re.compile(r"(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?![\d])")),
     ("VPN の名前", re.compile(r"\.ts\.net\b", re.I)),
     ("プロファイルの共有の URL", re.compile(r"spark\.lucko\.me/", re.I)),
-    # 番号だけの参照。このリポジトリの Issue は 4 桁に届いていないので、4 桁以上は非公開の側の番号とみなす
-    # (届いたら、この行の桁を上げる)。上流の Issue は owner/repo#N で書く(前に / が付くので当たらない)。
-    ("番号だけの Issue の参照", re.compile(r"(?<![\w/&])#\d{4,}\b")),
+    # 番号だけの参照。このリポジトリの Issue は 4 桁に届いていないので、4〜5 桁は非公開の側の番号とみなす
+    # (届いたら、この行の桁を上げる)。上流の Issue は owner/repo#N で書く(# の前に名前の字が付くので当たらない)。
+    # 6 桁以上と、後ろに 16 進の字が続くものは色(#000000 など)とみなして通す。
+    ("番号だけの Issue の参照", re.compile(r"(?<![\w/&])#\d{4,5}(?![0-9A-Za-z])")),
 ]
 # 運用の言い回し(持ち主の決定を指す語・エージェントの役の名前)
 PHRASES = ["".join(map(chr, cps)) for cps in (
@@ -59,7 +60,7 @@ PHRASES = ["".join(map(chr, cps)) for cps in (
 
 # 作業場(非公開)と全部の作業リポジトリで同じ中身に揃えるファイル。ここだけで直せないので外す(扱いは作業場で決める)。
 # ⚠ パスを丸ごと書く(glob にしない)。追跡から消えたら落とす(外す理由が無くなった印)。
-EXEMPT = {".githooks/pre-push", ".claude/hooks/cloud-session-start.sh", ".claude/settings.json"}
+EXEMPT = {".githooks/pre-push", ".claude/hooks/cloud-session-start.sh"}
 
 TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 

@@ -39,7 +39,7 @@
 
 - main へ直接コミットしない。`.githooks/pre-commit` が拒否する。クラウドのセッションでは `.githooks/pre-push` が既定の枝と production への push・強制 push・ref の削除などを断る(断る範囲の正は `.githooks/pre-push` の冒頭。中身は作業場の `.githooks/pre-push` と同じで、直すときは作業場から全リポジトリへ)。
   - 新しい clone では `git config core.hooksPath .githooks` が要る。
-- `.claude/settings.json` と `.claude/hooks/cloud-session-start.sh` は、ほかの作業リポジトリと同じ中身で置く(揃いは作業場の検査が見る。ここだけ直さない)。この 2 つと `.githooks/pre-push` は作業場と同じ中身で、作業場の名前を含むので、上の「公開のリポジトリであること」の検査(`public-scan`)はこの 3 つだけを外して見る(扱いは作業場で決める)。
+- `.claude/settings.json` と `.claude/hooks/cloud-session-start.sh` は、ほかの作業リポジトリと同じ中身で置く(揃いは作業場の検査が見る。ここだけ直さない)。このうち `cloud-session-start.sh` と `.githooks/pre-push` は作業場の名前を含むので、上の「公開のリポジトリであること」の検査(`public-scan`)はこの 2 つだけを外して見る(扱いは作業場で決める)。
 - 検査の正は CI(流れの正は作業場の規則の「仕事の進め方」)。手元では変更したところの速い検査だけ回す。
   - CI(`.github/workflows/build.yml`)は、組み立てと JUnit・配る jar の中身・起動の自己検査(gametest のサーバ)を回す。何を確かめるかの正は `.github/scripts/check-build.sh`。
   - 起動の自己検査は、わざと壊した機能(`Features.SELFTEST_FEATURES`。自己検査のときだけ一覧に入る)の mixin が当て損ねても、それぞれの機能だけが FAILED になって起動が続き、最初の 1 行に間に合うことを見る。壊し方は 3 つ(当て先のメソッドが無い・`@At` が合わない・当て先のクラスが無い)。機能の枠(`gomacraft.utility.feature`・`mixinsupport`)を変えたら、ここが落ちないことを確かめる。
