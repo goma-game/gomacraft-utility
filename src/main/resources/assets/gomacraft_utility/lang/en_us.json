@@ -98,6 +98,8 @@
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "Makes sorting the AE2 terminal list lighter.",
   "gomacraft_utility.feature.ae2_repo_update_batch": "AE2 update batch",
   "gomacraft_utility.feature.ae2_repo_update_batch.tooltip": "Re-sorts the terminal list once per batch of updates.",
+  "gomacraft_utility.feature.emi_search_tooltip_cache": "EMI search cache",
+  "gomacraft_utility.feature.emi_search_tooltip_cache.tooltip": "Saves the tooltip text EMI builds for search and reuses it next time, so EMI finishes loading sooner.",
   "gomacraft_utility.feature.ars_emi_enchantable_cache": "Ars EMI enchant list",
   "gomacraft_utility.feature.ars_emi_enchantable_cache.tooltip": "Speeds up building the list of enchantable items for Ars Nouveau recipes in EMI.",
   "gomacraft_utility.feature.merrymaking_shape_cache": "Merrymaking block shapes",

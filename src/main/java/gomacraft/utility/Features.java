@@ -65,6 +65,8 @@ public final class Features {
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
+        // 段 3(重さ)。EMI の検索の焼き付けのツールチップの文を作り置き、次の読み込みで読み直す(#75)
+        features.add(new gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache());
         // 段 3(重さ)。EMI の作り直しの中の Ars Nouveau の「エンチャントできる品」の一覧づくりを軽くする(#75)
         features.add(new gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache());
         // 段 3(重さ)。起動の Mod の組み立ての中の Merrymaking のブロックの形の計算を使い回す(#84)。サーバとクライアントの両方
