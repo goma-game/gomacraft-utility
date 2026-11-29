@@ -14,6 +14,7 @@ import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
+import gomacraft.utility.emiae.SlotAmounts;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emiars.EmiArsFeatures;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
@@ -56,6 +57,9 @@ public final class ArsStockBadges {
     private static final Map<EmiStack, Long> ANSWERS = new IdentityHashMap<>();
     private static final BadgeLayout.AmountLabelCache<EmiStack> AMOUNT_LABELS =
             new BadgeLayout.AmountLabelCache<>(CACHE_LIMIT);
+    /** 上の帯・左下の札の数の書き方(短い方)。AE2 の側と同じく、一覧の札と取り合わないよう別に持つ。 */
+    private static final BadgeLayout.AmountLabelCache<EmiStack> CORNER_LABELS =
+            new BadgeLayout.AmountLabelCache<>(CACHE_LIMIT);
 
     private ArsStockBadges() {
     }
@@ -79,6 +83,7 @@ public final class ArsStockBadges {
         STOCK.trim();
         ANSWERS.clear();
         AMOUNT_LABELS.clear();
+        CORNER_LABELS.clear();
     }
 
     /** {@code EmiScreenManager.ScreenSpace#render} の最後から呼ばれる(mixin)。 */
@@ -181,6 +186,7 @@ public final class ArsStockBadges {
         STOCK.clear();
         ANSWERS.clear();
         AMOUNT_LABELS.clear();
+        CORNER_LABELS.clear();
         if (items == null) {
             return;
         }
@@ -250,7 +256,9 @@ public final class ArsStockBadges {
     private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
             Matrix4f cornerMatrix, EmiStack key, int x, int y, long stored, EmiFavorite favorite,
             boolean beforeFavoriteMark) {
-        String label = AMOUNT_LABELS.getOrFormat(key, stored, true, () -> format(stored));
+        // 上の帯・左下の札は、AE2・Refined Storage の側と同じ短い書き方(幅 3)にそろえる
+        String label = CORNER_LABELS.getOrFormat(key, stored, true,
+                () -> SlotAmounts.format(stored, SlotAmounts.SLOT_LARGE_FONT));
         int width = font.width(label);
         long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
         int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));

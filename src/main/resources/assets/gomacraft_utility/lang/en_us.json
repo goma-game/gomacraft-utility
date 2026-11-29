@@ -99,7 +99,7 @@
   "gomacraft_utility.feature.ae_stock_query": "Also when closed",
   "gomacraft_utility.feature.ae_stock_query.tooltip": "Shows stock counts of the network your wireless terminal reaches, even with the terminal closed.",
   "gomacraft_utility.feature.emi_ars_stock": "Stock counts",
-  "gomacraft_utility.feature.emi_ars_stock.tooltip": "While an Ars Nouveau Storage Lectern is open, shows its stock counts in EMI.",
+  "gomacraft_utility.feature.emi_ars_stock.tooltip": "While an Ars Nouveau Storage Lectern is open, shows the stock counts of its selected tab in EMI.",
   "gomacraft_utility.feature.emi_rs_stock": "Stock counts",
   "gomacraft_utility.feature.emi_rs_stock.tooltip": "Shows Refined Storage network stock counts and \"+\" for craftable items in EMI.",
   "gomacraft_utility.feature.rs_stock_query": "Also when closed",

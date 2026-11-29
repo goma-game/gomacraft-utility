@@ -32,7 +32,7 @@ class EmiArsFeaturesTest {
     @Test
     void offForOtherSeriesAndMissingMods() {
         assertEquals(expect("off(mod missing: ars_nouveau)"), line(Map.of("emi", "1.1.24+1.21.1"), false));
-        assertEquals(expect("off(version: ars_nouveau 5.14.0 outside [5.13,5.14})"),
+        assertEquals(expect("off(version: ars_nouveau 5.14.0 outside [5.13.5,5.14})"),
                 line(Map.of("ars_nouveau", "5.14.0", "emi", "1.1.24+1.21.1"), false));
     }
 }

@@ -16,9 +16,9 @@ public final class EmiArsFeatures {
     /** EMI の一覧に、Ars Nouveau の保管の書見台が見せている在庫数を出す(書見台を開いている間だけ)。 */
     public static final String STOCK = "emi_ars_stock";
 
-    /** 当てる先の版。Ars Nouveau は 5.13 の系列(画面の側の写しの field を読むので、系列が変われば切る)、EMI は 1.1 の系列。 */
+    /** 当てる先の版。Ars Nouveau は 5.13.5 からの 5.13 の系列(既存の Ars の機能と同じ範囲。画面の側の写しの field を読むので、系列が変われば切る)、EMI は 1.1 の系列。 */
     static final List<Requirement> ARS_AND_EMI =
-            List.of(Requirement.of("ars_nouveau", "[5.13,5.14)"), Requirement.of("emi", "[1.1,1.2)"));
+            List.of(Requirement.of("ars_nouveau", "[5.13.5,5.14)"), Requirement.of("emi", "[1.1,1.2)"));
 
     private EmiArsFeatures() {
     }
