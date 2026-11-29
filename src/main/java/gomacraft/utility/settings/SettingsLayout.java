@@ -9,6 +9,7 @@ import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache
 import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache;
 import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
 import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
+import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ShareSettings;
@@ -174,6 +175,7 @@ public final class SettingsLayout {
                                 feature(ArsEmiEnchantableCache.ID),
                                 feature(MerrymakingShapeCache.ID),
                                 feature(SophisticatedReplacedRecipeIndex.ID),
+                                feature(BotanyPotsRecipeCache.ID),
                                 feature(TtfGlyphLock.ID)))));
     }
 

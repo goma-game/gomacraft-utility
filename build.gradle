@@ -149,6 +149,12 @@ dependencies {
     // merrymaking_shape_cache: 当て先(MMHShapes)の型を使い、当て先の試験が jar を読む。CurseForge のプロジェクト 430867
     compileOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
     testRuntimeOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
+    // botanypots_recipe_cache: 型(RecipeCache とレシピの種類)を使い、当て先の試験が jar を読む。Bookshelf は Botany Pots の
+    // 型の親(組み立てと試験でクラスを読むときに要る)。パックと同じ CurseForge のファイルを引く
+    compileOnly "curse.maven:botany-pots-353928:${botanypots_file}"
+    compileOnly "curse.maven:bookshelf-228525:${bookshelf_file}"
+    testRuntimeOnly "curse.maven:botany-pots-353928:${botanypots_file}"
+    testRuntimeOnly "curse.maven:bookshelf-228525:${bookshelf_file}"
     // extendedae_search・extendedae_terminal: 拡張パターンアクセスターミナルの画面(GuiExPatternTerminal)に当て、当て先の試験が jar を読む。
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
