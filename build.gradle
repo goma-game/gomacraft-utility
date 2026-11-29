@@ -183,6 +183,7 @@ dependencies {
     // emi_it_stock: Integrated Terminals の端末の画面の側の写し(タブごと・チャンネルごとの在庫とクラフトの候補)を読む。
     // 型の一部は依存の Mod が持つので、それも組み立てにだけ積む(パックと同じ CurseForge のファイル)
     compileOnly "curse.maven:integrated-terminals-295910:${integratedterminals_file}"
+    testRuntimeOnly "curse.maven:integrated-terminals-295910:${integratedterminals_file}"
     compileOnly "curse.maven:integrated-dynamics-236307:${integrateddynamics_file}"
     compileOnly "curse.maven:cyclops-core-232758:${cyclopscore_file}"
     compileOnly "curse.maven:common-capabilities-247007:${commoncapabilities_file}"
