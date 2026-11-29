@@ -24,6 +24,18 @@ public final class EmiRsFeatures {
      */
     public static final String STOCK_QUERY = "rs_stock_query";
 
+    /**
+     * EMI の一覧の品を、Refined Storage の格子を開いたまま 1 回の操作で手持ちへ(在れば取り出し、無ければ自動クラフトを頼む)。
+     * 操作のキーは AE2 の側({@code emi_ae_quick_craft})と共有し、開いている端末で分ける。
+     */
+    public static final String QUICK_CRAFT = "emi_rs_quick_craft";
+
+    /** Refined Storage の作業台の格子の出力の欄をクリックしたときに、そのレシピを EMI のクラフト履歴に足す。 */
+    public static final String CRAFT_HISTORY = "emi_rs_craft_history";
+
+    /** Refined Storage の格子の端末の検索で、品の英語名でも引けるようにする(表示の言語が英語でないとき)。 */
+    public static final String ENGLISH_SEARCH = "rs_english_search";
+
     /** 当てる先の版。Refined Storage は 2.0 の系列(内部のクラスを読むので、系列が変われば切る)、EMI は 1.1 の系列。 */
     static final List<Requirement> RS = List.of(Requirement.of("refinedstorage", "[2.0,2.1)"));
     static final List<Requirement> RS_AND_EMI =
@@ -37,15 +49,25 @@ public final class EmiRsFeatures {
         return List.of(
                 feature(STOCK, RS_AND_EMI, true, bus -> gomacraft.utility.emirs.client.RsStockBadges.init()),
                 // サーバと画面の両方: 通信の口(サーバは答え、画面は問う。どちらも optional)
-                feature(STOCK_QUERY, RS, false, bus -> gomacraft.utility.emirs.net.RsServerStock.init(bus)));
+                feature(STOCK_QUERY, RS, false, bus -> gomacraft.utility.emirs.net.RsServerStock.init(bus)),
+                feature(QUICK_CRAFT, RS_AND_EMI, true, bus -> gomacraft.utility.emirs.client.RsQuickCraft.init(bus)),
+                feature(CRAFT_HISTORY, RS_AND_EMI, true, bus -> gomacraft.utility.emirs.client.RsCraftHistory.init()),
+                // 検索は EMI に依らない(Refined Storage の格子の検索欄)
+                withContext(ENGLISH_SEARCH, RS, true, context ->
+                        gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH)));
     }
 
     private static Feature feature(String id, List<Requirement> requirements, boolean clientOnly,
             Consumer<IEventBus> init) {
+        return withContext(id, requirements, clientOnly, context -> init.accept(context.modBus()));
+    }
+
+    private static Feature withContext(String id, List<Requirement> requirements, boolean clientOnly,
+            Consumer<FeatureContext> init) {
         return new Feature() {
             @Override
             public void init(FeatureContext context) {
-                init.accept(context.modBus());
+                init.accept(context);
             }
 
             @Override

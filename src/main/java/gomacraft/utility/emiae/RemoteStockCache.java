@@ -97,7 +97,8 @@ public final class RemoteStockCache<K> {
         }
         if (now - sent >= replyTimeoutMs) {
             inFlight.remove(key);
-            if (timeouts.size() < maxKeys * 64) {
+            // 上限は新しい品を足すときだけ見る(既に数えている品は、表が埋まっても数え続ける)
+            if (timeouts.containsKey(key) || timeouts.size() < maxKeys * 64) {
                 timeouts.merge(key, 1, Integer::sum);
             }
             return false;
