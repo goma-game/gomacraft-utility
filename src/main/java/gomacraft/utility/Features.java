@@ -77,6 +77,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache());
         // 段 3(重さ)。Botany Pots の植木鉢の候補の作り(ログインと /reload のたび)を軽くする(#87)
         features.add(new gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache());
+        // 段 3(重さ)。EMI が品の並びをタグにまとめる処理で、調べるタグをまとめうるものだけにする(#75)
+        features.add(new gomacraft.utility.features.emi_tag_ingredient_index.EmiTagIngredientIndex());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
