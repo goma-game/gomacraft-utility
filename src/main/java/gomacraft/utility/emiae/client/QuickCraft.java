@@ -150,6 +150,12 @@ public final class QuickCraft {
         // 前の Alt + クリックの待ち(数の画面へ数を入れて確定する)を捨てる。残すと、この操作で開いた数の画面へ
         // 前の数が入って確定してしまう
         pending = null;
+        // 作業台のレシピで作った 1 回分を持ち物へ移している途中は、次の操作を断る(待ちを捨てると品がカーソルに残る)。
+        // それ以外の GridCraft の待ち(出来上がりの待ち)は捨てる(残すと、この操作の後で前の操作が作ってしまう)
+        if (Features.guard(EmiAeFeatures.GRID_CRAFT, GridCraft::refuseWhileMoving, false)) {
+            return true;
+        }
+        Features.guard(EmiAeFeatures.GRID_CRAFT, GridCraft::cancelPending);
         if (gesture == Gesture.AMOUNT) {
             if (craftable) {
                 // AE2 の端末の中クリックと同じ: 数の画面 → 確定で計画の画面

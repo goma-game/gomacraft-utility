@@ -96,12 +96,6 @@ public final class CraftHistory {
     }
 
     /**
-     * サーバが取り出しを断らないか。AE2 の {@code AEBaseScreen#slotClicked} は、Shift(またはスペース)を押していれば
-     * 持ち物へ({@code CRAFT_SHIFT}・{@code CRAFT_ALL})、押していなければ手持ちへ({@code CRAFT_ITEM}・{@code CRAFT_STACK})
-     * 取る操作を送る。手持ちへ取るとき、{@code CraftingTermSlot#doClick} は手持ちに出力が入りきらなければ
-     * ({@code simulateAdd} が余る —— 別の品か、一杯)何もしない。
-     */
-    /**
      * Alt + クリックで作業台のレシピを格子に並べたときに呼ぶ({@link GridCraft})。EMI の「+」で並べたとき
      * ({@code EmiRecipeFiller})と同じく、並べた時点で足す。並べた後の作る操作は画面のクリックを通らない
      * (AE2 の操作を直に送る)ので、{@link #onSlotClicked} とは重ならない。
@@ -113,6 +107,12 @@ public final class CraftHistory {
         Features.guard(EmiAeFeatures.CRAFT_HISTORY, () -> EmiSidebars.craft(recipe));
     }
 
+    /**
+     * サーバが取り出しを断らないか。AE2 の {@code AEBaseScreen#slotClicked} は、Shift(またはスペース)を押していれば
+     * 持ち物へ({@code CRAFT_SHIFT}・{@code CRAFT_ALL})、押していなければ手持ちへ({@code CRAFT_ITEM}・{@code CRAFT_STACK})
+     * 取る操作を送る。手持ちへ取るとき、{@code CraftingTermSlot#doClick} は手持ちに出力が入りきらなければ
+     * ({@code simulateAdd} が余る —— 別の品か、一杯)何もしない。
+     */
     private static boolean acceptsIntoCarried(ItemStack carried, ItemStack output) {
         if (carried.isEmpty() || Screen.hasShiftDown()
                 || InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), InputConstants.KEY_SPACE)) {

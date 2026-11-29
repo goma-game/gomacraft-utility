@@ -54,7 +54,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *             (手持ちの 36 枠。AE2 の {@code PlayerInternalInventory} と同じ範囲)に 1 回分が丸ごと入らなければ作らない。
  *             カーソルが空のときだけ {@code CRAFT_ITEM} でカーソルへ作り、それがカーソルに届いたら、丸ごと入る持ち物の
  *             枠をバニラの左クリックで押して置く(カーソルに品を持っていると、{@code CRAFT_ITEM} はそこへ足すので、
- *             持ち主の品まで動かしてしまう —— だから作らない)。</li>
+ *             持ち主の品まで動かしてしまう —— だから作らない)。移している間の次の Alt + クリックは断る。</li>
+ *         <li>作れないと分かる形(カーソルに品・持ち物に入らない)は、枠を詰める前に断る(作る直前にも確かめ直す)。</li>
  *       </ul>
  *   </li>
  * </ol>
@@ -96,6 +97,9 @@ public final class GridCraft {
      * @param hovered EMI の一覧で押した品
      */
     static boolean tryStart(CraftingTermMenu menu, EmiIngredient hovered) {
+        if (refuseWhileMoving()) {
+            return true;
+        }
         List<EmiStack> stacks = hovered.getEmiStacks();
         if (stacks.size() != 1 || stacks.get(0).getItemStack().isEmpty()) {
             return false;
@@ -122,12 +126,19 @@ public final class GridCraft {
             if (menu.findMissingIngredients(slots).anyMissingOrCraftable()) {
                 continue;
             }
+            boolean craft =
+                    QuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(QuickCraftSettings.GRID_ACTION));
+            Step step = Screen.hasShiftDown() ? Step.CRAFT_STACK : Step.CRAFT_ONE;
+            // 並べて作るとき、作れないと分かる形は詰める前に断る(詰めてから断ると、材料が格子に残るだけになる)。
+            // 作る直前({@link #tick})にも同じことを確かめ直す(待つ間に持ち物が変わり得る)
+            if (craft && refuseCraft(menu, output, step)) {
+                return true;
+            }
             CraftingHelper.performTransfer(menu, holder.id(), holder.value(), false);
             CraftHistory.onGridFilled(recipe);
             // 前の操作の待ちは、どちらの動きでも捨てる(残すと、並べるだけの操作の後で前の操作が作ってしまう)
             pending = null;
-            if (QuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(QuickCraftSettings.GRID_ACTION))) {
-                Step step = Screen.hasShiftDown() ? Step.CRAFT_STACK : Step.CRAFT_ONE;
+            if (craft) {
                 pending = new Pending(menu, output.copy(), step, System.currentTimeMillis() + PENDING_MS);
             }
             return true;
@@ -148,11 +159,10 @@ public final class GridCraft {
         }
         if (System.currentTimeMillis() > p.deadline()) {
             pending = null;
-            if (p.step() != Step.MOVE_TO_INVENTORY) {
-                // 黙って止まらない: 枠は詰めたが出来上がりが出なかった(材料は枠に残る)
-                say(mc, "gomacraft_utility.ae_grid_craft.timeout", p.output());
-            }
-            // カーソルへ作った品が届かなかった: サーバが作らなかったか、まだ届いていない(届いたらカーソルに残る)
+            // 黙って止まらない。出来上がりを待っていた: 枠は詰めたが出来上がりが出なかった(材料は枠に残る)。
+            // カーソルへ作った品を待っていた: サーバが作らなかったか、まだ届いていない(届いたらカーソルに残る)
+            say(mc, p.step() == Step.MOVE_TO_INVENTORY ? "gomacraft_utility.ae_grid_craft.left_on_cursor"
+                    : "gomacraft_utility.ae_grid_craft.timeout", p.output());
             return;
         }
         if (p.step() == Step.MOVE_TO_INVENTORY) {
@@ -165,8 +175,10 @@ public final class GridCraft {
             if (target != null) {
                 mc.gameMode.handleInventoryMouseClick(p.menu().containerId, target.index, 0, ClickType.PICKUP,
                         mc.player);
+            } else {
+                // 置く枠が無くなった(届くまでの間に持ち物が埋まった): カーソルに残す(落とさない)
+                say(mc, "gomacraft_utility.ae_grid_craft.left_on_cursor", carried);
             }
-            // 置く枠が無くなった(届くまでの間に持ち物が埋まった): カーソルに残す(落とさない)
             return;
         }
         for (Slot slot : p.menu().slots) {
@@ -174,17 +186,12 @@ public final class GridCraft {
                 continue;
             }
             pending = null;
+            ItemStack made = slot.getItem();
+            if (refuseCraft(p.menu(), made, p.step())) {
+                return;
+            }
             if (p.step() == Step.CRAFT_STACK) {
                 PacketDistributor.sendToServer(new InventoryActionPacket(InventoryAction.CRAFT_SHIFT, slot.index, 0));
-                return;
-            }
-            ItemStack made = slot.getItem();
-            if (!p.menu().getCarried().isEmpty()) {
-                say(mc, "gomacraft_utility.ae_grid_craft.cursor_busy", made);
-                return;
-            }
-            if (inventorySlotFor(p.menu(), made) == null) {
-                say(mc, "gomacraft_utility.ae_grid_craft.no_room", made);
                 return;
             }
             PacketDistributor.sendToServer(new InventoryActionPacket(InventoryAction.CRAFT_ITEM, slot.index, 0));
@@ -192,6 +199,74 @@ public final class GridCraft {
                     System.currentTimeMillis() + PENDING_MS);
             return;
         }
+    }
+
+    /**
+     * 作った 1 回分を持ち物へ移している途中なら、知らせて true(その間の Alt + クリックは断る —— 次の操作で待ちを
+     * 捨てると、作った品がカーソルに残る)。{@link QuickCraft} の操作の頭からも呼ぶ。
+     */
+    static boolean refuseWhileMoving() {
+        Pending p = pending;
+        Minecraft mc = Minecraft.getInstance();
+        if (p == null || p.step() != Step.MOVE_TO_INVENTORY || mc.player == null
+                || mc.player.containerMenu != p.menu() || System.currentTimeMillis() > p.deadline()) {
+            return false;
+        }
+        say(mc, "gomacraft_utility.ae_grid_craft.moving", p.output());
+        return true;
+    }
+
+    /** 枠の詰めと出来上がりの待ちを捨てる({@link QuickCraft} が別の操作を始めるとき。移している途中の待ちは残す)。 */
+    static void cancelPending() {
+        Pending p = pending;
+        if (p != null && p.step() != Step.MOVE_TO_INVENTORY) {
+            pending = null;
+        }
+    }
+
+    /**
+     * 作れないと分かる形なら、知らせて true。1 回分を作るときは、カーソルが空で、1 回分が丸ごと入る持ち物の枠が在ること
+     * (カーソルへ作ってから置くので)。1 スタック分を作るときは、1 回分が持ち物に入ること(AE2 の Shift + クリックは、
+     * 1 回分が入らなければ作らない。枠をまたいで入れるので、空きの合計で見る)。
+     */
+    private static boolean refuseCraft(CraftingTermMenu menu, ItemStack output, Step step) {
+        Minecraft mc = Minecraft.getInstance();
+        if (step == Step.CRAFT_ONE && !menu.getCarried().isEmpty()) {
+            say(mc, "gomacraft_utility.ae_grid_craft.cursor_busy", output);
+            return true;
+        }
+        boolean fits = step == Step.CRAFT_ONE ? inventorySlotFor(menu, output) != null : roomFor(menu, output);
+        if (!fits) {
+            say(mc, "gomacraft_utility.ae_grid_craft.no_room", output);
+            return true;
+        }
+        return false;
+    }
+
+    /** 持ち物の枠の空きの合計に、{@code stack} が入るか(枠の選び方は {@link #inventorySlotFor} と同じ)。 */
+    private static boolean roomFor(CraftingTermMenu menu, ItemStack stack) {
+        int room = 0;
+        for (Slot slot : menu.slots) {
+            if (!isInventorySlot(slot, stack)) {
+                continue;
+            }
+            ItemStack in = slot.getItem();
+            int max = Math.min(slot.getMaxStackSize(stack), stack.getMaxStackSize());
+            if (in.isEmpty()) {
+                room += max;
+            } else if (ItemStack.isSameItemSameComponents(in, stack)) {
+                room += Math.max(0, max - in.getCount());
+            }
+            if (room >= stack.getCount()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isInventorySlot(Slot slot, ItemStack stack) {
+        return slot.container instanceof Inventory && slot.getContainerSlot() < Inventory.INVENTORY_SIZE
+                && slot.mayPlace(stack);
     }
 
     /**
@@ -203,8 +278,7 @@ public final class GridCraft {
         Slot empty = null;
         Slot merge = null;
         for (Slot slot : menu.slots) {
-            if (!(slot.container instanceof Inventory) || slot.getContainerSlot() >= Inventory.INVENTORY_SIZE
-                    || !slot.mayPlace(stack)) {
+            if (!isInventorySlot(slot, stack)) {
                 continue;
             }
             ItemStack in = slot.getItem();
