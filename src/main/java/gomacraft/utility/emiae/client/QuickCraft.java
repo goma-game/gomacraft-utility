@@ -26,10 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
-import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * EMI の一覧のアイテムを、AE のターミナルを開いたまま 1 回の操作で手元へ・作る(持ち主の決定)。
@@ -55,13 +52,10 @@ import org.lwjgl.glfw.GLFW;
  * ぶつからない(EMI 1.1.24 の {@code EmiConfig})。
  */
 public final class QuickCraft {
-    public static final KeyMapping KEY = new KeyMapping("key.gomacraft_utility.ae_quick_craft",
-            KeyConflictContext.GUI, KeyModifier.ALT, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            "key.categories.gomacraft_utility");
+    /** キーは Refined Storage の側と共有する({@link QuickCraftKeys})。 */
+    public static final KeyMapping KEY = QuickCraftKeys.KEY;
     /** 数を決めて作る(AE2 の端末の中クリックと同じ)。 */
-    public static final KeyMapping AMOUNT_KEY = new KeyMapping("key.gomacraft_utility.ae_craft_amount",
-            KeyConflictContext.GUI, KeyModifier.NONE, InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE,
-            "key.categories.gomacraft_utility");
+    public static final KeyMapping AMOUNT_KEY = QuickCraftKeys.AMOUNT_KEY;
 
     /** 依頼してから数の画面が開くまで待つ時間。 */
     private static final long PENDING_MS = 3000;
@@ -92,10 +86,8 @@ public final class QuickCraft {
     public static void init(IEventBus modBus) {
         Settings.client().register(QuickCraftSettings.ALT_CLICK);
         Settings.client().register(QuickCraftSettings.SKIP_CONFIRM);
-        modBus.addListener(RegisterKeyMappingsEvent.class, event -> Features.guard(EmiAeFeatures.QUICK_CRAFT, () -> {
-            event.register(KEY);
-            event.register(AMOUNT_KEY);
-        }));
+        modBus.addListener(RegisterKeyMappingsEvent.class,
+                event -> Features.guard(EmiAeFeatures.QUICK_CRAFT, () -> QuickCraftKeys.register(event)));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class,
                 event -> Features.guard(EmiAeFeatures.QUICK_CRAFT, QuickCraft::tick));
         // 設定の画面で止めた: 数の画面への数の入れの待ちを捨てる(止めている間は tick が走らず、期限で捨てられない)
