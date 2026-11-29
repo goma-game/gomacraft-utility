@@ -175,6 +175,11 @@ dependencies {
     compileOnly("com.ldtteam:minecolonies:${minecolonies_version}") { transitive = false }
     testRuntimeOnly("com.ldtteam:minecolonies:${minecolonies_version}") { transitive = false }
 
+    // emi_rs_stock・rs_stock_query: Refined Storage の格子の端末の写しと、ネットワークの在庫・自動クラフトの口を読む。
+    // 公式の maven はパックの jar と別の作りなので、パックと同じ CurseForge のファイルを引く(プロジェクト 243076)
+    compileOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
+    testRuntimeOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
+
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

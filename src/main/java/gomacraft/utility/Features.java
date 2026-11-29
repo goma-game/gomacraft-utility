@@ -55,6 +55,8 @@ public final class Features {
         features.addAll(SearchFeatures.all());
         // 段 2(EMI と AE2)
         features.addAll(EmiAeFeatures.all());
+        // EMI と Refined Storage(#89。AE2 の側と同じ形)
+        features.addAll(gomacraft.utility.emirs.EmiRsFeatures.all());
         // 段 3(動作まわり)。専用サーバでだけ当てる直し
         features.add(new gomacraft.utility.features.mekagun_server.MekaGunServerFix());
         // サーバの重さ: EnderDrives の代表のセルの答えを同じ tick の中で使い回す。専用サーバだけ

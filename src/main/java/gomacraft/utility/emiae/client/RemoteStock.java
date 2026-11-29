@@ -48,6 +48,22 @@ public final class RemoteStock {
         return CACHE.get(key, now);
     }
 
+    /**
+     * その品について、待っても答えが変わらないか(#89 の描き分け): 大きすぎて問わない品、サーバにこの Mod の口が無い、
+     * サーバが届かないと答えた、または答えを知っている。
+     */
+    static boolean answered(AEKey key, long now) {
+        if (TOO_BIG.contains(key)) {
+            return true;
+        }
+        ClientPacketListener current = Minecraft.getInstance().getConnection();
+        if (current == null || current != connection || !current.hasChannel(StockPayloads.Query.TYPE)) {
+            // 口が無い。つながりが替わった直後(まだ一度も flush していない)も、待たない
+            return true;
+        }
+        return CACHE.answered(key, now);
+    }
+
     /** 描画の最後に: 溜まった品を、間隔が来ていれば送る。サーバにこの Mod の口が無ければ何もしない。 */
     static void flush(long now) {
         ClientPacketListener current = Minecraft.getInstance().getConnection();
