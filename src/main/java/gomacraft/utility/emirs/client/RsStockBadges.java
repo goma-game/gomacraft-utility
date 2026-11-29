@@ -73,7 +73,8 @@ public final class RsStockBadges {
         });
         // AE2 の側へ、格子の端末を開いている間は AE2 の閉じた間の数を描かないよう名乗る
         // (格子が電力切れ・範囲の外で無効でも、開いている間は AE2 には描かせない)
-        StockClaims.addOtherTerminal(() -> Features.registry().isOn(EmiRsFeatures.STOCK) && openMenu() != null);
+        // (AE2 の guard の中で呼ばれるので、こちらの例外で AE2 の機能を止めないよう、こちらの guard で包む)
+        StockClaims.addOtherTerminal(() -> Features.guard(EmiRsFeatures.STOCK, () -> openMenu() != null, false));
     }
 
     private static void resetCaches() {
