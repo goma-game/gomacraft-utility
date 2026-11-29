@@ -3,6 +3,7 @@ package gomacraft.utility.settings;
 import gomacraft.utility.chatimage.ChatImageFeatures;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
+import gomacraft.utility.emiit.EmiItFeatures;
 import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.emirs.RsQuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
@@ -39,6 +40,7 @@ public final class SettingsLayout {
     public static final String SEARCH = "search";
     public static final String AE2_EMI = "ae2_emi";
     public static final String RS_EMI = "rs_emi";
+    public static final String IT_EMI = "it_emi";
     public static final String SCREENSHOT = "screenshot";
     public static final String CHAT = "chat";
     public static final String TEXT = "text";
@@ -171,6 +173,8 @@ public final class SettingsLayout {
                                 setting(RsQuickCraftSettings.ALT_CLICK,
                                         setting(RsQuickCraftSettings.SKIP_CONFIRM))),
                         feature(EmiRsFeatures.CRAFT_HISTORY))),
+                new Tab(IT_EMI, List.of(
+                        feature(EmiItFeatures.STOCK))),
                 new Tab(SCREENSHOT, List.of(
                         feature(ScreenshotFeatures.SHARE,
                                 setting(ShareSettings.DEFAULT_TARGET),

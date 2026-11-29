@@ -105,6 +105,9 @@ public final class RsStockBadges {
                 boolean craftable = repository.isSticky(key);
                 return amount > 0 || craftable ? new StockIndex.Stock(amount, craftable) : null;
             };
+        } else if (StockClaims.otherTerminalOpen()) {
+            // ほかの仕組み(Integrated Terminals など)の端末を開いている: その間はそちらだけが描く(#94)
+            return;
         } else if (Features.registry().isOn(EmiRsFeatures.STOCK_QUERY)) {
             lookup = key -> RsRemoteStock.get(key, now);
             remote = true;
