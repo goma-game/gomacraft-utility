@@ -4,6 +4,7 @@ import gomacraft.utility.chatimage.ChatImageFeatures;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.emiit.EmiItFeatures;
+import gomacraft.utility.emiit.ItQuickCraftSettings;
 import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.emirs.RsQuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
@@ -139,6 +140,7 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.AE2_ENGLISH_SEARCH),
                                 feature(SearchFeatures.EXTENDEDAE_SEARCH),
                                 feature(EmiRsFeatures.ENGLISH_SEARCH),
+                                feature(EmiItFeatures.ENGLISH_SEARCH),
                                 feature(SearchFeatures.NATURESCOMPASS_SEARCH,
                                         setting(CompassFilterSettings.NATURES)),
                                 feature(SearchFeatures.EXPLORERSCOMPASS_SEARCH,
@@ -177,7 +179,10 @@ public final class SettingsLayout {
                                         setting(RsQuickCraftSettings.SKIP_CONFIRM))),
                         feature(EmiRsFeatures.CRAFT_HISTORY))),
                 new Tab(IT_EMI, List.of(
-                        feature(EmiItFeatures.STOCK))),
+                        feature(EmiItFeatures.STOCK),
+                        feature(EmiItFeatures.QUICK_CRAFT,
+                                setting(ItQuickCraftSettings.ALT_CLICK)),
+                        feature(EmiItFeatures.CRAFT_HISTORY))),
                 new Tab(SCREENSHOT, List.of(
                         feature(ScreenshotFeatures.SHARE,
                                 setting(ShareSettings.DEFAULT_TARGET),
