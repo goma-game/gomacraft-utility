@@ -102,9 +102,41 @@ public final class BadgeLayout {
         return x + CORNER_RIGHT - countWidth - CORNER_GAP;
     }
 
-    /** 左下の札の倍率。0 なら左下に幅が無い(できる数が 3 字以上のとき)。 */
+    /** 左下の札の倍率。 */
     public static float bottomLeftScale(float x, int countWidth, int textWidth) {
         return cornerScale(x, bottomLeftRight(x, countWidth), textWidth);
+    }
+
+    /**
+     * 読める大きさの下限(目安)。AE2 の小さな字({@link #SCALE_SMALL})の約 4 分の 3。これを下回ると 8 px の字が 4 px
+     * 台になり、#63 の画面の確かめでも読めるか怪しかった。持ち主の決定の「左下に幅が無い」は、この大きさで収まる幅が
+     * 無いことと読む。
+     */
+    public static final float MIN_READABLE_SCALE = 0.5f;
+
+    /** 在庫の数の置き場所と倍率({@code scale} が 0 なら描かない)。 */
+    public record StockPlacement(boolean bottomLeft, float scale) {
+    }
+
+    /**
+     * EMI が右下にできる数を出す欄の、在庫の数の置き場所(#71)。左下の倍率が {@link #MIN_READABLE_SCALE} 以上なら左下。
+     * 下回るときは右上(左上の「+」とお気に入りの印を避ける)へ逃がし、右上も下回るなら、大きいほう(同じなら左下)に
+     * 描く。
+     *
+     * @param countWidth {@link #emiCountWidth} を通した、EMI のできる数の幅
+     */
+    public static StockPlacement placeStock(float x, int countWidth, boolean craftable, int plusWidth,
+            boolean beforeFavoriteMark, int textWidth) {
+        float bottom = bottomLeftScale(x, countWidth, textWidth);
+        if (bottom >= MIN_READABLE_SCALE) {
+            return new StockPlacement(true, bottom);
+        }
+        float left = craftable ? plusRight(x, plusWidth) + CORNER_GAP : x;
+        float top = cornerScale(left, cornerRight(x, beforeFavoriteMark), textWidth);
+        if (top >= MIN_READABLE_SCALE || top > bottom) {
+            return new StockPlacement(false, top);
+        }
+        return new StockPlacement(true, bottom);
     }
 
     /**

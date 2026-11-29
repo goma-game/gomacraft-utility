@@ -239,8 +239,9 @@ public final class StockBadges {
      * 「+」。在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にする。
      *
      * <p>左下は EMI が何も描かない。右下のできる数と重ならないよう、右の限りをできる数の左端の手前にし、字は影ごと枠に
-     * 収まるまで縮める({@link BadgeLayout#cornerScale})。できる数が 3 字以上で左下に幅が無いときだけ、上の帯(右上)へ
-     * 逃がす。上の帯でも、左上の「+」と、お気に入りのレシピでは EMI の印を避け、それでも幅が無ければ描かない。
+     * 収まるまで縮める({@link BadgeLayout#cornerScale})。左下に読める大きさ
+     * ({@link BadgeLayout#MIN_READABLE_SCALE})で収まる幅が無いときだけ、上の帯(右上)へ逃がす。上の帯でも、左上の
+     * 「+」と、お気に入りのレシピでは EMI の印を避け、それでも読める大きさに満たなければ、大きいほうに描く。
      */
     private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
             Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock,
@@ -256,22 +257,21 @@ public final class StockBadges {
         int width = font.width(label);
         long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
         int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
-        float bottomScale = BadgeLayout.bottomLeftScale(x, countWidth, width);
-        if (bottomScale > 0.0f) {
-            cornerMatrix.set(base).scale(bottomScale, bottomScale, bottomScale);
-            drawCornerText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, bottomScale),
-                    BadgeLayout.bottomLeftY(y, bottomScale));
-            return;
-        }
-        float left = stock.craftable() ? BadgeLayout.plusRight(x, font.width("+")) + BadgeLayout.CORNER_GAP : x;
-        float right = BadgeLayout.cornerRight(x, beforeFavoriteMark);
-        float scale = BadgeLayout.cornerScale(left, right, width);
+        BadgeLayout.StockPlacement place = BadgeLayout.placeStock(x, countWidth, stock.craftable(),
+                font.width("+"), beforeFavoriteMark, width);
+        float scale = place.scale();
         if (scale <= 0.0f) {
             return;
         }
         cornerMatrix.set(base).scale(scale, scale, scale);
-        drawCornerText(font, buffer, cornerMatrix, label, BadgeLayout.cornerX(right, width, scale),
-                BadgeLayout.cornerY(y, scale));
+        if (place.bottomLeft()) {
+            drawCornerText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, scale),
+                    BadgeLayout.bottomLeftY(y, scale));
+        } else {
+            drawCornerText(font, buffer, cornerMatrix, label,
+                    BadgeLayout.cornerX(BadgeLayout.cornerRight(x, beforeFavoriteMark), width, scale),
+                    BadgeLayout.cornerY(y, scale));
+        }
     }
 
     private static void drawCornerText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
