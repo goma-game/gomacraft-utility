@@ -10,9 +10,11 @@ import net.neoforged.bus.api.IEventBus;
 /**
  * 段 2(EMI と AE2)の機能。
  *
- * <p>⚠ どれも、AE2 のネットワークの中身を EMI の「手持ち」({@code EmiPlayerInventory})へ流さない。流すと EMI が
- * ネットワークの中身の変わるたびに「作れるレシピ」を作り直し、端末が重くなる(EMI Link を外した理由と
- * 同じ重さ)。在庫の数は、この Mod が持つ索引から描画のときに読むだけにする。
+ * <p>⚠ {@link #CRAFTABLES} のほかは、AE2 のネットワークの中身を EMI の「手持ち」({@code EmiPlayerInventory})へ
+ * 流さない。そのまま流すと EMI がネットワークの中身の変わるたびに「作れるレシピ」を作り直し、端末が重くなる
+ * (EMI Link を外した理由と同じ重さ)。在庫の数は、この Mod が持つ索引から描画のときに読むだけにする。
+ * {@link #CRAFTABLES} だけは流すが、作り直しを間引き(写しを読むのは間隔を置いて、数は頭打ちにして比べる)、重い部分を
+ * 別の糸で回す(#72。中身は {@code client/NetworkCraftables})。
  */
 public final class EmiAeFeatures {
     /** EMI の一覧に、AE のネットワークの在庫数と「クラフト可」の印を出す(閉じている間は {@link #STOCK_QUERY} で問う)。 */
@@ -31,6 +33,16 @@ public final class EmiAeFeatures {
      * 作業台で足すのと同じレシピの引き方。足すのはクリックの時点で、手持ちへ取れないと分かるクリックでは足さない)。
      */
     public static final String CRAFT_HISTORY = "emi_ae_craft_history";
+    /**
+     * AE2 のクラフト端末を開いている間、EMI の「作れるもの」の判定に、ネットワークの在庫を数える(#72)。自動クラフトできる
+     * 品は材料として数えない(在庫が 1 以上の品だけ)。
+     */
+    public static final String CRAFTABLES = "emi_ae_craftables";
+    /**
+     * {@link #GRID_CRAFT} の続き: クラフト履歴・作れるもの・お気に入りのレシピの欄で Alt + クリックしたとき、その欄の
+     * レシピで格子に並べる(材料がそろわなければ、一覧と同じ動きへ戻る —— #72)。
+     */
+    public static final String SIDEBAR_CRAFT = "emi_ae_sidebar_craft";
 
     /**
      * 端末を閉じているときの在庫数の問い合わせ(サーバが答え、画面が問う)。サーバは AE2 だけが要る。
@@ -55,6 +67,8 @@ public final class EmiAeFeatures {
                 feature(QUICK_CRAFT, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.QuickCraft.init(bus)),
                 feature(GRID_CRAFT, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.GridCraft.init(bus)),
                 feature(CRAFT_HISTORY, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.CraftHistory.init()),
+                feature(CRAFTABLES, AE2_AND_EMI, true, bus -> gomacraft.utility.emiae.client.NetworkCraftables.init()),
+                feature(SIDEBAR_CRAFT, AE2_AND_EMI, true, bus -> { }),
                 // サーバと画面の両方: 通信の口(サーバは答え、画面は問う。どちらも optional)
                 feature(STOCK_QUERY, AE2, false, bus -> gomacraft.utility.emiae.net.ServerStock.init(bus)));
     }
