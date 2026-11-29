@@ -14,6 +14,7 @@
     "botanypots_recipe_cache.RecipeCacheMixin",
     "emi_ae_stock.EmiScreenSpaceMixin",
     "emi_rs_stock.EmiScreenSpaceRsMixin",
+    "emi_it_stock.EmiScreenSpaceItMixin",
     "emi_ae_quick_craft.EmiScreenManagerMixin",
     "emi_ae_craft_history.AEBaseScreenCraftHistoryMixin",
     "emi_search_history.EmiScreenManagerHistoryMixin",
