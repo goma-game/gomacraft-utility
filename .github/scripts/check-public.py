@@ -47,6 +47,9 @@ SHAPES = [
     ("VPN の番地", re.compile(r"(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?![\d])")),
     ("VPN の名前", re.compile(r"\.ts\.net\b", re.I)),
     ("プロファイルの共有の URL", re.compile(r"spark\.lucko\.me/", re.I)),
+    # 番号だけの参照。このリポジトリの Issue は 4 桁に届いていないので、4 桁以上は非公開の側の番号とみなす
+    # (届いたら、この行の桁を上げる)。上流の Issue は owner/repo#N で書く(前に / が付くので当たらない)。
+    ("番号だけの Issue の参照", re.compile(r"(?<![\w/&])#\d{4,}\b")),
 ]
 # 運用の言い回し(持ち主の決定を指す語・エージェントの役の名前)
 PHRASES = ["".join(map(chr, cps)) for cps in (
