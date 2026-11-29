@@ -4,13 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.refinedmods.refinedstorage.api.resource.repository.ResourceRepository;
 import com.refinedmods.refinedstorage.common.Platform;
-import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
 import com.refinedmods.refinedstorage.common.api.grid.view.GridResource;
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
 import com.refinedmods.refinedstorage.common.grid.AbstractGridContainerMenu;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
-import com.refinedmods.refinedstorage.common.util.IdentifierUtil;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.ItemEmiStack;
@@ -20,6 +18,7 @@ import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
+import gomacraft.utility.emiae.SlotAmounts;
 import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emirs.EmiRsFeatures;
@@ -46,8 +45,8 @@ import org.joml.Matrix4f;
  *
  * <p>数は、格子の端末を開いている間はその手元の写し({@code AbstractGridContainerMenu#getRepository} の {@code getAmount} と
  * {@code isSticky}。どちらも表を引くだけ)から、閉じている間はサーバへ問い合わせた答え({@link RsRemoteStock})から引く。
- * 字の書き方は Refined Storage の格子と同じ(品は {@code IdentifierUtil#formatWithUnits}、液体は Refined Storage の液体の
- * 書き方)。AE2 と同じ所に描かない決まりは {@link StockClaims}。⚠ EMI の「手持ち」には何も入れない。
+ * 字の書き方も AE2 の札と同じ幅({@link SlotAmounts}。液体はバケツの数)。格子を開いていても無効(電力切れ・範囲の外)
+ * なら描かない。AE2 と同じ所に描かない決まりは {@link StockClaims}。⚠ EMI の「手持ち」には何も入れない。
  */
 public final class RsStockBadges {
     /** EMI の品 → Refined Storage の鍵。品の実体は一覧の中で使い回されるので、実体で覚える。 */
@@ -55,6 +54,11 @@ public final class RsStockBadges {
     private static final int KEY_CACHE_LIMIT = 16384;
     private static final BadgeLayout.AmountLabelCache<PlatformResourceKey> AMOUNT_LABELS =
             new BadgeLayout.AmountLabelCache<>(KEY_CACHE_LIMIT);
+    /** 上の帯・左下の札の数の書き方(短い方)。AE2 の側と同じく、一覧と履歴で取り合わないよう別に持つ。 */
+    private static final BadgeLayout.AmountLabelCache<PlatformResourceKey> CORNER_LABELS =
+            new BadgeLayout.AmountLabelCache<>(KEY_CACHE_LIMIT);
+    /** 液体の 1 バケツの量(Refined Storage の液体の量は NeoForge の量 —— AE2 の液体の札と同じ単位で書く)。 */
+    private static final long BUCKET = 1000;
 
     private RsStockBadges() {
     }
@@ -68,12 +72,14 @@ public final class RsStockBadges {
             }
         });
         // AE2 の側へ、格子の端末を開いている間は AE2 の閉じた間の数を描かないよう名乗る
-        StockClaims.addOtherTerminal(() -> Features.registry().isOn(EmiRsFeatures.STOCK) && openRepository() != null);
+        // (格子が電力切れ・範囲の外で無効でも、開いている間は AE2 には描かせない)
+        StockClaims.addOtherTerminal(() -> Features.registry().isOn(EmiRsFeatures.STOCK) && openMenu() != null);
     }
 
     private static void resetCaches() {
         KEYS.clear();
         AMOUNT_LABELS.clear();
+        CORNER_LABELS.clear();
         RsRemoteStock.clear();
     }
 
@@ -83,10 +89,15 @@ public final class RsStockBadges {
             return;
         }
         long now = System.currentTimeMillis();
-        ResourceRepository<GridResource> repository = openRepository();
+        AbstractGridContainerMenu menu = openMenu();
+        ResourceRepository<GridResource> repository = menu == null ? null : menu.getRepository();
         Function<PlatformResourceKey, StockIndex.Stock> lookup;
         boolean remote = false;
-        if (repository != null) {
+        if (menu != null && (repository == null || !menu.isActive())) {
+            // 格子を開いているが無効(電力切れ・範囲の外。Refined Storage の格子も枠を無効の表示にする): 何も描かない。
+            // 写しは無効になっても消えない(消えるのは invalidate のときだけ)ので、古い数を出さない
+            return;
+        } else if (repository != null) {
             // 格子の端末を開いている: Refined Storage が端末へ送っている写しから(サーバへは問わない)
             lookup = key -> {
                 long amount = repository.getAmount(key);
@@ -125,8 +136,9 @@ public final class RsStockBadges {
                     if (key == null) {
                         continue;
                     }
-                    // 格子を閉じているときは、AE2 が描く品を飛ばす(AE2 の端末を開いている間は、全部を AE2 が描く)
-                    if (repository == null && StockClaims.aeClaims(ingredient, now)) {
+                    // 格子を閉じているときは、AE2 が描く品と、AE2 の答えを待っている品を飛ばす(AE2 の端末を開いている
+                    // 間は、全部を AE2 が描く)
+                    if (repository == null && StockClaims.aeClaims(ingredient, now) != StockClaims.Answer.NONE) {
                         continue;
                     }
                     StockIndex.Stock stock = lookup.apply(key);
@@ -175,20 +187,18 @@ public final class RsStockBadges {
         }
     }
 
-    /** 開いている格子の端末の写し(開いていなければ null)。 */
-    private static ResourceRepository<GridResource> openRepository() {
+    /** 開いている格子の端末(開いていなければ null)。 */
+    private static AbstractGridContainerMenu openMenu() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.player.containerMenu instanceof AbstractGridContainerMenu menu)) {
             return null;
         }
-        return menu.getRepository();
+        return menu;
     }
 
-    private static String format(PlatformResourceKey key, long amount) {
-        if (key instanceof FluidResource) {
-            return RefinedStorageClientApi.INSTANCE.getResourceRendering(FluidResource.class).formatAmount(amount);
-        }
-        return IdentifierUtil.formatWithUnits(amount);
+    /** AE2 の札と同じ短い書き方(幅は {@link SlotAmounts})。液体はバケツの数で書く。 */
+    private static String format(PlatformResourceKey key, long amount, int width) {
+        return SlotAmounts.format(amount, key instanceof FluidResource ? BUCKET : 1, width);
     }
 
     /** 右下の数と左上の「+」(AE2 の側の {@code drawBadge} と同じ並び)。 */
@@ -200,7 +210,8 @@ public final class RsStockBadges {
             }
             return;
         }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), largeFonts, () -> format(key, stock.stored()));
+        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), largeFonts,
+                () -> format(key, stock.stored(), largeFonts ? SlotAmounts.SLOT_LARGE_FONT : SlotAmounts.SLOT));
         drawBatchText(font, buffer, mainMatrix, x, y, label, largeFonts);
         if (stock.craftable()) {
             drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
@@ -233,7 +244,8 @@ public final class RsStockBadges {
         if (stock.stored() <= 0) {
             return;
         }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), true, () -> format(key, stock.stored()));
+        String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
+                () -> format(key, stock.stored(), SlotAmounts.SLOT_LARGE_FONT));
         int width = font.width(label);
         long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
         int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));

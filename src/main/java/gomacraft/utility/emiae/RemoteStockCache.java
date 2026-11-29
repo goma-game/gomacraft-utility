@@ -35,6 +35,8 @@ public final class RemoteStockCache<K> {
     private final Map<K, Long> inFlight = new HashMap<>();
     private long lastSent = Long.MIN_VALUE / 2;
     private long quietUntil = Long.MIN_VALUE / 2;
+    /** サーバが最後に「届かない」と答えたか(届く答えが来たら戻す)。 */
+    private boolean unreachable;
 
     /**
      * @param replyTimeoutMs 返事を待つ期限。これを過ぎた品は、また問う品に戻れる
@@ -113,6 +115,7 @@ public final class RemoteStockCache<K> {
     }
 
     public void put(K key, StockIndex.Stock stock, long now) {
+        unreachable = false;
         inFlight.remove(key);
         known.put(key, new Known(stock, now));
         if (known.size() > maxKeys * 64) {
@@ -126,6 +129,19 @@ public final class RemoteStockCache<K> {
         wanted.clear();
         inFlight.clear();
         quietUntil = now + unreachableBackoffMs;
+        unreachable = true;
+    }
+
+    /**
+     * 待っても {@link #get} の答えが変わらないか: サーバが届かないと答えた(届く答えが来るまで)か、その品の答えを
+     * {@link #get} が出す古さの内に知っている。
+     */
+    public boolean answered(K key, long now) {
+        if (unreachable) {
+            return true;
+        }
+        Known k = known.get(key);
+        return k != null && now - k.at() < ttlMs * STALE_FACTOR;
     }
 
     public void clear() {
@@ -134,5 +150,6 @@ public final class RemoteStockCache<K> {
         inFlight.clear();
         lastSent = Long.MIN_VALUE / 2;
         quietUntil = Long.MIN_VALUE / 2;
+        unreachable = false;
     }
 }

@@ -10,7 +10,8 @@ import java.util.function.BooleanSupplier;
  * クラスにも依らない(どちらか片方だけのパックでも読める)。
  *
  * <p>決まり: 開いている端末の仕組みだけが描く。どちらの端末も閉じているときは、品ごとに AE2 の答えが先(AE2 が数か
- * 「+」を持つ品は AE2、持たない品だけ Refined Storage)。
+ * 「+」を持つ品は AE2、持たない品だけ Refined Storage)。AE2 の答えがまだ来ていない品は、来るまでどちらも描かない
+ * (先に Refined Storage の数が出て、答えが来たら AE2 の数へ替わる、のちらつきを出さない)。
  *
  * <ul>
  *   <li>AE2 の側は、閉じている間の数を描く前に {@link #otherTerminalOpen} を問い、ほかの仕組みの端末が開いていれば描かない。</li>
@@ -18,10 +19,20 @@ import java.util.function.BooleanSupplier;
  * </ul>
  */
 public final class StockClaims {
+    /** AE2 の、その品への答え。 */
+    public enum Answer {
+        /** AE2 が描く。 */
+        AE,
+        /** AE2 は描かない(ほかの仕組みが描いてよい)。 */
+        NONE,
+        /** AE2 の答えを待っている(どちらも描かない)。 */
+        WAIT
+    }
+
     /** AE2 が今その品に数か印を描くか(描画の糸から呼ぶ)。 */
     @FunctionalInterface
     public interface Claim {
-        boolean claims(EmiIngredient ingredient, long now);
+        Answer claims(EmiIngredient ingredient, long now);
     }
 
     private static final List<BooleanSupplier> OTHER_TERMINALS = new CopyOnWriteArrayList<>();
@@ -50,9 +61,9 @@ public final class StockClaims {
         aeClaim = claim;
     }
 
-    /** AE2 がその品に描くか(AE2 の機能が無い・切ってあるなら偽)。 */
-    public static boolean aeClaims(EmiIngredient ingredient, long now) {
+    /** AE2 のその品への答え(AE2 の機能が無い・切ってあるなら {@link Answer#NONE})。 */
+    public static Answer aeClaims(EmiIngredient ingredient, long now) {
         Claim claim = aeClaim;
-        return claim != null && claim.claims(ingredient, now);
+        return claim == null ? Answer.NONE : claim.claims(ingredient, now);
     }
 }
