@@ -5,10 +5,12 @@ import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
+import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
 import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache;
 import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
 import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
 import gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache;
+import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ShareSettings;
@@ -170,10 +172,12 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.AE2_TOOLTIP_SEARCH_CACHE),
                                 feature(Ae2RepoSortCache.ID),
                                 feature(Ae2RepoUpdateBatch.ID),
+                                feature(EmiSearchTooltipCache.ID),
                                 feature(ArsEmiEnchantableCache.ID),
                                 feature(MerrymakingShapeCache.ID),
                                 feature(SophisticatedReplacedRecipeIndex.ID),
                                 feature(MinecoloniesJeiFilterCache.ID),
+                                feature(BotanyPotsRecipeCache.ID),
                                 feature(TtfGlyphLock.ID)))));
     }
 

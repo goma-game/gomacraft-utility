@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.minecolonies.api.util.CraftingUtils;
 import com.minecolonies.api.util.OptionalPredicate;
+import gomacraft.utility.Features;
 import gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache;
 import gomacraft.utility.features.minecolonies_jei_filter_cache.RulePass;
 import java.util.Optional;
@@ -19,9 +20,8 @@ import org.spongepowered.asm.mixin.injection.Group;
  * <p>1 引数の {@code getIngredientValidatorBasedOnTags(String)} は 2 引数のものを呼ぶので、2 引数のほうにだけ当てる。
  * 答えの鍵は山の品({@code ItemStack#getItem} —— 空の山は空気の品で、元の規則の {@code is(TagKey)} が見るのと同じ)。
  *
- * <p>⚠ 元の処理({@code original.call})を guard の中に入れない。包むかどうかは {@link RulePass#memoize} が、今の
- * スレッドで受け取りが開いているか(開いたのは機能が有効なときだけ)で決める。ここで {@code isOn} を問わないのは、
- * レシピごとに呼ばれるため(受け取りの頭で問ってある)。
+ * <p>⚠ 元の処理({@code original.call})を guard の中に入れない。{@code wrap} は毎回 {@code isOn} を問い、切ってあれば
+ * 元の規則をそのまま返す。包むかどうかは、さらに {@link RulePass#memoize} が今のスレッドで受け取りが開いているかで決める。
  */
 @Mixin(CraftingUtils.class)
 public abstract class CraftingUtilsRuleMixin {
@@ -44,8 +44,8 @@ public abstract class CraftingUtilsRuleMixin {
     }
 
     private static OptionalPredicate<ItemStack> wrap(RulePass.Kind kind, String job, OptionalPredicate<ItemStack> rule) {
-        if (rule == null) {
-            return null;
+        if (rule == null || !Features.registry().isOn(MinecoloniesJeiFilterCache.ID)) {
+            return rule;
         }
         Function<ItemStack, Optional<Boolean>> memo = RulePass.memoize(kind, job, ItemStack::getItem, rule::test);
         return memo == null ? rule : memo::apply;

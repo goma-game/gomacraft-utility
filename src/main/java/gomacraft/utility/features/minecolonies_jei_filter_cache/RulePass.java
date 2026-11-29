@@ -60,6 +60,7 @@ public final class RulePass {
         }
         synchronized (LOCK) {
             pass.open = false;
+            pass.answers.clear();
             if (current == pass) {
                 current = null;
             }

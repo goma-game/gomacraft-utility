@@ -11,6 +11,7 @@
     "merrymaking_shape_cache.MMHShapesCombineMixin"
   ],
   "client": [
+    "botanypots_recipe_cache.RecipeCacheMixin",
     "emi_ae_stock.EmiScreenSpaceMixin",
     "emi_ae_quick_craft.EmiScreenManagerMixin",
     "emi_ae_craft_history.AEBaseScreenCraftHistoryMixin",
@@ -49,7 +50,8 @@
     "minecolonies_jei_filter_cache.CraftingUtilsRuleMixin",
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
-    "chat_image_viewer.ChatScreenPreviewMixin"
+    "chat_image_viewer.ChatScreenPreviewMixin",
+    "emi_search_tooltip_cache.EmiSearchBakeMixin"
   ],
   "server": [
     "mekagun_server.ItemMekaGunMixin",
