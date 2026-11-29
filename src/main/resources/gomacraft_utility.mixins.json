@@ -36,6 +36,8 @@
     "ttf_glyph_lock.NativeImageFontLockMixin",
     "ae2_repo_sort_cache.RepoSortCacheMixin",
     "ae2_repo_update_batch.RepoUpdateBatchMixin",
+    "ars_emi_enchantable_cache.EmiArsNouveauPluginPassMixin",
+    "ars_emi_enchantable_cache.EmiApparatusEnchantingRecipeMixin",
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
     "chat_image_viewer.ChatScreenPreviewMixin"
