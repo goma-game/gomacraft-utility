@@ -55,6 +55,8 @@ public final class Features {
         features.addAll(SearchFeatures.all());
         // 段 2(EMI と AE2)
         features.addAll(EmiAeFeatures.all());
+        // EMI と Ars Nouveau の保管の書見台(#97。開いている書見台の写しだけを読む)
+        features.addAll(gomacraft.utility.emiars.EmiArsFeatures.all());
         // EMI と Refined Storage(#89。AE2 の側と同じ形)
         features.addAll(gomacraft.utility.emirs.EmiRsFeatures.all());
         // 段 3(動作まわり)。専用サーバでだけ当てる直し

@@ -37,6 +37,7 @@ import java.util.Set;
 public final class SettingsLayout {
     public static final String SEARCH = "search";
     public static final String AE2_EMI = "ae2_emi";
+    public static final String ARS_EMI = "ars_emi";
     public static final String RS_EMI = "rs_emi";
     public static final String SCREENSHOT = "screenshot";
     public static final String CHAT = "chat";
@@ -162,6 +163,8 @@ public final class SettingsLayout {
                                                 feature(EmiAeFeatures.SIDEBAR_CRAFT)))),
                         feature(EmiAeFeatures.CRAFT_HISTORY),
                         feature(EmiAeFeatures.CRAFTABLES))),
+                new Tab(ARS_EMI, List.of(
+                        feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK))),
                 new Tab(RS_EMI, List.of(
                         feature(EmiRsFeatures.STOCK,
                                 feature(EmiRsFeatures.STOCK_QUERY)))),

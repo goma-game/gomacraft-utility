@@ -13,6 +13,7 @@
   "client": [
     "botanypots_recipe_cache.RecipeCacheMixin",
     "emi_ae_stock.EmiScreenSpaceMixin",
+    "emi_ars_stock.EmiScreenSpaceArsMixin",
     "emi_rs_stock.EmiScreenSpaceRsMixin",
     "emi_ae_quick_craft.EmiScreenManagerMixin",
     "emi_ae_craft_history.AEBaseScreenCraftHistoryMixin",
