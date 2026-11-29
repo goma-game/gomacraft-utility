@@ -11,6 +11,7 @@ import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
+import gomacraft.utility.emiae.SlotAmounts;
 import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emiit.EmiItFeatures;
@@ -31,7 +32,6 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
-import org.cyclops.cyclopscore.helper.GuiHelpers;
 import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollapsedCollectionMutable;
 import org.cyclops.cyclopscore.ingredient.collection.IngredientCollectionHelpers;
 import org.cyclops.integratedterminals.api.terminalstorage.ITerminalStorageTabClient;
@@ -42,12 +42,11 @@ import org.joml.Matrix4f;
 
 /**
  * EMI の一覧の品に、Integrated Terminals の端末が見せているネットワークの在庫数と「クラフト可」の印を描く(#94)。置き場・
- * 字の大きさ・印は AE2 の側({@code emiae.client.StockBadges})と同じ規則({@link BadgeLayout})。
+ * 字の大きさ・印・数の書き方は AE2 の側({@code emiae.client.StockBadges})と同じ規則({@link BadgeLayout}・{@link SlotAmounts})。
  *
  * <p>数は、端末(置いた端末・持ち運ぶ端末)を開いている間だけ、その画面の側の写しから引く: 品・液体のタブの、今選んでいる
  * チャンネルの表({@code getRawUnfilteredIngredientsView} の {@code getQuantity}。表を引くだけ)と、そのチャンネルのクラフトの
- * 候補({@code getCraftingOptions}。Integrated Crafting が出す)の出力。字の書き方は Integrated Terminals の端末と同じ
- * ({@code GuiHelpers#quantityToScaledString})。
+ * 候補({@code getCraftingOptions}。Integrated Crafting が出す)の出力。
  *
  * <p>⚠ Integrated Terminals は設定で、写しへの差分を通信の糸で入れる({@code onChange}・{@code addCraftingOptions} はタブの
  * {@code synchronized})。ここも写しを読むときは同じタブの錠を取る。答えは写しが変わるまで覚えておき(変わったかは
@@ -78,7 +77,9 @@ public final class ItStockBadges {
             }
         });
         // AE2・Refined Storage の側へ、端末を開いている間はそちらの閉じた間の数を描かないよう名乗る
-        StockClaims.addOtherTerminal(() -> Features.registry().isOn(EmiItFeatures.STOCK) && openMenu() != null);
+        // ⚠ この関数は AE2・Refined Storage の側の guard の中で呼ばれるので、ここの例外がそちらの機能を止めないよう、
+        // こちらの guard で包む(切ってある・止まっている間は偽)
+        StockClaims.addOtherTerminal(() -> Features.guard(EmiItFeatures.STOCK, () -> openMenu() != null, false));
     }
 
     private static void resetCaches() {
@@ -250,12 +251,17 @@ public final class ItStockBadges {
                         && optionCount == craftingOptionCount) {
                     return;
                 }
+                // クラフトの候補(とタブ・チャンネル)が同じなら、作れる品の表は残す(在庫だけが動いたときに、全部の候補から
+                // 組み直さない)
+                if (next != tab || nextChannel != channel || options != craftingOptions
+                        || optionCount != craftingOptionCount) {
+                    craftable = null;
+                }
                 tab = next;
                 channel = nextChannel;
                 changeId = nextChangeId;
                 craftingOptions = options;
                 craftingOptionCount = optionCount;
-                craftable = null;
                 answers.clear();
             }
         }
@@ -332,9 +338,17 @@ public final class ItStockBadges {
         return stacks.size() == 1 ? stacks.get(0) : null;
     }
 
-    private static String format(long amount) {
-        return GuiHelpers.quantityToScaledString(amount);
+    /**
+     * 札の字。EMI の一覧の札は、仕組みをまたいで同じ読み方にそろえる(AE2・Refined Storage の側と同じ {@link SlotAmounts}。
+     * 液体はバケツの数)。⚠ Integrated Terminals の端末の画面は液体を mB のまま書くが、EMI の一覧では同じ品の数が
+     * 仕組みによって 1000 倍に読めないよう、そちらには合わせない。
+     */
+    private static String format(EmiStack key, long amount, int width) {
+        return SlotAmounts.format(amount, key.getKey() instanceof Fluid ? BUCKET : 1, width);
     }
+
+    /** 液体の 1 バケツの量(mB)。 */
+    private static final long BUCKET = 1000;
 
     /** 右下の数と左上の「+」(AE2 の側の {@code drawBadge} と同じ並び)。 */
     private static void drawBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f mainMatrix,
@@ -345,7 +359,8 @@ public final class ItStockBadges {
             }
             return;
         }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), false, () -> format(stock.stored()));
+        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), false,
+                () -> format(key, stock.stored(), SlotAmounts.SLOT));
         drawBatchText(font, buffer, mainMatrix, x, y, label);
         if (stock.craftable()) {
             drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+");
@@ -378,7 +393,8 @@ public final class ItStockBadges {
         if (stock.stored() <= 0) {
             return;
         }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), true, () -> format(stock.stored()));
+        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), true,
+                () -> format(key, stock.stored(), SlotAmounts.SLOT_LARGE_FONT));
         int width = font.width(label);
         long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
         int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
