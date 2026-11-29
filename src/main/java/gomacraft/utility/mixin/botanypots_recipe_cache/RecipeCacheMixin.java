@@ -51,8 +51,9 @@ public abstract class RecipeCacheMixin {
             require = 0)
     private ItemStack gomacraftUtility$rememberItem(Item item, Operation<ItemStack> original) {
         ItemStack stack = original.call(item);
-        // 覚えるだけ(使うのは values() の側で、機能が有効かもそちらで問う)
-        gomacraftUtility$key = stack.getItem();
+        // 覚えるだけ(使うのは values() の側で、機能が有効かもそちらで問う)。山が無ければ品を覚えず、
+        // values() は元の並びを返す(元の処理の答えのまま)
+        gomacraftUtility$key = stack != null ? stack.getItem() : null;
         return stack;
     }
 
