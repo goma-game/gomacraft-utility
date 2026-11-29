@@ -62,7 +62,7 @@ class BadgeLayoutTest {
     }
 
     /**
-     * 左下の札(#67)が、影ごと品の枠の中に収まり、右下の EMI のできる数(右寄せ。幅 6 の 1 字と 12 の 2 字。3 字以上は入れる幅が無く、倍率 0 で描かない)と
+     * 左下の札(#71)が、影ごと品の枠の中に収まり、右下の EMI のできる数(右寄せ。幅 6 の 1 字と 12 の 2 字。3 字以上は入れる幅が無く、倍率 0 で右上へ逃がす)と
      * 重ならない。字の幅の取り方は上の試験と同じ。
      */
     @Test
@@ -85,8 +85,60 @@ class BadgeLayoutTest {
                     assertTrue((drawY + 8) * s <= y + 16.0f + 1e-3f, at + " bottom");
                 }
             }
-            assertEquals(0.0f, BadgeLayout.cornerScale(x, BadgeLayout.bottomLeftRight(x, 18), 6));
         }
+    }
+
+    /**
+     * できる数が 1・2・3 字(EMI の幅は 14 までに抑える)、在庫の数が 1〜3 字(幅 6・12・18)の組で、左下か右上かと、
+     * 品の枠に収まりできる数・左上の「+」・お気に入りの印と重ならないことを見る。
+     */
+    @Test
+    void stockLabelGoesBottomLeftUnlessTooSmallThenTopRight() {
+        int plus = 6;
+        for (float x : new float[] {0.0f, 1.0f, 37.0f, 100.5f, 313.0f}) {
+            float y = x + 3.0f;
+            for (int countChars = 1; countChars <= 3; countChars++) {
+                int countWidth = BadgeLayout.emiCountWidth(6 * countChars);
+                for (int width : new int[] {6, 12, 18}) {
+                    for (boolean craftable : new boolean[] {false, true}) {
+                        for (boolean beforeMark : new boolean[] {false, true}) {
+                            BadgeLayout.StockPlacement p =
+                                    BadgeLayout.placeStock(x, countWidth, craftable, plus, beforeMark, width);
+                            String at = "x=" + x + " count=" + countChars + " width=" + width + " craftable="
+                                    + craftable + " mark=" + beforeMark + " " + p;
+                            float bottom = BadgeLayout.bottomLeftScale(x, countWidth, width);
+                            if (bottom >= BadgeLayout.MIN_READABLE_SCALE) {
+                                assertTrue(p.bottomLeft(), at);
+                            }
+                            float s = p.scale();
+                            assertTrue(s > 0.0f && s <= BadgeLayout.SCALE_SMALL, at);
+                            if (p.bottomLeft()) {
+                                assertEquals(bottom, s, at);
+                                int dx = BadgeLayout.bottomLeftX(x, s);
+                                int dy = BadgeLayout.bottomLeftY(y, s);
+                                assertTrue(dx * s >= x - 1e-3f, at + " left");
+                                assertTrue((dx + width) * s <= BadgeLayout.bottomLeftRight(x, countWidth) + 1e-3f,
+                                        at + " count");
+                                assertTrue(dy * s >= y - 1e-3f && (dy + 8) * s <= y + 16.0f + 1e-3f, at + " v");
+                            } else {
+                                float right = BadgeLayout.cornerRight(x, beforeMark);
+                                float left = craftable ? BadgeLayout.plusRight(x, plus) + BadgeLayout.CORNER_GAP : x;
+                                int dx = BadgeLayout.cornerX(right, width, s);
+                                assertTrue((dx + width) * s <= right + 1e-3f, at + " right");
+                                assertTrue(dx * s >= left - 1e-3f, at + " plus");
+                                assertTrue(BadgeLayout.cornerY(y, s) * s >= y - 1e-3f, at + " top");
+                                assertTrue(s >= bottom, at + " larger");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // できる数が 1 字・在庫が 1 字なら左下、できる数が 3 字・在庫が 3 字なら右上(左下は幅 2)
+        assertTrue(BadgeLayout.placeStock(0.0f, 6, true, plus, false, 6).bottomLeft());
+        assertTrue(!BadgeLayout.placeStock(0.0f, 14, true, plus, false, 18).bottomLeft());
+        // できる数が 2 字・在庫が 3 字も右上
+        assertTrue(!BadgeLayout.placeStock(0.0f, 12, true, plus, false, 18).bottomLeft());
     }
 
     @Test
