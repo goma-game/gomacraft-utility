@@ -151,10 +151,19 @@ dependencies {
     // 公式の maven の版はパックの jar と中身が違う(sha1 が合わない)ので、パックと同じ CurseForge のファイルを引く
     compileOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
     testRuntimeOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
+    // merrymaking_shape_cache: 当て先(MMHShapes)の型を使い、当て先の試験が jar を読む。CurseForge のプロジェクト 430867
+    compileOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
+    testRuntimeOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
     // extendedae_search・extendedae_terminal: 拡張パターンアクセスターミナルの画面(GuiExPatternTerminal)に当て、当て先の試験が jar を読む。
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
     testRuntimeOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
+    // sophisticated_replaced_recipe_index: 型(RecipeViewerDisplayCatalog・CraftingDisplaySpec)を使い、当て先の試験が jar を読む。
+    // 表の試験は、本物の catalog と spec を使い、元の処理を jar を読んだとおりに書き直したものと答えを比べる
+    // (元の処理そのものは呼べない。版が上がって元の処理が変わっても、この試験は赤にならない)
+    compileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testCompileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testRuntimeOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
     // minecolonies_jei_filter_cache: 型(OptionalPredicate・CustomRecipesReloadedEvent)を使い、当て先の試験が jar を読む。
     // pom の依存(Structurize・JEI など、runtime の範囲)は要らないので引かない
     compileOnly("com.ldtteam:minecolonies:${minecolonies_version}") { transitive = false }

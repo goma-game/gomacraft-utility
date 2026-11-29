@@ -7,7 +7,8 @@
   "mixins": [
     "selftest_broken.SelftestBrokenMixin",
     "selftest_at.SelftestAtMixin",
-    "selftest_missing_class.SelftestMissingClassMixin"
+    "selftest_missing_class.SelftestMissingClassMixin",
+    "merrymaking_shape_cache.MMHShapesCombineMixin"
   ],
   "client": [
     "emi_ae_stock.EmiScreenSpaceMixin",
@@ -43,6 +44,7 @@
     "ae2_repo_update_batch.RepoUpdateBatchMixin",
     "ars_emi_enchantable_cache.EmiArsNouveauPluginPassMixin",
     "ars_emi_enchantable_cache.EmiApparatusEnchantingRecipeMixin",
+    "sophisticated_replaced_recipe_index.RecipeViewerDisplayCatalogMixin",
     "minecolonies_jei_filter_cache.JeiPluginRecipesPassMixin",
     "minecolonies_jei_filter_cache.CraftingUtilsRuleMixin",
     "soak_hold.McRuntimeTestHoldMixin",

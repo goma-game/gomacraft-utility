@@ -67,6 +67,10 @@ public final class Features {
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
         // 段 3(重さ)。EMI の作り直しの中の Ars Nouveau の「エンチャントできる品」の一覧づくりを軽くする(#75)
         features.add(new gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache());
+        // 段 3(重さ)。起動の Mod の組み立ての中の Merrymaking のブロックの形の計算を使い回す(#84)。サーバとクライアントの両方
+        features.add(new gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache());
+        // 段 3(重さ)。EMI の作り直しの中の Sophisticated 系の「置き換えるレシピ」の判定を表から引く(#82)
+        features.add(new gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex());
         // 段 3(重さ)。MineColonies の JEI の plugin のレシピの一覧づくりで、職のタグの規則の答えを使い回す(#75)
         features.add(new gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache());
         // 段 4(スクショの Discord への投稿)
