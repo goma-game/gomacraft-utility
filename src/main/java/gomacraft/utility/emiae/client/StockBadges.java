@@ -13,7 +13,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.ItemEmiStack;
-import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiDrawContext;
 import dev.emi.emi.runtime.EmiFavorite;
@@ -242,7 +241,8 @@ public final class StockBadges {
      *
      * <p>ただし、お気に入りのレシピ({@code favorite} が非 null)で左上に「+」が出るとき(#67)は、上の帯が「+」と EMI の
      * 印で両側ふさがって字が読めないので、在庫の数を左下に出す。左下は EMI が何も描かない。右下のできる数と重ならない
-     * よう、右の限りをできる数の左端の手前にし、縮め方は上の帯と同じ。
+     * よう、右の限りをできる数の左端の手前にし、縮め方は上の帯と同じ。上の帯と左下の両方で倍率を計算し、大きい
+     * (読みやすい)ほうに描く。両方とも幅が無いときだけ描かない。
      */
     private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
             Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock,
@@ -257,25 +257,25 @@ public final class StockBadges {
         String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> key.formatAmount(stock.stored(), AmountFormat.SLOT_LARGE_FONT));
         int width = font.width(label);
-        if (beforeFavoriteMark && stock.craftable()) {
-            int countWidth = font.width(EmiRenderHelper.getAmountText(favorite.getStack()));
-            float bottomRight = BadgeLayout.bottomLeftRight(x, countWidth);
-            float bottomScale = BadgeLayout.cornerScale(x, bottomRight, width);
-            if (bottomScale <= 0.0f) {
-                return;
-            }
-            cornerMatrix.set(base).scale(bottomScale, bottomScale, bottomScale);
-            int bx = BadgeLayout.bottomLeftX(x, bottomScale);
-            int by = BadgeLayout.bottomLeftY(y, bottomScale);
-            font.drawInBatch(label, bx + 1, by + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
-                    Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-            font.drawInBatch(label, bx, by, BadgeLayout.COLOR_TEXT, false, cornerMatrix, buffer,
-                    Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-            return;
-        }
         float left = stock.craftable() ? BadgeLayout.plusRight(x, font.width("+")) + BadgeLayout.CORNER_GAP : x;
         float right = BadgeLayout.cornerRight(x, beforeFavoriteMark);
         float scale = BadgeLayout.cornerScale(left, right, width);
+        if (beforeFavoriteMark && stock.craftable()) {
+            // 上の帯(「+」と印の間)と左下の両方で縮め方を計算し、大きい(読みやすい)ほうに描く
+            long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
+            int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
+            float bottomScale = BadgeLayout.cornerScale(x, BadgeLayout.bottomLeftRight(x, countWidth), width);
+            if (bottomScale > scale) {
+                cornerMatrix.set(base).scale(bottomScale, bottomScale, bottomScale);
+                int bx = BadgeLayout.bottomLeftX(x, bottomScale);
+                int by = BadgeLayout.bottomLeftY(y, bottomScale);
+                font.drawInBatch(label, bx + 1, by + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
+                        Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+                font.drawInBatch(label, bx, by, BadgeLayout.COLOR_TEXT, false, cornerMatrix, buffer,
+                        Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+                return;
+            }
+        }
         if (scale <= 0.0f) {
             return;
         }

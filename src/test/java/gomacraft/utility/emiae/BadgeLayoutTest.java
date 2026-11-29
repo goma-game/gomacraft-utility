@@ -90,6 +90,12 @@ class BadgeLayoutTest {
     }
 
     @Test
+    void emiCountWidthIsCappedAtFourteen() {
+        assertEquals(6, BadgeLayout.emiCountWidth(6));
+        assertEquals(14, BadgeLayout.emiCountWidth(30));
+    }
+
+    @Test
     void cachesFormattedLabelsPerAmountAndFontSizeAndEvictsAtLimit() {
         BadgeLayout.AmountLabelCache<String> cache = new BadgeLayout.AmountLabelCache<>(2);
         AtomicInteger calls = new AtomicInteger();

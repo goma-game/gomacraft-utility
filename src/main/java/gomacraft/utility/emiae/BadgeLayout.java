@@ -102,6 +102,14 @@ public final class BadgeLayout {
         return x + CORNER_RIGHT - countWidth - CORNER_GAP;
     }
 
+    /**
+     * EMI が右下に描くできる数の幅。EMI 1.1.24 は品のできる数を {@code "" + amount} の字で、幅を 14 までに抑えて右寄せ
+     * ({@code EmiRenderHelper#renderAmount})で描く。
+     */
+    public static int emiCountWidth(int textWidth) {
+        return Math.min(14, textWidth);
+    }
+
     /** 左下の札の x(倍率を掛けた座標)。影を含めて左の限り {@code left} より左に出ない。 */
     public static int bottomLeftX(float left, float scale) {
         return (int) Math.ceil(left / scale);
