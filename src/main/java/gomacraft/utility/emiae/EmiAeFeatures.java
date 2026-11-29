@@ -39,8 +39,8 @@ public final class EmiAeFeatures {
      */
     public static final String CRAFTABLES = "emi_ae_craftables";
     /**
-     * {@link #GRID_CRAFT} の続き: クラフト履歴・作れるもの・お気に入りのレシピの欄で Alt + クリックしたとき、その欄の
-     * レシピで格子に並べる(材料がそろわなければ、一覧と同じ動きへ戻る —— #72)。
+     * {@link #GRID_CRAFT} の続き: クラフト履歴・作れるもの・お気に入りのレシピの欄で Alt + クリックしたとき(動きは一覧と
+     * 同じ)、格子に並べるところで、その項目のレシピを先に使う(#72)。
      */
     public static final String SIDEBAR_CRAFT = "emi_ae_sidebar_craft";
 

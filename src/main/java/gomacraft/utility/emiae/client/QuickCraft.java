@@ -45,8 +45,8 @@ import org.lwjgl.glfw.GLFW;
  *   <li>設定 {@link QuickCraftSettings#SKIP_CONFIRM}(既定は切)を入にしたときだけ、計画の画面も飛ばして「すぐ始める」で作る
  *       (材料が足りなければ計画の画面が残る)。</li>
  *   <li>パターンが無く、作業台のレシピで材料が揃うアイテムは {@link GridCraft}(クラフト端末の枠に並べる。設定で作るところまで)。</li>
- *   <li>EMI の欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目は、先にそのレシピで {@link GridCraft} に並べる
- *       (機能 {@code emi_ae_sidebar_craft}。材料がそろわなければ上と同じ動き)。</li>
+ *   <li>EMI の欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目も、動きは同じ。{@link GridCraft} に並べるところだけ、
+ *       先にその項目のレシピで試す(機能 {@code emi_ae_sidebar_craft})。</li>
  * </ul>
  *
  * <p>通信は AE2 自身のもの({@code MEInteractionPacket}・{@code ConfirmAutoCraftPacket})だけを使う。サーバの
@@ -160,15 +160,6 @@ public final class QuickCraft {
             return true;
         }
         Features.guard(EmiAeFeatures.GRID_CRAFT, GridCraft::cancelPending);
-        // 欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目は、そのレシピで先に並べる(emi_ae_sidebar_craft。
-        // 並べる続きは GridCraft の機能が回すので、そちらが入のときだけ)。並べられなければ、下の一覧と同じ動きへ
-        EmiRecipe entryRecipe = entryRecipe(hovered);
-        if (gesture == Gesture.QUICK && entryRecipe != null && menu instanceof CraftingTermMenu craftingTerm
-                && Features.registry().isOn(EmiAeFeatures.GRID_CRAFT)
-                && Features.guard(EmiAeFeatures.SIDEBAR_CRAFT, () -> GridCraft.tryRecipe(craftingTerm, entryRecipe),
-                        false)) {
-            return true;
-        }
         if (gesture == Gesture.AMOUNT) {
             if (craftable) {
                 // AE2 の端末の中クリックと同じ: 数の画面 → 確定で計画の画面
@@ -195,8 +186,7 @@ public final class QuickCraft {
         }
         // パターンは無いが、作業台のレシピで材料が揃うなら、クラフト端末の枠で作る(GridCraft)
         if (!stored && menu instanceof CraftingTermMenu craftingMenu
-                && Features.guard(EmiAeFeatures.GRID_CRAFT, () -> GridCraft.tryStart(craftingMenu, hovered.getStack()),
-                        false)) {
+                && Features.guard(EmiAeFeatures.GRID_CRAFT, () -> gridCraft(craftingMenu, hovered), false)) {
             return true;
         }
         say(mc, stored ? "gomacraft_utility.ae_quick_craft.not_an_item" : "gomacraft_utility.ae_quick_craft.unavailable",
@@ -205,14 +195,20 @@ public final class QuickCraft {
     }
 
     /**
-     * 押した項目が持つレシピ。EMI の欄の項目({@code EmiFavorite})はそのレシピ、欄の中の項目を EMI が包んだものは
-     * その文脈のレシピ(EMI は欄の項目を、項目のレシピを文脈に付けて渡す)。一覧の品と、木の一括の項目は null。
+     * 作業台のレシピで枠に並べる。EMI の欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目なら、先にその項目の
+     * レシピで試す(機能 {@code emi_ae_sidebar_craft})。並べられなければ、出来上がりの品からレシピを探す(一覧と同じ)。
      */
-    private static EmiRecipe entryRecipe(EmiStackInteraction hovered) {
-        if (hovered.getStack() instanceof EmiFavorite favorite) {
-            return favorite instanceof EmiFavorite.Synthetic ? null : favorite.getRecipe();
+    private static boolean gridCraft(CraftingTermMenu menu, EmiStackInteraction hovered) {
+        // EMI は欄の項目を、項目({@code EmiFavorite})そのままで渡す(EMI 1.1.24 の
+        // {@code EmiScreenManager#getHoveredStack} の SidebarEmiStackInteraction)。木の一括の項目は除く
+        if (hovered.getStack() instanceof EmiFavorite favorite && !(favorite instanceof EmiFavorite.Synthetic)
+                && favorite.getRecipe() != null) {
+            EmiRecipe recipe = favorite.getRecipe();
+            if (Features.guard(EmiAeFeatures.SIDEBAR_CRAFT, () -> GridCraft.tryRecipe(menu, recipe), false)) {
+                return true;
+            }
         }
-        return hovered.getRecipeContext();
+        return GridCraft.tryStart(menu, hovered.getStack());
     }
 
     private static void say(Minecraft mc, String translationKey, AEKey key) {

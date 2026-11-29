@@ -1,5 +1,6 @@
 package gomacraft.utility.emiae.client;
 
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.core.AEConfig;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -46,9 +48,10 @@ import net.neoforged.neoforge.common.NeoForge;
  * <ul>
  *   <li>端末の写しを読むのは {@link #CHECK_INTERVAL_MS} に 1 回まで(手持ちの欄が変わったときは待たない)。
  *       その間は同じ手持ちの実体を返し、{@link NetworkInventory#isEqual} が実体で比べるので、EMI は作り直さない。</li>
- *   <li>数は、作業台の 1 回分に足りる量({@link #CAP} 単位)で頭打ちにして比べる。在庫の数が動くだけでは作り直さず、
- *       品が現れた・消えた・頭打ちの線をまたいだときだけ作り直す。</li>
- *   <li>和集合と判定は別の糸で回し、そろってから画面の糸で EMI に渡す(それまでは前の答えのまま)。</li>
+ *   <li>数は、作業台の 1 回分に足りる量({@link #CAP} 個)で頭打ちにして比べる。在庫の数が動くだけでは作り直さず、
+ *       品が現れた・消えた・頭打ちの線をまたいだときだけ作り直す。数えるのはアイテムだけ(作業台のレシピの材料)。</li>
+ *   <li>和集合と判定は別の糸で回し、そろってから画面の糸で EMI に渡す(それまでは前の答えのまま)。作れるレシピの
+ *       組が前と同じなら、EMI に渡し直さない(欄の並べ直しを起こさない)。</li>
  * </ul>
  *
  * <p>判定は、AE2 のクラフト端末の handler と同じ線: 作業台のレシピ(category が CRAFTING —— AE2 の
@@ -59,8 +62,11 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class NetworkCraftables {
     /** 端末の写しを読む間隔の下限。 */
     static final long CHECK_INTERVAL_MS = 1000;
-    /** 数の頭打ち(単位の数)。作業台の 1 回分(9 欄 × 1 スタック)に足りる量。 */
-    static final long CAP = 9L * 64;
+    /**
+     * 数の頭打ち(個)。作業台のレシピの 1 回分に足りる量: EMI の作業台のレシピは欄ごとに材料 1 個で、欄は 9 つまで
+     * (作れるものの判定は 1 回分を引く —— {@code EmiPlayerInventory#canCraft(EmiRecipe)})。
+     */
+    static final long CAP = 9;
 
     /**
      * ネットワークの在庫を足した手持ち。「作れるもの」は作っておいたものを返し、比べるのは実体で
@@ -96,16 +102,19 @@ public final class NetworkCraftables {
         return t;
     });
 
-    // ここから下は画面の糸だけが触る(ready だけは別の糸が書く)
+    // ここから下は画面の糸だけが触る(READY だけは別の糸が書く)
     private static AbstractContainerMenu menu;
     private static Object repo;
     private static EmiPlayerInventory lastBase;
     private static Map<AEKey, Long> lastCounts;
     private static long checkedAt;
     private static NetworkInventory current;
+    /** {@link #current} を作ったときの EMI のレシピの一覧(EMI が読み直したら current を捨てる)。 */
+    private static EmiRecipeManager currentManager;
+    private static Set<EmiRecipe> currentRecipes = Set.of();
     private static int generation;
     private static boolean computing;
-    private static volatile Result ready;
+    private static final AtomicReference<Result> READY = new AtomicReference<>();
 
     private NetworkCraftables() {
     }
@@ -127,8 +136,10 @@ public final class NetworkCraftables {
         lastBase = null;
         lastCounts = null;
         current = null;
+        currentManager = null;
+        currentRecipes = Set.of();
         computing = false;
-        ready = null;
+        READY.set(null);
     }
 
     /**
@@ -149,7 +160,9 @@ public final class NetworkCraftables {
         if (base == null || clientRepo == null || !EmiReloadManager.isLoaded()) {
             return current != null && term == menu ? current : base;
         }
-        if (term != menu || clientRepo != repo) {
+        if (term != menu || clientRepo != repo
+                || (current != null && currentManager != EmiApi.getRecipeManager())) {
+            // 別の端末・別の写し・EMI が読み直した: 作っておいたものを捨てる
             reset();
             menu = term;
             repo = clientRepo;
@@ -176,11 +189,10 @@ public final class NetworkCraftables {
             for (GridInventoryEntry entry : clientRepo.getAllEntries()) {
                 AEKey key = entry.getWhat();
                 long stored = entry.getStoredAmount();
-                if (key == null || stored <= 0) {
+                if (!(key instanceof AEItemKey) || stored <= 0) {
                     continue;
                 }
-                long cap = CAP * Math.max(1, key.getAmountPerUnit());
-                counts.merge(key, Math.min(stored, cap), (a, b) -> Math.min(cap, a + b));
+                counts.merge(key, Math.min(stored, CAP), (a, b) -> Math.min(CAP, a + b));
             }
         } catch (ConcurrentModificationException e) {
             return null;
@@ -203,9 +215,9 @@ public final class NetworkCraftables {
                     }
                 }
                 NetworkInventory inventory = new NetworkInventory(stacks);
-                ready = new Result(gen, manager, inventory, craftableRecipes(manager, inventory), null);
+                READY.set(new Result(gen, manager, inventory, craftableRecipes(manager, inventory), null));
             } catch (Throwable t) {
-                ready = new Result(gen, manager, null, null, t);
+                READY.set(new Result(gen, manager, null, null, t));
             }
         });
     }
@@ -228,11 +240,10 @@ public final class NetworkCraftables {
 
     /** 別の糸の答えがそろっていれば、EMI に渡す形にして、次から返す手持ちにする。 */
     private static void publishReady() {
-        Result r = ready;
+        Result r = READY.getAndSet(null);
         if (r == null) {
             return;
         }
-        ready = null;
         if (r.generation() != generation) {
             return;
         }
@@ -243,6 +254,11 @@ public final class NetworkCraftables {
         if (r.manager() != EmiApi.getRecipeManager()) {
             // 途中で EMI が読み直した: 古いレシピの答えは捨て、次の回に作り直す
             lastBase = null;
+            return;
+        }
+        Set<EmiRecipe> recipes = new HashSet<>(r.recipes());
+        if (current != null && recipes.equals(currentRecipes)) {
+            // 作れるレシピの組が同じ: 今の手持ちのまま(EMI に作り直させない)
             return;
         }
         // 並べ方は EMI の getCraftables と同じ(一覧の並び → 1 回で作れる数)
@@ -256,5 +272,7 @@ public final class NetworkCraftables {
         craftables.addAll(sorted);
         r.inventory().craftables = craftables;
         current = r.inventory();
+        currentManager = r.manager();
+        currentRecipes = recipes;
     }
 }
