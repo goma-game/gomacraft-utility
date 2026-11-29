@@ -46,6 +46,8 @@
     "ars_emi_enchantable_cache.EmiArsNouveauPluginPassMixin",
     "ars_emi_enchantable_cache.EmiApparatusEnchantingRecipeMixin",
     "sophisticated_replaced_recipe_index.RecipeViewerDisplayCatalogMixin",
+    "minecolonies_jei_filter_cache.JeiPluginRecipesPassMixin",
+    "minecolonies_jei_filter_cache.CraftingUtilsRuleMixin",
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
     "chat_image_viewer.ChatScreenPreviewMixin",

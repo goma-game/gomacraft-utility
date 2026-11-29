@@ -106,6 +106,8 @@
   "gomacraft_utility.feature.merrymaking_shape_cache.tooltip": "Speeds up building Merrymaking block hitboxes at startup.",
   "gomacraft_utility.feature.sophisticated_replaced_recipe_index": "Sophisticated EMI recipe check",
   "gomacraft_utility.feature.sophisticated_replaced_recipe_index.tooltip": "Speeds up the check for recipes that Sophisticated mods replace in EMI.",
+  "gomacraft_utility.feature.minecolonies_jei_filter_cache": "MineColonies JEI recipes",
+  "gomacraft_utility.feature.minecolonies_jei_filter_cache.tooltip": "Speeds up building the MineColonies worker recipe lists in JEI.",
   "gomacraft_utility.feature.botanypots_recipe_cache": "Botany Pots recipe lookup",
   "gomacraft_utility.feature.botanypots_recipe_cache.tooltip": "Speeds up matching Botany Pots recipes.",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
