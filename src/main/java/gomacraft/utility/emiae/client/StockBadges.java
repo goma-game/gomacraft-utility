@@ -69,6 +69,24 @@ public final class StockBadges {
                 resetCaches();
             }
         });
+        // ほかの仕組み(Refined Storage)と同じ所に描かないための答え(#89)。切ってある・止まっている間は描かないので偽
+        StockClaims.setAeClaim((ingredient, now) -> Features.guard(EmiAeFeatures.STOCK,
+                () -> claims(ingredient, now), false));
+    }
+
+    /** AE2 がこの品に数か印を描くか({@link #render} と同じ分かれ方)。 */
+    private static boolean claims(EmiIngredient ingredient, long now) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.containerMenu instanceof MEStorageMenu) {
+            // 端末を開いている: その間は AE2 だけが描く
+            return true;
+        }
+        if (!Features.registry().isOn(EmiAeFeatures.STOCK_QUERY) || StockClaims.otherTerminalOpen()) {
+            return false;
+        }
+        AEKey key = keyOf(ingredient);
+        StockIndex.Stock stock = key == null ? null : RemoteStock.get(key, now);
+        return stock != null && (stock.stored() > 0 || stock.craftable());
     }
 
     private static void resetCaches() {
@@ -92,6 +110,9 @@ public final class StockBadges {
                 return;
             }
             lookup = INDEX::get;
+        } else if (StockClaims.otherTerminalOpen()) {
+            // ほかの仕組み(Refined Storage)の端末を開いている: その間はそちらだけが描く(#89)
+            return;
         } else if (Features.registry().isOn(EmiAeFeatures.STOCK_QUERY)) {
             // 端末を閉じている: サーバへ問い合わせた答えの写しから(見えている品だけを問う)
             lookup = key -> RemoteStock.get(key, now);

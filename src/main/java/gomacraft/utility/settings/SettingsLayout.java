@@ -3,6 +3,7 @@ package gomacraft.utility.settings;
 import gomacraft.utility.chatimage.ChatImageFeatures;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
+import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
 import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
@@ -35,6 +36,7 @@ import java.util.Set;
 public final class SettingsLayout {
     public static final String SEARCH = "search";
     public static final String AE2_EMI = "ae2_emi";
+    public static final String RS_EMI = "rs_emi";
     public static final String SCREENSHOT = "screenshot";
     public static final String CHAT = "chat";
     public static final String TEXT = "text";
@@ -157,6 +159,9 @@ public final class SettingsLayout {
                                         feature(EmiAeFeatures.GRID_CRAFT,
                                                 setting(QuickCraftSettings.GRID_ACTION)))),
                         feature(EmiAeFeatures.CRAFT_HISTORY))),
+                new Tab(RS_EMI, List.of(
+                        feature(EmiRsFeatures.STOCK,
+                                feature(EmiRsFeatures.STOCK_QUERY)))),
                 new Tab(SCREENSHOT, List.of(
                         feature(ScreenshotFeatures.SHARE,
                                 setting(ShareSettings.DEFAULT_TARGET),
