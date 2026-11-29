@@ -141,6 +141,7 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.EXTENDEDAE_SEARCH),
                                 feature(EmiRsFeatures.ENGLISH_SEARCH),
                                 feature(EmiItFeatures.ENGLISH_SEARCH),
+                                feature(gomacraft.utility.emiars.EmiArsFeatures.ENGLISH_SEARCH),
                                 feature(SearchFeatures.NATURESCOMPASS_SEARCH,
                                         setting(CompassFilterSettings.NATURES)),
                                 feature(SearchFeatures.EXPLORERSCOMPASS_SEARCH,
@@ -170,7 +171,9 @@ public final class SettingsLayout {
                         feature(EmiAeFeatures.CRAFT_HISTORY),
                         feature(EmiAeFeatures.CRAFTABLES))),
                 new Tab(ARS_EMI, List.of(
-                        feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK))),
+                        feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK),
+                        feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE),
+                        feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY))),
                 new Tab(RS_EMI, List.of(
                         feature(EmiRsFeatures.STOCK,
                                 feature(EmiRsFeatures.STOCK_QUERY)),

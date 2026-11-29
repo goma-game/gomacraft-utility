@@ -4,6 +4,7 @@ import gomacraft.utility.feature.Feature;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.feature.Requirement;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * EMI と Ars Nouveau の保管の書見台の機能(#97)。AE2 の側({@code emiae.EmiAeFeatures})・Refined Storage の側
@@ -15,8 +16,16 @@ import java.util.List;
 public final class EmiArsFeatures {
     /** EMI の一覧に、Ars Nouveau の保管の書見台が見せている在庫数を出す(書見台を開いている間だけ)。 */
     public static final String STOCK = "emi_ars_stock";
+    /** 書見台を開いたまま、EMI の一覧の品を Alt + クリックで書見台から取り出す。 */
+    public static final String QUICK_TAKE = "emi_ars_quick_take";
+    /** 書見台の作業台の出力の欄を Shift + クリックで作ったとき、そのレシピを EMI のクラフト履歴に足す。 */
+    public static final String CRAFT_HISTORY = "emi_ars_craft_history";
+    /** 書見台の検索欄の名前の検索に、英語名を足す(EMI に依らない)。 */
+    public static final String ENGLISH_SEARCH = "ars_english_search";
 
-    /** 当てる先の版。Ars Nouveau は 5.13.5 からの 5.13 の系列(既存の Ars の機能と同じ範囲。画面の側の写しの field を読むので、系列が変われば切る)、EMI は 1.1 の系列。 */
+    /** Ars Nouveau の版。5.13.5 からの 5.13 の系列(既存の Ars の機能と同じ範囲。画面の側の field と通信を使うので、系列が変われば切る)。 */
+    static final List<Requirement> ARS = List.of(Requirement.of("ars_nouveau", "[5.13.5,5.14)"));
+    /** 上に加えて EMI の 1.1 の系列。 */
     static final List<Requirement> ARS_AND_EMI =
             List.of(Requirement.of("ars_nouveau", "[5.13.5,5.14)"), Requirement.of("emi", "[1.1,1.2)"));
 
@@ -24,27 +33,43 @@ public final class EmiArsFeatures {
     }
 
     public static List<Feature> all() {
-        return List.of(new Feature() {
+        // ⚠ init はラムダの中で呼ぶ(メソッド参照にすると、一覧を作る時点で画面のクラスを引く)
+        return List.of(
+                feature(STOCK, ARS_AND_EMI, context -> gomacraft.utility.emiars.client.ArsStockBadges.init()),
+                feature(QUICK_TAKE, ARS_AND_EMI,
+                        context -> gomacraft.utility.emiars.client.ArsQuickTake.init(context.modBus())),
+                feature(CRAFT_HISTORY, ARS_AND_EMI, context -> gomacraft.utility.emiars.client.ArsCraftHistory.init()),
+                // 検索は EMI に依らない(書見台の検索欄)
+                feature(ENGLISH_SEARCH, ARS,
+                        context -> {
+                            gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH);
+                            gomacraft.utility.Features.registry().onActiveChange(ENGLISH_SEARCH,
+                                    active -> gomacraft.utility.emiars.client.ArsEnglishSearch.clear());
+                        }));
+    }
+
+    /** どれも画面の機能(専用サーバでは off)。 */
+    private static Feature feature(String id, List<Requirement> requirements, Consumer<FeatureContext> init) {
+        return new Feature() {
             @Override
             public void init(FeatureContext context) {
-                // ⚠ 画面のクラスはここで初めて引く(定義のクラスはサーバでも読まれる)
-                gomacraft.utility.emiars.client.ArsStockBadges.init();
+                init.accept(context);
             }
 
             @Override
             public String id() {
-                return STOCK;
+                return id;
             }
 
             @Override
             public List<Requirement> requirements() {
-                return ARS_AND_EMI;
+                return requirements;
             }
 
             @Override
             public boolean clientOnly() {
                 return true;
             }
-        });
+        };
     }
 }
