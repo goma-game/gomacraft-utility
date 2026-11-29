@@ -252,7 +252,7 @@ public final class TooltipCacheClient {
      * (tick を待つ間に回が変わった)、この回の保存を止める。
      */
     private static void resolveBakeTaint(Session s, long bakeEnd) {
-        if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get(), "焼き付けの後の修飾キーの確かめ")) {
+        if (!waitObserved(bakeEnd, () -> s.generation != GENERATION.get() || !Features.registry().isOn(ID), "焼き付けの後の修飾キーの確かめ")) {
             s.saveBlocked = true;
             return;
         }
@@ -277,7 +277,7 @@ public final class TooltipCacheClient {
     private static boolean waitObserved(long time, BooleanSupplier stale, String what) {
         while (!MODIFIERS.observedAfter(time)) {
             if (stale.getAsBoolean() || !sleep(50L)) {
-                LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: {}の待ちを切った(描画の tick の前に、回が変わった・抜けた・止めた)",
+                LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: {}の待ちを切った(描画の tick の前に、回が変わった・機能が止まった・抜けた・止めた)",
                         what);
                 return false;
             }
