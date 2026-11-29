@@ -42,6 +42,13 @@ public final class FeatureRegistry {
     /** 設定で入にして起動し直せば有効になる機能({@link #enableableByRestart})。 */
     private final Set<String> restartable;
     private boolean emitted;
+    /**
+     * 今動いている機能の名前(起動のときに有効になり、壊れておらず、止めていない)の読み取り用の写し。{@link #isOn} が
+     * lock を取らずに読む(フォントの glyph ごとなど、何百万回も呼ばれても重くならない)。答えを覚えて使い回すのは
+     * 呼び手ではなくここの 1 か所で、状態を変える所({@link #setActive}・{@link #markFailed}・生成)が、lock の中で
+     * 作り直して差し替える。
+     */
+    private volatile Set<String> on = Set.of();
 
     private FeatureRegistry(List<Feature> features, Map<String, FeatureStatus> statuses, Set<String> restartable,
             Consumer<String> sink) {
@@ -49,6 +56,18 @@ public final class FeatureRegistry {
         this.statuses = statuses;
         this.restartable = restartable;
         this.sink = sink;
+        this.on = computeOn();
+    }
+
+    /** lock の中(か生成の途中)で呼ぶ。{@link #on} の中身を今の状態から作る。 */
+    private Set<String> computeOn() {
+        Set<String> ids = new HashSet<>();
+        for (FeatureStatus s : statuses.values()) {
+            if (s.state() == FeatureState.ON && !suspended.contains(s.id())) {
+                ids.add(s.id());
+            }
+        }
+        return Set.copyOf(ids);
     }
 
     /** 機能の一覧の状態を決める(Minecraft に依らない。試験はここを見る)。 */
@@ -130,8 +149,8 @@ public final class FeatureRegistry {
     }
 
     /** 今動いているか(起動のときに有効になり、壊れておらず、止めていない)。機能の中身はこれで分ける。 */
-    public synchronized boolean isOn(String id) {
-        return isLoaded(id) && !suspended.contains(id);
+    public boolean isOn(String id) {
+        return id != null && on.contains(id);
     }
 
     /**
@@ -166,6 +185,7 @@ public final class FeatureRegistry {
                 return false;
             }
             boolean changed = active ? suspended.remove(id) : suspended.add(id);
+            on = computeOn();
             if (!changed) {
                 return true;
             }
@@ -230,6 +250,7 @@ public final class FeatureRegistry {
         }
         suspended.remove(key);
         statuses.put(key, new FeatureStatus(key, FeatureState.FAILED, reason));
+        on = computeOn();
         if (emitted) {
             sink.accept(line());
         }
