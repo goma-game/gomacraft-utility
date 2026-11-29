@@ -35,8 +35,11 @@ import org.cyclops.integratedterminals.core.terminalstorage.TerminalStorageTabIn
  * ({@code TerminalStorageIngredientItemStackCraftingGridShiftClickOutput})でサーバへ送り、画面の側の出力の欄を通さない
  * (Integrated Terminals 1.11.1 の jar で確かめた)。だからここでは、そのクリックのときだけ 1 回足す。
  *
- * <p>何も取らない操作は足さない: 出力の欄が空のとき、品を持ったままのとき(端末の画面は、品を持ったままの Shift + クリックを
- * このタブへ渡さないが、念のため見る)。レシピは格子の 9 つの欄(出力の欄の次の 9 つ)から、レシピの一覧で引く。
+ * <p>足さない形: 出力の欄が空のとき(何も取らない)と、品を持ったままのとき。品を持ったままの Shift + クリックは、端末の画面が
+ * バニラの出力の欄の操作にも回し(EMI が足しうる)、ボタンを離したときにこのタブへも渡す(1.11.1 の jar の
+ * {@code ContainerScreenTerminalStorage} で確かめた)ので、二重に足さないよう足さない。品を持っていない Shift + クリックは、
+ * 押したときに 1 回だけこのタブへ渡る(離したときには渡らない)。レシピは格子の 9 つの欄(出力の欄の次の 9 つ)から、
+ * レシピの一覧で引く。
  */
 public final class ItCraftHistory {
     private static AbstractContainerMenu lastMenu;
