@@ -38,7 +38,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.joml.Matrix4f;
 
 /**
- * EMI の一覧の品に、AE のネットワークの在庫数(右下)と「クラフト可」の印(左上の +)を描く。
+ * EMI の一覧の品に、AE のネットワークの在庫数(右下。EMI ができる数を右下に出す欄では右上)と「クラフト可」の印
+ * (左上の +)を描く。
  *
  * <p>数は、端末を開いている間はその手元の写し({@link MEStorageMenu#getClientRepo})から {@link StockIndex} で引き、
  * 閉じている間はサーバへ問い合わせた答え({@link RemoteStock}。サーバにこの Mod が在るときだけ)から引く。
@@ -51,6 +52,9 @@ public final class StockBadges {
     private static final Map<EmiStack, Optional<AEKey>> KEYS = new IdentityHashMap<>();
     private static final int KEY_CACHE_LIMIT = 16384;
     private static final BadgeLayout.AmountLabelCache<AEKey> AMOUNT_LABELS =
+            new BadgeLayout.AmountLabelCache<>(KEY_CACHE_LIMIT);
+    /** 右上の札の数の書き方(短い方)。同じ品が一覧と履歴の両方に見えても取り合わないよう、別に持つ。 */
+    private static final BadgeLayout.AmountLabelCache<AEKey> CORNER_LABELS =
             new BadgeLayout.AmountLabelCache<>(KEY_CACHE_LIMIT);
 
     private StockBadges() {
@@ -69,6 +73,7 @@ public final class StockBadges {
     private static void resetCaches() {
         KEYS.clear();
         AMOUNT_LABELS.clear();
+        CORNER_LABELS.clear();
         INDEX.clear();
     }
 
@@ -104,6 +109,9 @@ public final class StockBadges {
         MultiBufferSource.BufferSource buffer = null;
         Matrix4f mainMatrix = null;
         Matrix4f smallMatrix = null;
+        // 右上の札の行列の土台(z + 200 まで)と、札ごとに倍率を掛け直す作業用の行列
+        Matrix4f base = null;
+        Matrix4f cornerMatrix = null;
         boolean blendDisabled = false;
         // 品の絵より上に描く高さ(z + 200)を行列に乗せ、テキスト描画を 1 バッチにまとめる
         pose.pushPose();
@@ -121,16 +129,14 @@ public final class StockBadges {
                         continue;
                     }
                     if (buffer == null) {
-                        Matrix4f base = pose.last().pose();
+                        base = new Matrix4f(pose.last().pose()).translate(0.0f, 0.0f, BadgeLayout.Z_OFFSET);
                         float mainScale = BadgeLayout.scale(largeFonts);
-                        mainMatrix = new Matrix4f(base)
-                                .translate(0.0f, 0.0f, BadgeLayout.Z_OFFSET)
-                                .scale(mainScale, mainScale, mainScale);
+                        mainMatrix = new Matrix4f(base).scale(mainScale, mainScale, mainScale);
                         smallMatrix = largeFonts
                                 ? new Matrix4f(base)
-                                        .translate(0.0f, 0.0f, BadgeLayout.Z_OFFSET)
                                         .scale(BadgeLayout.SCALE_SMALL, BadgeLayout.SCALE_SMALL, BadgeLayout.SCALE_SMALL)
                                 : mainMatrix;
+                        cornerMatrix = new Matrix4f();
                         buffer = mc.renderBuffers().bufferSource();
                         RenderSystem.disableBlend();
                         blendDisabled = true;
@@ -138,7 +144,11 @@ public final class StockBadges {
                     // EMI は品を (cx + 1, cy + 1) に 16 × 16 で描く
                     int x = space.getX(xo, yo) + 1;
                     int y = space.getY(xo, yo) + 1;
-                    drawBadge(font, buffer, mainMatrix, smallMatrix, largeFonts, format, key, x, y, stock);
+                    if (showsAmount(ingredient)) {
+                        drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock);
+                    } else {
+                        drawBadge(font, buffer, mainMatrix, smallMatrix, largeFonts, format, key, x, y, stock);
+                    }
                 }
             }
         } finally {
@@ -182,6 +192,47 @@ public final class StockBadges {
         if (stock.craftable()) {
             drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
         }
+    }
+
+    /**
+     * EMI が右下にできる数を出す欄(クラフト履歴の、レシピの出力が 2 個以上の項目)か。EMI は数が 1 でない品の数を
+     * 右下に描くので、そこへ在庫の数を重ねると読めない(#58)。
+     *
+     * <p>⚠ 見るのはクラフト履歴の項目({@code EmiFavorite.Craftable})だけ。お気に入りに入れたレシピ(ただの
+     * {@code EmiFavorite})は、EMI がお気に入りのレシピの印を右上に描く({@code EmiRenderHelper#renderRecipeFavorite}。
+     * 履歴の項目はその印を消して描く —— EMI 1.1.24 の jar で確かめた)ので、右上に出すと印と重なる。お気に入りは
+     * 持ち主の決定どおり今のまま右下。
+     */
+    static boolean showsAmount(EmiIngredient ingredient) {
+        return ingredient instanceof EmiFavorite.Craftable favorite
+                && favorite.getStack() != null && favorite.getStack().getAmount() > 1;
+    }
+
+    /**
+     * できる数が右下に出る欄の描き方(#58 の持ち主の決定): 在庫の数は右上に小さく、作れる印は左上の小さな「+」。
+     * 在庫の数は短い書き方(AE2 の「大きな字」のときと同じ 3 字まで)にし、左上の「+」と枠の右の縁の間に収まるまで
+     * 字を縮める({@link BadgeLayout#cornerScale})。
+     */
+    private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
+            Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock) {
+        if (stock.craftable()) {
+            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
+        }
+        if (stock.stored() <= 0) {
+            return;
+        }
+        String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
+                () -> key.formatAmount(stock.stored(), AmountFormat.SLOT_LARGE_FONT));
+        int width = font.width(label);
+        float left = stock.craftable() ? BadgeLayout.plusRight(x, font.width("+")) + BadgeLayout.CORNER_GAP : x;
+        float scale = BadgeLayout.cornerScale(x, left, width);
+        cornerMatrix.set(base).scale(scale, scale, scale);
+        int drawX = BadgeLayout.cornerX(x, width, scale);
+        int drawY = BadgeLayout.cornerY(y, scale);
+        font.drawInBatch(label, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, cornerMatrix, buffer,
+                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+        font.drawInBatch(label, drawX, drawY, BadgeLayout.COLOR_TEXT, false, cornerMatrix, buffer,
+                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
     }
 
     /**
