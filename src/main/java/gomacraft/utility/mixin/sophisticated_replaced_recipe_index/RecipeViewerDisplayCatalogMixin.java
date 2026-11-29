@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 「このレシピを置き換える最初の spec」を、spec の一覧を流す代わりに表から引く(理由は
  * {@link SophisticatedReplacedRecipeIndex})。{@code replacesCraftingRecipe} もこのメソッドを通る。
  *
- * <p>機能が有効でないとき・表を引けなかったとき(guard が例外を拾ったとき)は、答えを置かずに元の処理へ進む。
+ * <p>機能が有効でないとき・レシピかその id が null のとき・表を引けなかったとき(guard が例外を拾ったとき)は、答えを置かずに元の処理へ進む。
  */
 @Mixin(RecipeViewerDisplayCatalog.class)
 public abstract class RecipeViewerDisplayCatalogMixin {
@@ -38,7 +38,9 @@ public abstract class RecipeViewerDisplayCatalogMixin {
             at = @At("HEAD"), cancellable = true, require = 0)
     private void gomacraftUtility$findReplacingSpec(RecipeHolder<?> holder,
             CallbackInfoReturnable<Optional<CraftingDisplaySpec>> cir) {
-        if (holder == null) {
+        // レシピか id が null なら元の処理に任せる(元は spec が空なら「無し」、在れば例外。表で引くと、spec が空でも
+        // 例外になって機能が FAILED になる)
+        if (holder == null || holder.id() == null) {
             return;
         }
         Features.guard(SophisticatedReplacedRecipeIndex.ID, () -> {

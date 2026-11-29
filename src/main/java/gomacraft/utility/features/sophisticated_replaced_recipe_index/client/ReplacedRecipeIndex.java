@@ -25,13 +25,15 @@ public final class ReplacedRecipeIndex {
      * 同じ答えにするため)。
      */
     public static ReplacedRecipeIndex build(List<CraftingDisplaySpec> specs) {
+        // 数は流す前に取る(流している間に足された spec を、表に入れずに数えてしまわないように)
+        int specCount = specs.size();
         Map<ResourceLocation, CraftingDisplaySpec> first = new HashMap<>();
-        for (CraftingDisplaySpec spec : specs) {
+        for (CraftingDisplaySpec spec : specs.subList(0, specCount)) {
             for (ResourceLocation id : spec.replacedRecipeIds()) {
                 first.putIfAbsent(id, spec);
             }
         }
-        return new ReplacedRecipeIndex(specs.size(), Map.copyOf(first));
+        return new ReplacedRecipeIndex(specCount, Map.copyOf(first));
     }
 
     /**
