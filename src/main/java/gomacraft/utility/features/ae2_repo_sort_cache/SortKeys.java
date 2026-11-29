@@ -45,10 +45,8 @@ public final class SortKeys {
         return order(byMod, ascending, cachedMod, cachedName);
     }
 
-    /**
-     * 受け取った抽出器で直接比較する {@link Comparator} を組む(持続キャッシュを持つ呼び手用)。
-     */
-    public static <K> Comparator<K> order(
+    /** 参照の層を持たないので外へ出さない(直に呼ぶと、比べるたびに抽出器が equals を払う —— #60)。 */
+    private static <K> Comparator<K> order(
             boolean byMod, boolean ascending, Function<? super K, String> modId, Function<? super K, String> name) {
         Comparator<K> byName = Comparator.comparing(name, String::compareToIgnoreCase);
         Comparator<K> order = byMod

@@ -16,6 +16,7 @@ import net.neoforged.neoforge.common.NeoForge;
  * AE2 の並べ方(名前順・Mod 順 × 昇順・降順)を、鍵を作り置く比べ方({@link SortKeys})に置き換える。
  *
  * <p>Mod ID と表示名のキャッシュは {@code updateView()} 間で持続し、言語切り替え・ログアウト・機能 ON/OFF 時に破棄する。
+ * 並べ直しの中では、その前に参照で引く層({@link SortKeys#comparator})を挟み、持続キャッシュを引くのは品ごとに 1 回にする。
  */
 public final class Ae2SortKeys {
     static final int MAX_ENTRIES = 50_000;
@@ -96,6 +97,12 @@ public final class Ae2SortKeys {
         if (NAMES.size() >= MAX_ENTRIES || MODS.size() >= MAX_ENTRIES) {
             clearCache();
         }
-        return SortKeys.order(byMod, ascending, Ae2SortKeys::cachedModId, Ae2SortKeys::cachedName);
+        // ⚠ 持ち越すキャッシュ(equals で引く)の前に、並べ直し 1 回だけの参照で引く層を挟む(SortKeys.comparator)。
+        // 一覧の品は、キャッシュの鍵と等しくても別のインスタンスのことがある(実機のプロファイルでそうだった)。参照の
+        // 層が無いと、比べる 1 回ごとに ConcurrentHashMap.get が AEItemKey.equals(部品の深い比較)を払い、並べ直しが
+        // 重くなった(#60)。
+        // 参照の層は比べ方 1 つ(= 1 回の並べ直し —— AE2 の updateView は毎回 getKeyComparator から作り直す)が
+        // 持つので、言語の切り替え・上限での捨て直し(上の 2 つ)の後に古い鍵を持ち越さない。
+        return SortKeys.comparator(byMod, ascending, Ae2SortKeys::cachedModId, Ae2SortKeys::cachedName);
     }
 }
