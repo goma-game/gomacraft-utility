@@ -22,13 +22,12 @@ import java.util.List;
  * <p>⚠ 前提: canEnchant の答えが、山の中身(名前・付いたエンチャント)ではなく品とエンチャント(とタグ)だけで
  * 決まること。NeoForge 21.1.265 の {@code Enchantment.canEnchant} は {@code supportedItems} に品が在るかだけを見る。
  * パック(ATM10)の Mod の jar(中に入った jar を含む)のうち、canEnchant の名を持つ mixin は The Bumblezone 7.17.3
-だけで、その品ごとの答え
- * ({@code bz$canEnchant})もエンチャントのタグだけを見る(どちらも jar を読んで確かめた)。山を見て答えを変える
+ * だけで、その品ごとの答え({@code bz$canEnchant})もエンチャントのタグだけを見る(どちらも jar を読んで確かめた)。山を見て答えを変える
  * Mod が足されると、一覧から品が欠けうる(赤くならない)。そのときはこの機能を切る。
  *
  * <p>⚠ 版の限り: 品の並びの使われ方は Ars Nouveau 5.13.5 を読んで決めた(並びの品を全部、同じ処理で調べること)。
  * 版の範囲をその系列に絞る。Ars Nouveau の処理は呼ぶだけで写さない(Ars Nouveau の
-{@code neoforge.mods.toml} のライセンスは GNU General Public License で、この Mod の MIT とは合わない)。
+ * {@code neoforge.mods.toml} のライセンスは GNU General Public License で、この Mod の MIT とは合わない)。
  *
  * <p>クライアントだけの機能。
  */
