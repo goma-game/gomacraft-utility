@@ -7,7 +7,8 @@
   "mixins": [
     "selftest_broken.SelftestBrokenMixin",
     "selftest_at.SelftestAtMixin",
-    "selftest_missing_class.SelftestMissingClassMixin"
+    "selftest_missing_class.SelftestMissingClassMixin",
+    "merrymaking_shape_cache.MMHShapesCombineMixin"
   ],
   "client": [
     "emi_ae_stock.EmiScreenSpaceMixin",

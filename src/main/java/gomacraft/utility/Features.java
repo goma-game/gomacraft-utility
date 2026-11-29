@@ -67,6 +67,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
         // 段 3(重さ)。EMI の作り直しの中の Ars Nouveau の「エンチャントできる品」の一覧づくりを軽くする(#75)
         features.add(new gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache());
+        // 段 3(重さ)。起動の Mod の組み立ての中の Merrymaking のブロックの形の計算を使い回す(#84)。サーバとクライアントの両方
+        features.add(new gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)

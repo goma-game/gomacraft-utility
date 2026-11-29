@@ -100,6 +100,8 @@
   "gomacraft_utility.feature.ae2_repo_update_batch.tooltip": "在庫更新時の再ソートをまとめて実行し、処理を軽量化します。",
   "gomacraft_utility.feature.ars_emi_enchantable_cache": "Ars EMI エンチャント一覧",
   "gomacraft_utility.feature.ars_emi_enchantable_cache.tooltip": "EMI で Ars Nouveau のエンチャントのレシピに出す、エンチャントできるアイテムの一覧づくりを軽量化します。",
+  "gomacraft_utility.feature.merrymaking_shape_cache": "Merrymaking ブロック形状",
+  "gomacraft_utility.feature.merrymaking_shape_cache.tooltip": "起動時の Merrymaking のブロックの当たり判定づくりを軽量化します。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクリーンショット撮影時のチャットに、Discord への投稿ボタンを表示します。",
   "key.gomacraft_utility.ae2_fill_search": "ホバー中のアイテムを AE2 検索欄に入力",

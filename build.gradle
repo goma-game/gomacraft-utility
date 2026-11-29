@@ -146,6 +146,9 @@ dependencies {
     // 公式の maven の版はパックの jar と中身が違う(sha1 が合わない)ので、パックと同じ CurseForge のファイルを引く
     compileOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
     testRuntimeOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
+    // merrymaking_shape_cache: 当て先(MMHShapes)の型を使い、当て先の試験が jar を読む。CurseForge のプロジェクト 430867
+    compileOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
+    testRuntimeOnly "curse.maven:maidens-merry-making-430867:${merrymaking_file}"
     // extendedae_search・extendedae_terminal: 拡張パターンアクセスターミナルの画面(GuiExPatternTerminal)に当て、当て先の試験が jar を読む。
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"

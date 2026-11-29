@@ -6,6 +6,7 @@ import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
 import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache;
+import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ShareSettings;
@@ -168,6 +169,7 @@ public final class SettingsLayout {
                                 feature(Ae2RepoSortCache.ID),
                                 feature(Ae2RepoUpdateBatch.ID),
                                 feature(ArsEmiEnchantableCache.ID),
+                                feature(MerrymakingShapeCache.ID),
                                 feature(TtfGlyphLock.ID)))));
     }
 
