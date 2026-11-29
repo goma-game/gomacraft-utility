@@ -156,7 +156,7 @@ public final class FeatureRegistry {
 
     /** 今動いているか(起動のときに有効になり、壊れておらず、止めていない)。機能の中身はこれで分ける。 */
     public boolean isOn(String id) {
-        return on.contains(id);
+        return id != null && on.contains(id);
     }
 
     /**
