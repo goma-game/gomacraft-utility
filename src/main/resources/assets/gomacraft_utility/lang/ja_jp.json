@@ -92,6 +92,8 @@
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "AE2 ターミナルのアイテム並べ替え処理を軽量化します。",
   "gomacraft_utility.feature.ae2_repo_update_batch": "AE2 更新バッチ処理",
   "gomacraft_utility.feature.ae2_repo_update_batch.tooltip": "在庫更新時の再ソートをまとめて実行し、処理を軽量化します。",
+  "gomacraft_utility.feature.emi_search_tooltip_cache": "EMI 検索キャッシュ",
+  "gomacraft_utility.feature.emi_search_tooltip_cache.tooltip": "EMI が検索用に作るツールチップの文を保存して次回に使い回し、EMI の読み込みを短縮します。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクリーンショット撮影時のチャットに、Discord への投稿ボタンを表示します。",
   "key.gomacraft_utility.ae2_fill_search": "ホバー中のアイテムを AE2 検索欄に入力",

@@ -65,6 +65,8 @@ public final class Features {
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
+        // 段 3(重さ)。EMI の検索の焼き付けのツールチップの文を作り置き、次の読み込みで読み直す(#75)
+        features.add(new gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)

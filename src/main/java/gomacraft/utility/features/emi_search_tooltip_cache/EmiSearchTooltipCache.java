@@ -1,0 +1,59 @@
+package gomacraft.utility.features.emi_search_tooltip_cache;
+
+import gomacraft.utility.feature.Feature;
+import gomacraft.utility.feature.FeatureContext;
+import gomacraft.utility.feature.Requirement;
+import java.util.List;
+
+/**
+ * EMI の検索の焼き付けで作るツールチップの文を作り置き、次の起動・次のログインで読み直す(#75。段 3「重さ」)。
+ *
+ * <p>なぜ: EMI はサーバに入るたび(タグとレシピを受け取るたび)に、全部の品のツールチップの文を作って検索の木に入れる
+ * ({@code EmiSearch.bake})。Java Flight Recorder で測ると、この焼き付けが約 29.5 秒で、うち 77% が品ごとのツールチップの文の
+ * 作り({@code ItemEmiStack.getTooltipText})だった。配る仕組みで中身(Mod の組・言語・資源のパック)が決まり、次の配布の版まで
+ * 変わらないので、前回の文を読み直せば、EMI が使えるようになるまでが縮む。
+ *
+ * <p>形(中身は {@code client.TooltipCacheClient}、保存の形は {@link TooltipStore}、文の取り出しは {@link TooltipLines}):
+ * <ul>
+ *   <li>差し込みは焼き付けの中の {@code getTooltipText()} の呼び出し 1 か所だけ。表示のツールチップ・名前と Mod 名の索引・
+ *       別名・焼き付けていない品の検索({@code matchesUnbaked})には触らない。</li>
+ *   <li>鍵(Mod の組と jar・言語と訳の中身・資源のパック・サーバかワールド・同期された登録の中身とタグとレシピの id・保存の形の版)が
+ *       1 つでも違えば、作り置きを使わずに作り直す。品ごとの鍵は品の id と components(SNBT)。components を書き出せない品は
+ *       作り置きにしない。</li>
+ *   <li>鍵だけでは文の入力を全部は押さえられない(設定のファイル・KubeJS のスクリプト・Mod が独自に同期するデータ・遊んでいる間の
+ *       状態)。だから作り置きを使った回は、EMI の読み込みが終わった後に裏の低い優先度のスレッドで文を作り直して突き合わせ、
+ *       違えば検索の木のツールチップの部分を作り直して差し替え、保存も書き直す。違った品は「不安定」の印を付けて、以後は作り置きに
+ *       しない(数が多ければ、鍵に無い何かが変わったとみて、印を付けずに全部を書き直す)。</li>
+ *   <li>Shift・Ctrl・Alt を押している間に作った文は保存しない(押している間だけ文を足す Mod がある)。</li>
+ *   <li>保存は {@code <ゲームのフォルダ>/gomacraft_utility/emi_search_cache/}。読めない・形が違う・壊れているときは捨てて
+ *       普通に作る。</li>
+ * </ul>
+ *
+ * <p>既定は入: 外れたときに起きるのは「ツールチップの文での検索が、裏の突き合わせが済むまで前回の文で当たる」ことだけで、
+ * 表示は変えず、突き合わせが自分で直す。例外は機能の FAILED に落ち、EMI はいつもどおり文を作る。
+ *
+ * <p>クライアントだけの機能。EMI の中のクラス({@code EmiSearch}・{@code EmiReloadManager})に当てるので、EMI の系列で切る。
+ */
+public final class EmiSearchTooltipCache implements Feature {
+    public static final String ID = "emi_search_tooltip_cache";
+
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    @Override
+    public void init(FeatureContext context) {
+        gomacraft.utility.features.emi_search_tooltip_cache.client.TooltipCacheClient.init();
+    }
+
+    @Override
+    public List<Requirement> requirements() {
+        return List.of(Requirement.of("emi", "[1.1,1.2)"));
+    }
+
+    @Override
+    public boolean clientOnly() {
+        return true;
+    }
+}

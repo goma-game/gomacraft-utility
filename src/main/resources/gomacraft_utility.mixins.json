@@ -38,7 +38,8 @@
     "ae2_repo_update_batch.RepoUpdateBatchMixin",
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
-    "chat_image_viewer.ChatScreenPreviewMixin"
+    "chat_image_viewer.ChatScreenPreviewMixin",
+    "emi_search_tooltip_cache.EmiSearchBakeMixin"
   ],
   "server": [
     "mekagun_server.ItemMekaGunMixin",
