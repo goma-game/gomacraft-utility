@@ -142,6 +142,20 @@ dependencies {
     // enderdrives_primary_cache: 型(DeduplicatedEnderCell)を使い、当て先の試験が jar を読む
     compileOnly "curse.maven:enderdrives-1226739:${enderdrives_file}"
     testRuntimeOnly "curse.maven:enderdrives-1226739:${enderdrives_file}"
+    // ars_emi_enchantable_cache: 型(EnchantmentRecipe と EMI の plugin・レシピ)を使い、当て先の試験が jar を読む。
+    // 公式の maven の版はパックの jar と中身が違う(sha1 が合わない)ので、パックと同じ CurseForge のファイルを引く
+    compileOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
+    testRuntimeOnly "curse.maven:ars-nouveau-401955:${ars_nouveau_file}"
+    // extendedae_search・extendedae_terminal: 拡張パターンアクセスターミナルの画面(GuiExPatternTerminal)に当て、当て先の試験が jar を読む。
+    // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
+    compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
+    testRuntimeOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
+    // sophisticated_replaced_recipe_index: 型(RecipeViewerDisplayCatalog・CraftingDisplaySpec)を使い、当て先の試験が jar を読む。
+    // 表の試験は、本物の catalog と spec を使い、元の処理を jar を読んだとおりに書き直したものと答えを比べる
+    // (元の処理そのものは呼べない。版が上がって元の処理が変わっても、この試験は赤にならない)
+    compileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testCompileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
+    testRuntimeOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

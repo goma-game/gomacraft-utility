@@ -6,6 +6,8 @@ import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
 import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
+import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache;
+import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ShareSettings;
@@ -125,6 +127,7 @@ public final class SettingsLayout {
                 new Tab(SEARCH, List.of(
                         group("english_name", List.of(),
                                 feature(SearchFeatures.AE2_ENGLISH_SEARCH),
+                                feature(SearchFeatures.EXTENDEDAE_SEARCH),
                                 feature(SearchFeatures.NATURESCOMPASS_SEARCH,
                                         setting(CompassFilterSettings.NATURES)),
                                 feature(SearchFeatures.EXPLORERSCOMPASS_SEARCH,
@@ -138,7 +141,9 @@ public final class SettingsLayout {
                                         setting(SearchHistorySettings.VISIBLE_ROWS),
                                         setting(SearchHistorySettings.KEEP))),
                         feature(SearchFeatures.AE2_SEARCH_KEY),
-                        feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE))),
+                        feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.AE2_PATTERN_MOD_SEARCH),
+                        feature(SearchFeatures.EXTENDEDAE_TERMINAL))),
                 new Tab(AE2_EMI, List.of(
                         feature(EmiAeFeatures.STOCK,
                                 feature(EmiAeFeatures.STOCK_QUERY)),
@@ -165,6 +170,8 @@ public final class SettingsLayout {
                                 feature(Ae2RepoSortCache.ID),
                                 feature(Ae2RepoUpdateBatch.ID),
                                 feature(EmiSearchTooltipCache.ID),
+                                feature(ArsEmiEnchantableCache.ID),
+                                feature(SophisticatedReplacedRecipeIndex.ID),
                                 feature(TtfGlyphLock.ID)))));
     }
 
