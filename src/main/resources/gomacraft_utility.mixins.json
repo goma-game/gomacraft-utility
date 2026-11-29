@@ -17,6 +17,7 @@
     "emi_it_stock.EmiScreenSpaceItMixin",
     "emi_ae_quick_craft.EmiScreenManagerMixin",
     "emi_ae_craft_history.AEBaseScreenCraftHistoryMixin",
+    "emi_ae_craftables.EmiScreenManagerCraftablesMixin",
     "emi_search_history.EmiScreenManagerHistoryMixin",
     "ae2_english_search.NameSearchPredicateMixin",
     "ae2_english_search.PatternAccessTermScreenMixin",
@@ -53,7 +54,8 @@
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
     "chat_image_viewer.ChatScreenPreviewMixin",
-    "emi_search_tooltip_cache.EmiSearchBakeMixin"
+    "emi_search_tooltip_cache.EmiSearchBakeMixin",
+    "emi_tag_ingredient_index.EmiTagsIngredientMixin"
   ],
   "server": [
     "mekagun_server.ItemMekaGunMixin",

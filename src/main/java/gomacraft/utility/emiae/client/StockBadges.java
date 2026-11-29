@@ -69,24 +69,32 @@ public final class StockBadges {
                 resetCaches();
             }
         });
-        // ほかの仕組み(Refined Storage)と同じ所に描かないための答え(#89)。切ってある・止まっている間は描かないので偽
+        // ほかの仕組み(Refined Storage)と同じ所に描かないための答え(#89)。切ってある・止まっている間は描かないので NONE
         StockClaims.setAeClaim((ingredient, now) -> Features.guard(EmiAeFeatures.STOCK,
-                () -> claims(ingredient, now), false));
+                () -> claims(ingredient, now), StockClaims.Answer.NONE));
     }
 
-    /** AE2 がこの品に数か印を描くか({@link #render} と同じ分かれ方)。 */
-    private static boolean claims(EmiIngredient ingredient, long now) {
+    /**
+     * AE2 がこの品に数か印を描くか({@link #render} と同じ分かれ方)。端末を開いていれば全部を描く。閉じていれば、閉じた間の
+     * 問い合わせが入で、ほかの仕組みの端末が開いていないときだけ、サーバの答えで決める(答えがまだ無ければ待つ)。
+     */
+    private static StockClaims.Answer claims(EmiIngredient ingredient, long now) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && mc.player.containerMenu instanceof MEStorageMenu) {
-            // 端末を開いている: その間は AE2 だけが描く
-            return true;
+            return StockClaims.Answer.AE;
         }
         if (!Features.registry().isOn(EmiAeFeatures.STOCK_QUERY) || StockClaims.otherTerminalOpen()) {
-            return false;
+            return StockClaims.Answer.NONE;
         }
         AEKey key = keyOf(ingredient);
-        StockIndex.Stock stock = key == null ? null : RemoteStock.get(key, now);
-        return stock != null && (stock.stored() > 0 || stock.craftable());
+        if (key == null) {
+            return StockClaims.Answer.NONE;
+        }
+        StockIndex.Stock stock = RemoteStock.get(key, now);
+        if (stock != null && (stock.stored() > 0 || stock.craftable())) {
+            return StockClaims.Answer.AE;
+        }
+        return RemoteStock.answered(key, now) ? StockClaims.Answer.NONE : StockClaims.Answer.WAIT;
     }
 
     private static void resetCaches() {

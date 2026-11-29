@@ -35,6 +35,16 @@ public final class RemoteStockCache<K> {
     private final Map<K, Long> inFlight = new HashMap<>();
     private long lastSent = Long.MIN_VALUE / 2;
     private long quietUntil = Long.MIN_VALUE / 2;
+    /** サーバが最後に「届かない」と答えたか(届く答えが来たら戻す)。 */
+    private boolean unreachable;
+    /**
+     * 返事が来ないまま期限を過ぎた回数(品ごと。答えが来たら消す)。サーバの答える機能が止まった・品の鍵を読めない、のように
+     * 問い直しても答えが来ない品を、{@link #answered} で「答え済み(数は無い)」と数えるため。
+     */
+    private final Map<K, Integer> timeouts = new HashMap<>();
+
+    /** 返事が来ないまま期限を過ぎた回数がこれに達したら、答え済み(数は無い)と数える。 */
+    static final int TIMEOUTS_AS_ANSWERED = 2;
 
     /**
      * @param replyTimeoutMs 返事を待つ期限。これを過ぎた品は、また問う品に戻れる
@@ -87,6 +97,9 @@ public final class RemoteStockCache<K> {
         }
         if (now - sent >= replyTimeoutMs) {
             inFlight.remove(key);
+            if (timeouts.size() < maxKeys * 64) {
+                timeouts.merge(key, 1, Integer::sum);
+            }
             return false;
         }
         return true;
@@ -113,11 +126,17 @@ public final class RemoteStockCache<K> {
     }
 
     public void put(K key, StockIndex.Stock stock, long now) {
+        unreachable = false;
         inFlight.remove(key);
+        timeouts.remove(key);
         known.put(key, new Known(stock, now));
         if (known.size() > maxKeys * 64) {
-            // 長く遊ぶと見た品が溜まる。古いものから捨てる手間は惜しんで、溢れたら全部捨てて問い直す
-            known.clear();
+            // 長く遊ぶと見た品が溜まる。まず、もう出さない古さの答えを捨てる(出している数は消さない)。それでも
+            // 溢れるときだけ全部捨てて問い直す
+            known.values().removeIf(k -> now - k.at() >= ttlMs * STALE_FACTOR);
+            if (known.size() > maxKeys * 64) {
+                known.clear();
+            }
         }
     }
 
@@ -125,14 +144,35 @@ public final class RemoteStockCache<K> {
         known.clear();
         wanted.clear();
         inFlight.clear();
+        timeouts.clear();
         quietUntil = now + unreachableBackoffMs;
+        unreachable = true;
+    }
+
+    /**
+     * 待っても {@link #get} の答えが変わらないか: サーバが届かないと答えた(届く答えが来るまで)か、その品の答えを
+     * {@link #get} が出す古さの内に知っているか、問い直しても返事が来ないまま {@link #TIMEOUTS_AS_ANSWERED} 回、期限を
+     * 過ぎた(サーバの答える機能が止まった・品の鍵を読めない。待ち続けると、ほかの仕組みの数まで出ない)。
+     */
+    public boolean answered(K key, long now) {
+        if (unreachable) {
+            return true;
+        }
+        Known k = known.get(key);
+        if (k != null && now - k.at() < ttlMs * STALE_FACTOR) {
+            return true;
+        }
+        Integer missed = timeouts.get(key);
+        return missed != null && missed >= TIMEOUTS_AS_ANSWERED;
     }
 
     public void clear() {
         known.clear();
         wanted.clear();
         inFlight.clear();
+        timeouts.clear();
         lastSent = Long.MIN_VALUE / 2;
         quietUntil = Long.MIN_VALUE / 2;
+        unreachable = false;
     }
 }
