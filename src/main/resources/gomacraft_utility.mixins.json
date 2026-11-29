@@ -51,7 +51,8 @@
     "soak_hold.McRuntimeTestHoldMixin",
     "chat_image_viewer.ScreenClickMixin",
     "chat_image_viewer.ChatScreenPreviewMixin",
-    "emi_search_tooltip_cache.EmiSearchBakeMixin"
+    "emi_search_tooltip_cache.EmiSearchBakeMixin",
+    "emi_tag_ingredient_index.EmiTagsIngredientMixin"
   ],
   "server": [
     "mekagun_server.ItemMekaGunMixin",
