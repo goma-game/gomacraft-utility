@@ -42,7 +42,7 @@ import org.lwjgl.glfw.GLFW;
  *   <li>Alt + クリック・Alt + Shift + クリックは、設定 {@link QuickCraftSettings#ALT_CLICK}(既定は入)が入のときだけ効く。</li>
  *   <li>設定 {@link QuickCraftSettings#SKIP_CONFIRM}(既定は切)を入にしたときだけ、計画の画面も飛ばして「すぐ始める」で作る
  *       (材料が足りなければ計画の画面が残る)。</li>
- *   <li>パターンが無く、作業台のレシピで材料が揃うアイテムは {@link GridCraft}(計画の画面が無いので今の形)。</li>
+ *   <li>パターンが無く、作業台のレシピで材料が揃うアイテムは {@link GridCraft}(クラフト端末の枠に並べる。設定で作るところまで)。</li>
  * </ul>
  *
  * <p>通信は AE2 自身のもの({@code MEInteractionPacket}・{@code ConfirmAutoCraftPacket})だけを使う。サーバの

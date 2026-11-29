@@ -145,7 +145,8 @@ public final class SettingsLayout {
                         feature(EmiAeFeatures.QUICK_CRAFT,
                                 setting(QuickCraftSettings.ALT_CLICK,
                                         setting(QuickCraftSettings.SKIP_CONFIRM),
-                                        feature(EmiAeFeatures.GRID_CRAFT))),
+                                        feature(EmiAeFeatures.GRID_CRAFT,
+                                                setting(QuickCraftSettings.GRID_ACTION)))),
                         feature(EmiAeFeatures.CRAFT_HISTORY))),
                 new Tab(SCREENSHOT, List.of(
                         feature(ScreenshotFeatures.SHARE,

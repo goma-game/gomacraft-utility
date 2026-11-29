@@ -22,8 +22,8 @@ public final class EmiAeFeatures {
     /** EMI の一覧の品を、1 回の操作で手持ちへ(在れば取り出し、無ければ AE2 の自動クラフトを始める)。 */
     public static final String QUICK_CRAFT = "emi_ae_quick_craft";
     /**
-     * {@link #QUICK_CRAFT} の続き: パターンは無いが、ネットワークの材料で作業台のレシピから作れる品を、クラフト端末の枠で
-     * 作って手元へ(持ち主の決定)。AE2 の連携の部品(レシピ移し)を使うので、別に切れるようにする。
+     * {@link #QUICK_CRAFT} の続き: パターンは無いが、ネットワークの材料で作業台のレシピから作れる品を、クラフト端末の枠に
+     * 並べる(設定で、作って持ち物へ入れるところまで —— 持ち主の決定)。AE2 の連携の部品(レシピ移し)を使うので、別に切れるようにする。
      */
     public static final String GRID_CRAFT = "emi_ae_grid_craft";
     /**
