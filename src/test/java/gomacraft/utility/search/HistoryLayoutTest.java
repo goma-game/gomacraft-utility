@@ -102,6 +102,64 @@ class HistoryLayoutTest {
         assertTrue(problems.isEmpty(), String.join("\n", problems.subList(0, Math.min(20, problems.size()))));
     }
 
+    /**
+     * パターンアクセスターミナル(AE2 の {@code pattern_access_terminal.json}: 検索欄 left 104・top 4・幅 65・高さ 12、見出し 17)
+     * は AE2 の端末と同じ置き方。ExtendedAE の拡張版({@code ex_pattern_access_terminal.json}: 検索欄 left 7・top 17・
+     * 幅 65・高さ 10 の見た目の枠 left 5・top 15・幅 69・高さ 14、その右の検索の向きのボタン left 73・top 17・12 四方、
+     * スクロールバー left 175、見出し 30)は、ボタンの右の見出しの空きに出す。どちらも幅 195、行 18、下 99。
+     */
+    @Test
+    void patternAccessWindowsAreReachableAtEverySize() {
+        List<String> problems = new ArrayList<>();
+        int count = 0;
+        for (int[] m : MONITORS) {
+            for (int scale = 1; scale <= 6; scale++) {
+                int w = (int) Math.ceil(m[0] / (double) scale);
+                int h = (int) Math.ceil(m[1] / (double) scale);
+                for (boolean extended : new boolean[] {false, true}) {
+                    int header = extended ? 30 : 17;
+                    for (int rows = 3; header + rows * 18 + 99 <= h; rows++) {
+                        int height = header + rows * 18 + 99;
+                        int guiLeft = (w - TERMINAL_WIDTH) / 2;
+                        int guiTop = (h - height) / 2;
+                        if (guiLeft < 0) {
+                            continue;
+                        }
+                        // ExtendedAE は欄とボタンを 1 つの枠と見る(履歴の側の bounds)
+                        Rect field = extended ? new Rect(guiLeft + 5, guiTop + 15, 80, 14)
+                                : new Rect(guiLeft + 104, guiTop + 4, 65, 12);
+                        Case c = new Case(m[0] + "x" + m[1] + "@" + scale + (extended ? " ex" : "") + " rows=" + rows,
+                                w, h, field, guiLeft, guiTop);
+                        Mode mode = extended ? Mode.RIGHT : Mode.TERMINAL;
+                        int sideRight = extended ? guiLeft + 174 : w;
+                        count++;
+                        Placement[] placed = new Placement[2];
+                        for (int i = 0; i < 2; i++) {
+                            boolean wide = i == 1;
+                            placed[i] = HistoryLayout.place(new Input(mode, w, h, field, guiLeft, sideRight, true,
+                                    wide ? 10 : 3, wide ? 3 : 0, wide));
+                            String where = c.name() + (wide ? " wide" : " compact");
+                            Rect box = placed[i].box();
+                            checkReachable(where, c, box, problems);
+                            if (!wide && (box.bottom() > guiTop + header || box.x() < guiLeft)) {
+                                problems.add(where + ": 小さい形が見出しの外 " + box);
+                            }
+                            if (extended && box.right() > guiLeft + 175) {
+                                problems.add(where + ": スクロールバーに重なる " + box);
+                            }
+                        }
+                        if (!placed[1].box().contains(placed[0].box())) {
+                            problems.add(c.name() + ": 広げた形が小さい形を含まない " + placed[1].box() + " / "
+                                    + placed[0].box());
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(count > 100, "組が少ない: " + count);
+        assertTrue(problems.isEmpty(), String.join("\n", problems.subList(0, Math.min(20, problems.size()))));
+    }
+
     @Test
     void compassWindowIsBesideTheSearchBoxAtEverySize() {
         List<String> problems = new ArrayList<>();

@@ -16,6 +16,24 @@ public final class SearchFeatures {
     /** AE2 の端末(パターン端末を含む)の名前の検索で、英語名でも当たるようにする。 */
     public static final String AE2_ENGLISH_SEARCH = "ae2_english_search";
     /**
+     * ExtendedAE の拡張パターンアクセスターミナルの検索で、英語名と {@code @<Mod>} でも当たるようにする。この画面は AE2 の
+     * 端末と別の作りで(親は {@code AEBaseScreen})、ExtendedAE が無ければ当て先のクラスが無いので、AE2 の機能と分ける
+     * (AE2 の機能に入れると、ExtendedAE の無い組で AE2 の機能ごと FAILED になる)。
+     */
+    public static final String EXTENDEDAE_SEARCH = "extendedae_search";
+    /**
+     * ExtendedAE の拡張パターンアクセスターミナルでも、AE2 の端末の検索語の履歴と F キーを使えるようにする(中身は検索欄の
+     * accessor だけ。履歴と F キーの機能が、この機能が有効なときに引く)。英語名の検索と分けるのは、英語名の mixin が
+     * 当て損ねて FAILED になっても、履歴と F キーを残すため。
+     */
+    public static final String EXTENDEDAE_TERMINAL = "extendedae_terminal";
+    /**
+     * AE2 のパターンアクセスターミナルの検索で、{@code @<Mod>} を Mod の照合として効かせる(AE2 のこの画面の検索は、
+     * パターンの出力の名前の文を含むかだけを見る。AE2 の端末の {@code @} と同じ照合にする)。英語名の検索の機能と分けるのは、
+     * こちらが当て損ねても、AE2 の端末の英語名の検索を止めないため。
+     */
+    public static final String AE2_PATTERN_MOD_SEARCH = "ae2_pattern_mod_search";
+    /**
      * マウスの下のアイテムの名前を、キー(既定は F)で検索欄へ送る(ターミナルのアイテムの欄のアイテムは EMI の検索欄へ)。EMI の検索語を
      * AE2 の検索欄へ写す形(EMI の検索欄の上で F。専用のキーは既定で割り当てなし)も持つ。
      */
@@ -24,7 +42,10 @@ public final class SearchFeatures {
     public static final String AE2_SEARCH_SYNC_TOGGLE = "ae2_search_sync_toggle";
     /** AE2 の端末のツールチップの検索({@code $})のキャッシュを端末をまたいで持ち、先に作る(軽くする)。 */
     public static final String AE2_TOOLTIP_SEARCH_CACHE = "ae2_tooltip_search_cache";
-    /** AE2 の端末の検索語の履歴(検索欄の左にウィンドウを出す。EMI の検索欄の語も同じ履歴に記す)。 */
+    /**
+     * AE2 の端末(パターンアクセスターミナルを含む)の検索語の履歴(検索欄の横にウィンドウを出す。置き方は端末の形で変わる。
+     * EMI の検索欄の語も同じ履歴に記す)。
+     */
     public static final String AE2_SEARCH_HISTORY = "ae2_search_history";
     /**
      * EMI の検索欄の検索語の履歴(欄の左にウィンドウを出す。帳は AE2 の端末と同じ)。EMI の中の欄
@@ -54,6 +75,14 @@ public final class SearchFeatures {
         return List.of(
                 feature(AE2_ENGLISH_SEARCH, List.of(Requirement.of("ae2", AE2_RANGE)),
                         context -> gomacraft.utility.search.client.EnglishNames.install(context, AE2_ENGLISH_SEARCH)),
+                feature(AE2_PATTERN_MOD_SEARCH, List.of(Requirement.of("ae2", AE2_RANGE)), context -> {
+                }),
+                // ExtendedAE の版は Maven の形でないので、範囲を書かない(当て先が変われば FAILED で気付く)
+                feature(EXTENDEDAE_SEARCH, List.of(Requirement.of("ae2", AE2_RANGE), Requirement.of("extendedae")),
+                        context -> gomacraft.utility.search.client.EnglishNames.install(context, EXTENDEDAE_SEARCH)),
+                feature(EXTENDEDAE_TERMINAL, List.of(Requirement.of("ae2", AE2_RANGE), Requirement.of("extendedae")),
+                        context -> {
+                        }),
                 feature(AE2_SEARCH_KEY, List.of(Requirement.of("ae2", AE2_RANGE)),
                         context -> gomacraft.utility.search.client.Ae2SearchKey.init(context)),
                 feature(AE2_SEARCH_SYNC_TOGGLE, List.of(Requirement.of("ae2", AE2_RANGE)),
