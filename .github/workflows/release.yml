@@ -1,8 +1,8 @@
 name: release
 
 # tag(v<版>)を押したら、build と同じ検査を回してから GitHub Release を作り、jar と sha256 を置く。
-# gomabase の台帳は release の asset の URL と sha256 をピンして取り込む(tools/client_additions.py の
-# validate_provider が見るのは、tag・draft でないこと・名前の合う asset が 1 つであること)。
+# 配布側の台帳は release の asset の URL と sha256 をピンして取り込む(配布側が見るのは、tag・draft でないこと・
+# 名前の合う asset が 1 つであること)。
 #
 # 2 つの job に分ける: 書き込みの token(contents: write)を、Gradle とそのプラグインが動く job に置かない。
 # - build: 読み取りの権限だけで、tag を確かめ、検査を回し、jar と sha256 を artifact に上げる

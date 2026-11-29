@@ -42,7 +42,7 @@ import org.joml.Matrix4f;
  *
  * <p>数は、端末を開いている間はその手元の写し({@link MEStorageMenu#getClientRepo})から {@link StockIndex} で引き、
  * 閉じている間はサーバへ問い合わせた答え({@link RemoteStock}。サーバにこの Mod が在るときだけ)から引く。
- * ⚠ EMI の「手持ち」には何も入れない(goma-org/gomabase#2286)。描くのは EMI が描いた見えている品だけ。
+ * ⚠ EMI の「手持ち」には何も入れない。描くのは EMI が描いた見えている品だけ。
  */
 public final class StockBadges {
     /** 索引の作り直しは 0.5 秒に 1 回まで。 */

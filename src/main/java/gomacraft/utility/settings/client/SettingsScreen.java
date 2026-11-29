@@ -44,7 +44,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 設定の画面(Mod の一覧の「設定」から開く —— goma-org/gomabase#2295 の 14、形は 4 回目の確かめの 4)。
+ * 設定の画面(Mod の一覧の「設定」から開く —— 形は実機の確かめで決めた)。
  *
  * <ul>
  *   <li>機能と設定の項目を、タブと木で並べる(並びの正は {@link SettingsLayout})。子は親の下に字下げして出し、親が切

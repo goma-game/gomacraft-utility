@@ -4,12 +4,12 @@
 #
 # 1. jar: build/libs に jar がちょうど 1 つ在り、名前が gomacraft_utility-fabric-<mod_version>.jar で、Mod の宣言
 #    (fabric.mod.json)と mixin の設定を持ち、ワールドのデータを含まない。
-#    ⚠ 名前は gomabase との約束(fabric のサーバとクライアントの配布の宣言がこの名前で読む)。forge 版の
+#    ⚠ 名前は 配布側との約束(fabric のサーバとクライアントの配布の宣言がこの名前で読む)。forge 版の
 #    gomacraft_utility-<版>.jar と取り違えないよう、-fabric- を挟む。
 # 2. 自己検査のログ(gradlew runSelftestServer の後): 機能ごとの状態の行が在り、全部の行が約束の文法に合い、
 #    わざと壊した機能(当て先のメソッドが無い・@At が合わない・当て先のクラスが無い)が、⚠ 最初の 1 行で
 #    全部 FAILED になっている(= 壊れた mixin がその機能だけを止め、起動は続いた)。
-#    文法の正は fabric/src/main/java/gomacraft/utility/feature/StatusLine.java(forge 版と同じ形。gomabase の起動の
+#    文法の正は fabric/src/main/java/gomacraft/utility/feature/StatusLine.java(forge 版と同じ形。配布側の起動の
 #    検証も同じ形を読む)。
 # 3. 写し: forge 版から直さずに写したファイル(下の COPIES)が、forge 版と同じ中身のままか。forge 版だけを直して、
 #    fabric 版が黙って古いまま残るのを止める(どちらかを直したら、もう片方も揃える。fabric 版だけ違う形にするなら、

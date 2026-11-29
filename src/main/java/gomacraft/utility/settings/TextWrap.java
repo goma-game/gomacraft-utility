@@ -8,7 +8,7 @@ import java.util.function.IntUnaryOperator;
  * ツールチップの文を、表示の幅で折り返す。Minecraft に依らない(試験はここを見る)。
  *
  * <p>Minecraft の折り返しは空白で語を区切るので、日本語の文では、文の中のただ 1 つの空白(「AE2 のターミナル…」の
- * 「AE2」の後)で折れてしまう(goma-org/gomabase#2295 の 4 回目の確かめの 4)。ここでは:
+ * 「AE2」の後)で折れてしまう(実機の確かめ)。ここでは:
  * <ul>
  *   <li>英数字の続き(空白を含まない ASCII の続き —— {@code AE2}・{@code Alt+Shift+クリック} の {@code Alt+Shift+})は
  *       1 語として分けない(1 行に入らない長さなら字で分ける)。</li>

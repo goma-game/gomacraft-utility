@@ -30,7 +30,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /**
  * サーバの側: 端末を閉じている人の在庫数の問い合わせに答える。
  *
- * <p>答えるのは、その人が持つワイヤレスの端末が<b>今つながる</b>ネットワークだけ(ユーザ決定 goma-org/gomabase#2295:
+ * <p>答えるのは、その人が持つワイヤレスの端末が<b>今つながる</b>ネットワークだけ(持ち主の決定:
  * 端末が実際につながる所なら見せる)。つながるかは、端末の Mod 自身の判定に任せる: 端末の item から AE2 の
  * 端末の host を作り({@code IMenuItem#getMenuHost})、その接続の状態({@code getLinkStatus})と、つながる先の口
  * ({@code getActionableNode})を読む。AE2 の端末ならアクセスポイントの範囲と電力、ae2wtlib の端末なら量子ブリッジの

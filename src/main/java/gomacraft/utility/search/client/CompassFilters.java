@@ -7,7 +7,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * コンパスの検索の、印での絞り込み(goma-org/gomabase#2295 の 5 回目の確かめの B。書き方は {@link gomacraft.utility.search.CompassQuery})。
+ * コンパスの検索の、印での絞り込み(実機の確かめ。書き方は {@link gomacraft.utility.search.CompassQuery})。
  *
  * <p>コンパスの {@code processSearchTerm} の頭で呼ばれ(mixin)、この Mod が受け持つ形の検索語なら、結果の一覧を作って
  * 入れ替え、true を返す(コンパス本来の照合は飛ばす)。印の無い語だけの検索語は

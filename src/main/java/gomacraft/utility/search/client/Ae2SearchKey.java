@@ -22,16 +22,16 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * AE2 の端末の検索のキー(goma-org/gomabase#2295)。
+ * AE2 の端末の検索のキー。
  *
  * <ul>
  *   <li>マウスの下の品の名前をキー(既定は F)で検索欄へ送る。Alt を押しながらなら {@code @<Mod の名前空間>}。
  *       送り先は、端末の品の欄の品なら <b>EMI の</b>検索欄(端末で見つけた品のレシピを EMI で引くため。EMI が無ければ
  *       AE2 の検索欄)、それ以外(持ち物・EMI の一覧)なら AE2 の検索欄。</li>
  *   <li>F を <b>EMI の検索欄の上</b>で押したら、EMI の検索語を AE2 の検索欄へ写す(AE2 と EMI の検索を同期していないときに
- *       使う —— ユーザの指定、goma-org/gomabase#2295)。同じことをする専用のキーもある(既定は割り当てなし)。</li>
+ *       使う —— 持ち主の指定)。同じことをする専用のキーもある(既定は割り当てなし)。</li>
  *   <li>逆に、F を <b>AE2 の検索欄の上</b>で押したら(欄に focus が無いとき)、AE2 の検索語を EMI の検索欄へ入れる
- *       (4 回目の確かめの 2)。欄が空なら何もしない。⚠ 同じ機能に置く: 同じ F のキー・同じ「打っている最中は何もしない」と
+ *       (実機の確かめ)。欄が空なら何もしない。⚠ 同じ機能に置く: 同じ F のキー・同じ「打っている最中は何もしない」と
  *       「続く文字を捨てる」の決まりを使い、EMI の検索欄の上の F と対になる操作なので、別の機能にすると片方だけ切れて
  *       F の意味が欄によって変わる。</li>
  * </ul>
@@ -101,7 +101,7 @@ public final class Ae2SearchKey {
         }
         AETextField field = ((MEStorageScreenKeyAccessor) screen).gomacraftUtility$keySearchField();
         if (fill && emi()) {
-            // F を EMI の検索欄の上で押したら、EMI の検索語を AE2 の検索欄へ写す(ユーザの指定 —— #2295)
+            // F を EMI の検索欄の上で押したら、EMI の検索語を AE2 の検索欄へ写す(持ち主の指定)
             double[] mouse = mouse();
             if (EmiBridge.isMouseOverSearch(mouse[0], mouse[1])) {
                 fill = false;
@@ -111,7 +111,7 @@ public final class Ae2SearchKey {
         boolean alt = (event.getModifiers() & GLFW.GLFW_MOD_ALT) != 0;
         if (fill && !alt && emi() && field != null && field.isVisible()) {
             // F を AE2 の検索欄の上で押したら(打っていないとき)、欄の語を EMI の検索欄へ入れる(EMI の検索欄の上の F の
-            // 逆 —— 4 回目の確かめの 2)。欄が空・EMI の検索欄が出ていない・Alt + F のときは何もしない(キーも止めない)。
+            // 逆 —— 実機の確かめ)。欄が空・EMI の検索欄が出ていない・Alt + F のときは何もしない(キーも止めない)。
             // 欄の上かは、欄の見た目の枠(AE2 のツールチップの枠と同じ)で見る
             double[] mouse = mouse();
             Rect2i area = field.getTooltipArea();

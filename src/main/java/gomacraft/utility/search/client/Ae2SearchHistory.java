@@ -18,7 +18,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * AE2 の端末の検索語の履歴(goma-org/gomabase#2295)。ウィンドウの形と操作は {@link SearchHistoryOverlay}(コンパスと共通)。
+ * AE2 の端末の検索語の履歴。ウィンドウの形と操作は {@link SearchHistoryOverlay}(コンパスと共通)。
  *
  * <ul>
  *   <li>出す件数(空のとき・広げたとき)と持つ件数は設定の画面({@code ClientSettings}。既定は 3・10・100)で変えられ、

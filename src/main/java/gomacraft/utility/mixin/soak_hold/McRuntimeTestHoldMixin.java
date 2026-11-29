@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Group;
 /**
  * ワールドに入った後は、mc-runtime-test の毎 tick の処理を止める(理由は {@code SoakHold})。
  *
- * <p>⚠ 当て先は組み立ての依存に無い(mc-runtime-test は Maven に無い)。当たったかは、gomabase の箱が
+ * <p>⚠ 当て先は組み立ての依存に無い(mc-runtime-test は Maven に無い)。当たったかは、配布側の箱が
  * {@link SoakHold#MARKER} の 1 行で見る(出なければ、箱の要約の「終わり方」が「決めた時間の前に終わった」になる)。
  */
 @Mixin(targets = "me.earth.mc_runtime_test.McRuntimeTest", remap = false)

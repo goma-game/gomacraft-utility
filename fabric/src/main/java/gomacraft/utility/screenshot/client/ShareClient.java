@@ -68,7 +68,7 @@ public final class ShareClient {
      * {@code channel().bytesBeforeUnwritable()}(既定の高水位 64 KiB)に収まる分だけを積む。だから速い回線でも
      * 1 tick に約 2 個(約 1.2 MB/s)、遅い回線では列が空くまで積まない(keepalive などが並ぶのは多くて
      * 約 64 KiB の後ろ)。⚠ 固定の 300 KB/s に絞っていたときは、7.8 MB の PNG に 26 秒かかった
-     * (mcdev の実測 —— goma-org/gomabase#2295 の 12)。
+     * (実機での実測)。
      */
     private static final int MAX_CHUNKS_PER_TICK = 8;
 

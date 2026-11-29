@@ -15,10 +15,10 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * 起動時の 1 行の形(gomabase の起動の検証との約束)。見本の文字列は gomabase の試験にも同じものを置く。
+ * 起動時の 1 行の形(配布側の起動の検証との約束)。見本の文字列は 配布側の試験にも同じものを置く。
  */
 class StatusLineContractTest {
-    /** gomabase の読み手と同じ文法。 */
+    /** 配布側の読み手と同じ文法。 */
     private static final Pattern TOKEN = Pattern.compile("[a-z0-9_]+=(on|off|FAILED)(\\([^()]*\\))?");
 
     @Test
@@ -39,7 +39,7 @@ class StatusLineContractTest {
                 new FeatureStatus("a", FeatureState.OFF, "version: x 1.0 outside [1.0,2.0)"),
                 new FeatureStatus("b", FeatureState.FAILED, "multi\nline (nested (parens))")));
         String body = line.substring(StatusLine.PREFIX.length());
-        // 理由は空白を含みうるので、語の区切りは文法で読む(gomabase の読み手と同じ)
+        // 理由は空白を含みうるので、語の区切りは文法で読む(配布側の読み手と同じ)
         assertTrue(Pattern.compile("(" + TOKEN.pattern() + ")( " + TOKEN.pattern() + ")*").matcher(body).matches(),
                 body);
     }

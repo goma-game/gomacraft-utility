@@ -1,8 +1,8 @@
 package gomacraft.utility.search;
 
 /**
- * 検索欄の語を履歴に記す契機を決める(Minecraft に依らない —— 試験はここを見る。goma-org/gomabase#2295 の 3 回目の
- * 確かめの 1)。履歴のウィンドウ({@code SearchHistoryOverlay})が、欄ごとに 1 つ持つ。
+ * 検索欄の語を履歴に記す契機を決める(Minecraft に依らない —— 試験はここを見る。実機の確かめ)。
+ * 履歴のウィンドウ({@code SearchHistoryOverlay})が、欄ごとに 1 つ持つ。
  *
  * <p>契機は 2 つだけ。どちらも、押した・打った出来事ではなく<b>欄の様子</b>で決める。
  * <ul>

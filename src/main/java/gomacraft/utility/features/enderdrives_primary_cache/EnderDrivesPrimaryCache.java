@@ -9,10 +9,9 @@ import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
- * EnderDrives の「このセルがその grid で代表か」({@code DuplicateCellGuard.isPrimary})の答えを、同じ tick の中で使い回す
- * (goma-org/gomabase#2333)。
+ * EnderDrives の「このセルがその grid で代表か」({@code DuplicateCellGuard.isPrimary})の答えを、同じ tick の中で使い回す。
  *
- * <p>なぜ: 本番の spark で、isPrimary が tick の 9.4% を使っていた。EnderDrives のテープのセル({@code TapeDiskInventory})が
+ * <p>なぜ: サーバの spark のプロファイルで、isPrimary が tick の 9.4% を使っていた。EnderDrives のテープのセル({@code TapeDiskInventory})が
  * 入れ・出し・優先の判定・在庫の集計のたびに呼び、1 回ごとに grid の全部のドライブとセルを数え直す
  * ({@code Grid.getMachines} の集合を作り、各ドライブの各スロットのセルを見る)。Flux Networks の電気の入れのように
  * 1 tick に何度も入れる道で、同じ答えを何度も作っていた。

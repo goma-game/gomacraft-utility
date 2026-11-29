@@ -5,7 +5,7 @@ import gomacraft.utility.feature.Requirement;
 import java.util.List;
 
 /**
- * MekaWeapons の Meka-Gun を専用サーバで撃つと落ちる件の直し(goma-org/gomabase#2295)。
+ * MekaWeapons の Meka-Gun を専用サーバで撃つと落ちる件の直し。
  *
  * <p>MekaWeapons 4.3 の {@code ItemMekaGun} は、サーバ側の処理({@code onUseTick}・{@code releaseUsing})から
  * クライアント専用の部品({@code BeamManager} と Mekanism の {@code SoundHandler})を呼ぶ。専用サーバには

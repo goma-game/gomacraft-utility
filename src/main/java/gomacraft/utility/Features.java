@@ -32,7 +32,7 @@ public final class Features {
             List.of("selftest_broken", "selftest_at", "selftest_missing_class");
 
     /**
-     * 長時間の確かめ(gomabase のクライアントの起動の箱の {@code client-boot.sh soak})のときだけ {@code hold} にする。
+     * 長時間の確かめ(配布側のクライアントの起動の箱で、ワールドに入ったまま置く確かめ)のときだけ {@code hold} にする。
      * 配る jar を普通に起動したときは無いので、開発用の機能({@link #DEV_FEATURES})は一覧に入らない。
      */
     public static final String SOAK_PROPERTY = "gomacraft_utility.soak";
@@ -51,30 +51,30 @@ public final class Features {
     /** 機能の一覧。 */
     public static List<Feature> catalog(boolean selftest) {
         List<Feature> features = new ArrayList<>();
-        // 段 1(検索まわり): goma-org/gomabase#2295。どれも画面の機能(clientOnly)で、専用サーバでは off
+        // 段 1(検索まわり)。どれも画面の機能(clientOnly)で、専用サーバでは off
         features.addAll(SearchFeatures.all());
-        // 段 2(EMI と AE2): goma-org/gomabase#2295
+        // 段 2(EMI と AE2)
         features.addAll(EmiAeFeatures.all());
-        // 段 3(動作まわり): goma-org/gomabase#2295。専用サーバでだけ当てる直し
+        // 段 3(動作まわり)。専用サーバでだけ当てる直し
         features.add(new gomacraft.utility.features.mekagun_server.MekaGunServerFix());
-        // 本番の重さ(goma-org/gomabase#2333): EnderDrives の代表のセルの答えを同じ tick の中で使い回す。専用サーバだけ
+        // サーバの重さ: EnderDrives の代表のセルの答えを同じ tick の中で使い回す。専用サーバだけ
         features.add(new gomacraft.utility.features.enderdrives_primary_cache.EnderDrivesPrimaryCache());
-        // 段 3(重さと見た目): goma-org/gomabase#2295。TTF のグリフの読み込みを FreeType の lock で並べる
+        // 段 3(重さと見た目)。TTF のグリフの読み込みを FreeType の lock で並べる
         features.add(new gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock());
-        // 段 3(重さ): goma-org/gomabase#2295。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
+        // 段 3(重さ)。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());
         features.add(new gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch());
-        // 段 4(スクショの Discord への投稿): goma-org/gomabase#2295
+        // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
-        // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(goma-game/gomacraft-utility#47)
+        // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
         if (selftest) {
             for (String id : SELFTEST_FEATURES) {
                 features.add(() -> id);
             }
         }
-        // 長時間の確かめの開発用の保持(goma-org/gomabase#2295)。⚠ 起動の引数で頼まれたときだけ一覧に入る
+        // 長時間の確かめの開発用の保持。⚠ 起動の引数で頼まれたときだけ一覧に入る
         if ("hold".equals(System.getProperty(SOAK_PROPERTY))) {
             features.add(new gomacraft.utility.features.soak_hold.SoakHold());
         }

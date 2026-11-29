@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
 
 /**
- * Explorer's Compass の結果の一覧の行で、構造物の名前を「日本語 / English」の 1 行にする(品と同じ併記 ——
- * goma-org/gomabase#2295 の 8)。⚠ 行は名前を 2 回引く(名前と、同じ群の行)。併記するのは 1 回目の名前だけ
+ * Explorer's Compass の結果の一覧の行で、構造物の名前を「日本語 / English」の 1 行にする(品と同じ併記)。
+ * ⚠ 行は名前を 2 回引く(名前と、同じ群の行)。併記するのは 1 回目の名前だけ
  * ({@code ordinal = 0})。検索の照合は {@link ExplorersCompassScreenMixin} が持つ。
  */
 @Mixin(StructureSearchEntry.class)

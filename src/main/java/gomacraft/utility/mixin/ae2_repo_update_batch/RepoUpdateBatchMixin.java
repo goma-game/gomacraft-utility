@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *   <li>⚠ 読む口で並べ直すのは描画のスレッドだけ。ほかのスレッド(EMI の検索の焼き付けが、ツールチップの印付けから
  *       ターミナルの欄を読む)からの読みでは並べ直さず、印を残して描画のスレッドの次の読みで済ませる。そこで並べ直すと、
  *       描画のスレッドの並べ直しと同じ一覧を同時に並べ替え、AE2 の通信の処理まで「Comparison method violates its general
- *       contract」で落ちた(goma-org/gomabase#2295 の 3 回目の確かめのログ)。ほかのスレッドの読みそのものは元の AE2 と
+ *       contract」で落ちた(実機の確かめのログ)。ほかのスレッドの読みそのものは元の AE2 と
  *       同じで、描画のスレッドの並べ直しと重なれば途中の一覧を見うる(AE2・EMI・Highlighter の元からの競合)。この Mod は、
  *       並べ直す側を描画のスレッドの 1 本に保つだけ。</li>
  *   <li>ほかの誰かが {@code updateView} を呼べば(検索語・表示の切り替え)、そこで印を消す(作り直したので)。</li>

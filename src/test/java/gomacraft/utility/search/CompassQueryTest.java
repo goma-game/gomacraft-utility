@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 /**
  * コンパスの印での絞り込みが、空白を含む Mod の名前・ディメンションの名前に、空白を詰めて打った語でも、名前空間でも
  * 当たること(PR #39 のレビュー —— 語を空白で区切ったので、空白を含む Mod の名前が黙って 0 件になった。EMI と同じく
- * 空白を詰めて打つ形に揃えた —— ユーザの指定)。
+ * 空白を詰めて打つ形に揃えた —— 持ち主の指定)。
  */
 class CompassQueryTest {
     private static final Set<CompassQuery.Kind> NATURES = EnumSet.of(CompassQuery.Kind.SOURCE,

@@ -25,14 +25,14 @@ import org.slf4j.LoggerFactory;
 /**
  * サーバの側: 送られた切れ端を集め、揃った 1 枚を確かめて置き場へ書き、決まった 1 行をログに出す。
  *
- * <p>⚠ ログの行(`gomacraft_utility: screenshot queued`)には何の値も載せない。gomacraft-manager はこの行を見て
+ * <p>⚠ ログの行(`gomacraft_utility: screenshot queued`)には何の値も載せない。Discord の Bot はこの行を見て
  * 置き場を取りに来るだけなので、ほかの行に同じ文字列が出ても害は無い(取りに行って空なだけ)。
  *
  * <p>fabric 版: forge 版の同じ名前のクラスから写した。置き場・メタ・ログの 1 行・返事は forge 版と同じ(約束)。
  * 違うのは event と通信の口(Fabric API)だけ。
  */
 public final class ServerInbox {
-    /** manager が見る行(値は載せない)。⚠ 形は gomacraft-manager との約束。 */
+    /** Bot が見る行(値は載せない)。⚠ 形は Discord の Bot との約束。 */
     public static final String QUEUED_LINE = "gomacraft_utility: screenshot queued";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);

@@ -43,9 +43,9 @@ public final class Features {
     /** 機能の一覧。 */
     public static List<Feature> catalog(boolean selftest) {
         List<Feature> features = new ArrayList<>();
-        // スクショの Discord への投稿(forge 版の段 4 —— goma-org/gomabase#2295)
+        // スクショの Discord への投稿(forge 版の段 4)
         features.addAll(ScreenshotFeatures.all());
-        // チャットの Discord の画像の表示と、URL のリンク(forge 版の goma-game/gomacraft-utility#47)
+        // チャットの Discord の画像の表示と、URL のリンク(forge 版の #47)
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
         if (selftest) {
             for (String id : SELFTEST_FEATURES) {

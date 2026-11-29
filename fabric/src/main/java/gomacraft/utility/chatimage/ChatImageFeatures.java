@@ -5,7 +5,7 @@ import gomacraft.utility.feature.FeatureContext;
 import java.util.List;
 
 /**
- * チャットの Discord の画像をゲームの中で見る機能と、チャットの URL をリンクにする機能(goma-game/gomacraft-utility#47)。
+ * チャットの Discord の画像をゲームの中で見る機能と、チャットの URL をリンクにする機能(#47)。
  *
  * <p>どちらもクライアントの画面だけで効く。中身は {@code chatimage/client/} に置く(この定義はサーバでも読まれる)。
  *

@@ -2,7 +2,7 @@ name: release-fabric
 
 # fabric 版の tag(fabric-v<版>)を押したら、build-fabric と同じ検査を回してから GitHub Release を作り、jar と sha256 を
 # 置く。forge 版の release.yml の対(forge 版の tag は v<版> で、この workflow は動かない。v* は fabric-v* に当たらない)。
-# 公開は GitHub の Release だけ(ユーザ決定 2026-11-28、goma-org/gomabase#2295)。
+# 公開は GitHub の Release だけ(持ち主の決定、2026-11-28)。
 #
 # 2 つの job に分ける理由と、止めるものは release.yml と同じ:
 # - build-fabric: 読み取りの権限だけで、tag を確かめ、検査を回し、jar と sha256 を artifact に上げる
@@ -139,6 +139,6 @@ jobs:
             echo
             echo "sha256(\`$(basename "$jar")\`): \`$digest\`"
           } > notes.md
-          # ⚠ latest にしない(gomabase は tag を名指しで引く。forge 版の release を「最新」から押し出さない)
+          # ⚠ latest にしない(配布側は tag を名指しで引く。forge 版の release を「最新」から押し出さない)
           gh release create "$TAG" "$jar" "$jar.sha256" --title "$TAG" --notes-file notes.md --verify-tag --latest=false
           echo "sha256: $digest"

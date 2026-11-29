@@ -13,9 +13,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * コンパス(Nature's / Explorer's)の検索語の履歴(goma-org/gomabase#2295 の mcdev の確かめの 8)。ウィンドウの形と操作は
+ * コンパス(Nature's / Explorer's)の検索語の履歴(実機の確かめ)。ウィンドウの形と操作は
  * {@link SearchHistoryOverlay}(AE2 の端末と共通)。帳はコンパスごとに別に持つ(アイテムの語・バイオームの語・構造物の語を
- * 混ぜない —— 5 回目の確かめで、2 つのコンパスの帳も分けた)。
+ * 混ぜない —— 実機の確かめで、2 つのコンパスの帳も分けた)。
  *
  * <p>欄はそれぞれのコンパスの検索の機能({@code naturescompass_search}・{@code explorerscompass_search})の accessor で
  * 引く。⚠ その機能の accessor が当たっているか({@code isLoaded} —— 起動のときに有効で、壊れていない)は描くたび・押すたびに
@@ -26,7 +26,7 @@ import net.minecraft.client.gui.screens.Screen;
 public final class CompassSearchHistory {
     /** 前の、2 つのコンパスで 1 つだった帳の名前(起動のときに 2 つへ分ける)。 */
     static final String OLD_SCOPE = "compass";
-    /** コンパスごとの帳の名前(5 回目の確かめ —— バイオームの語と構造物の語を混ぜない)。 */
+    /** コンパスごとの帳の名前(実機の確かめ —— バイオームの語と構造物の語を混ぜない)。 */
     static final String NATURES_SCOPE = "naturescompass";
     static final String EXPLORERS_SCOPE = "explorerscompass";
 
@@ -37,7 +37,7 @@ public final class CompassSearchHistory {
     }
 
     /**
-     * 欄の右の空きの終わり(4 回目の確かめの 3 —— 欄の下に出すと 1 番目の結果を隠した)。⚠ どちらのコンパスも、右上に
+     * 欄の右の空きの終わり(実機の確かめ —— 欄の下に出すと 1 番目の結果を隠した)。⚠ どちらのコンパスも、右上に
      * テレポートのボタンを置く(出すのは許された人だけ)。出ていなくても同じ所で止める(ボタンの有無で形を変えない)。
      */
     static int compassSideRight(Screen screen) {

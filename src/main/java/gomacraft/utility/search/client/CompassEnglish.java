@@ -30,7 +30,7 @@ public final class CompassEnglish {
     static final int ROW_RESERVED = 5 + 32;
 
     /**
-     * 一覧に出すバイオームの名前を「日本語 / English」の 1 行にする(品と同じ併記 —— goma-org/gomabase#2295 の 8)。
+     * 一覧に出すバイオームの名前を「日本語 / English」の 1 行にする(品と同じ併記)。
      * 行の幅 {@code rowWidth} に収まらなければ日本語だけ。
      */
     public static String biomeDisplay(String shown, ResourceLocation key, int rowWidth) {

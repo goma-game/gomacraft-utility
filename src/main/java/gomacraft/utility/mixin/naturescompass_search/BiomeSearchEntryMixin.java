@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
 
 /**
- * Nature's Compass の結果の一覧の行で、バイオームの名前を「日本語 / English」の 1 行にする(品と同じ併記 ——
- * goma-org/gomabase#2295 の 8)。検索の照合は {@link NaturesCompassScreenMixin} が持つ。
+ * Nature's Compass の結果の一覧の行で、バイオームの名前を「日本語 / English」の 1 行にする(品と同じ併記)。
+ * 検索の照合は {@link NaturesCompassScreenMixin} が持つ。
  */
 @Mixin(BiomeSearchEntry.class)
 public abstract class BiomeSearchEntryMixin {

@@ -3,7 +3,7 @@ package gomacraft.utility.features.ttf_glyph_lock;
 import gomacraft.utility.feature.Feature;
 
 /**
- * TTF のフォントのグリフの読み込みを、FreeType の 1 つの lock で順に並べる(goma-org/gomabase#2295 の段 3「フォント」)。
+ * TTF のフォントのグリフの読み込みを、FreeType の 1 つの lock で順に並べる(段 3「フォント」)。
  *
  * <p>Minecraft 1.21.1 の {@code TrueTypeGlyphProvider} は 1 つの {@code FT_Face}(グリフの置き場が 1 つ)を、
  * 文字の大きさを測る処理({@code getGlyph} —— {@code FT_Load_Glyph} の大きさだけの読み込み)と、焼き込む処理

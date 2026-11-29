@@ -8,7 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * 取りにいく先の境目(goma-game/gomacraft-utility#47): Discord の 2 つの置き場の添付の画像だけを通し、取りにいく先は
+ * 取りにいく先の境目(#47): Discord の 2 つの置き場の添付の画像だけを通し、取りにいく先は
  * いつも media.discordapp.net になること。⚠ ここが緩むと、チャットの URL でほかの置き場へ通信させられる。
  */
 class DiscordImageUrlTest {

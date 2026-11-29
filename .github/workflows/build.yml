@@ -15,6 +15,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 公開のリポジトリに持ち主の内部の情報(非公開のリポジトリの名前・番地など)が混ざっていないか。
+  # ファイルは毎回、PR のときはコミットのメッセージと PR の題・本文も見る(規則は AGENTS.md「公開のリポジトリであること」、
+  # 何を見るかの正は .github/scripts/check-public.py)。Issue と release の本文は見ない(書くときに確かめる)。
+  public-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: ファイル
+        run: python3 .github/scripts/check-public.py files
+      - name: PR の題・本文とコミットのメッセージ
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          d=$(mktemp -d)
+          printf '%s\n' "$PR_TITLE" > "$d/pr-title.txt"
+          printf '%s\n' "$PR_BODY" > "$d/pr-body.txt"
+          git log --format='%B' "$BASE_SHA..$HEAD_SHA" > "$d/commits.txt"
+          [ -s "$d/commits.txt" ] || { echo "NG: PR のコミットのメッセージを読めていない" >&2; exit 1; }
+          python3 .github/scripts/check-public.py text "$d/pr-title.txt" "$d/pr-body.txt" "$d/commits.txt"
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30

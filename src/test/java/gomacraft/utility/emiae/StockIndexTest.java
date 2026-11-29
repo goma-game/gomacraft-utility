@@ -42,7 +42,7 @@ class StockIndexTest {
         List<Entry> entries = new ArrayList<>(List.of(new Entry("iron", 1, false)));
         assertTrue(refresh(index, repo, 1000, entries));
         entries.set(0, new Entry("iron", 2, false));
-        // ネットワークの中身が変わっても、間隔の内は作り直さない(#2286 の型にしない)
+        // ネットワークの中身が変わっても、間隔の内は作り直さない(EMI Link の重さの型にしない)
         assertFalse(refresh(index, repo, 1499, entries));
         assertEquals(1, index.get("iron").stored());
         assertTrue(refresh(index, repo, 1500, entries));
