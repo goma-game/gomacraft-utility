@@ -6,7 +6,7 @@ import gomacraft.utility.Features;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.ae2_search_history.MEStorageScreenHistoryAccessor;
 import gomacraft.utility.mixin.ae2_search_history.PatternAccessTermScreenHistoryAccessor;
-import gomacraft.utility.mixin.extendedae_search.GuiExPatternTerminalAccessor;
+import gomacraft.utility.mixin.extendedae_terminal.GuiExPatternTerminalAccessor;
 import gomacraft.utility.search.HistoryLayout;
 import gomacraft.utility.search.SearchFeatures;
 import gomacraft.utility.search.SearchHistorySettings;
@@ -165,12 +165,12 @@ public final class Ae2SearchHistory {
     }
 
     /**
-     * 拡張パターンアクセスターミナルの欄は、ExtendedAE の英語名の検索の機能の accessor で引く。⚠ isOn にしない: 英語名の
-     * 検索を設定の画面で止めると、履歴まで黙って消える。画面が accessor を持つか({@code instanceof})で見分けるので、
-     * ExtendedAE の class を名前で持たない。
+     * 拡張パターンアクセスターミナルの欄は、機能 {@code extendedae_terminal} の accessor で引く(その機能を設定の画面で
+     * 止めたら、この端末では出さない —— isOn で問う。起動のときに切ってあれば accessor が当たっておらず、isOn も偽)。
+     * 画面が accessor を持つか({@code instanceof})で見分けるので、ExtendedAE の class を名前で持たない。
      */
     private static AETextField extendedPatternAccessField(Screen screen) {
-        return Features.registry().isLoaded(SearchFeatures.EXTENDEDAE_SEARCH)
+        return Features.registry().isOn(SearchFeatures.EXTENDEDAE_TERMINAL)
                 && screen instanceof GuiExPatternTerminalAccessor accessor
                 ? accessor.gomacraftUtility$exSearchField()
                 : null;

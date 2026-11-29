@@ -138,7 +138,9 @@ public final class SettingsLayout {
                                         setting(SearchHistorySettings.VISIBLE_ROWS),
                                         setting(SearchHistorySettings.KEEP))),
                         feature(SearchFeatures.AE2_SEARCH_KEY),
-                        feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE))),
+                        feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.AE2_PATTERN_MOD_SEARCH),
+                        feature(SearchFeatures.EXTENDEDAE_TERMINAL))),
                 new Tab(AE2_EMI, List.of(
                         feature(EmiAeFeatures.STOCK,
                                 feature(EmiAeFeatures.STOCK_QUERY)),

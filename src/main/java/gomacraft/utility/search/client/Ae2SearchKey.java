@@ -7,7 +7,7 @@ import gomacraft.utility.Features;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.ae2_search_key.MEStorageScreenKeyAccessor;
 import gomacraft.utility.mixin.ae2_search_key.PatternAccessTermScreenKeyAccessor;
-import gomacraft.utility.mixin.extendedae_search.GuiExPatternTerminalAccessor;
+import gomacraft.utility.mixin.extendedae_terminal.GuiExPatternTerminalAccessor;
 import gomacraft.utility.search.SearchFeatures;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -200,8 +200,8 @@ public final class Ae2SearchKey {
      * 画面の端末の検索欄(この機能の対象の端末でなければ null)。AE2 の端末({@code MEStorageScreen}。パターンエンコーディング
      * ターミナルを含む)・パターンアクセスターミナル・ExtendedAE の拡張パターンアクセスターミナル。
      *
-     * <p>拡張パターンアクセスターミナルの欄は、ExtendedAE の英語名の検索の機能の accessor で引く(⚠ isOn にしない: 英語名の
-     * 検索を設定の画面で止めると、F キーまで黙って止まる)。画面が accessor を持つか({@code instanceof})で見分けるので、
+     * <p>拡張パターンアクセスターミナルの欄は、機能 {@code extendedae_terminal} の accessor で引く(その機能を設定の画面で
+     * 止めたら、この端末では効かない —— isOn で問う)。画面が accessor を持つか({@code instanceof})で見分けるので、
      * ExtendedAE の class を名前で持たない。
      */
     private static AETextField searchField(Screen screen) {
@@ -211,7 +211,7 @@ public final class Ae2SearchKey {
         if (screen instanceof PatternAccessTermScreenKeyAccessor accessor) {
             return accessor.gomacraftUtility$keyPatternSearchField();
         }
-        if (Features.registry().isLoaded(SearchFeatures.EXTENDEDAE_SEARCH)
+        if (Features.registry().isOn(SearchFeatures.EXTENDEDAE_TERMINAL)
                 && screen instanceof GuiExPatternTerminalAccessor accessor) {
             return accessor.gomacraftUtility$exSearchField();
         }

@@ -142,7 +142,7 @@ dependencies {
     // enderdrives_primary_cache: 型(DeduplicatedEnderCell)を使い、当て先の試験が jar を読む
     compileOnly "curse.maven:enderdrives-1226739:${enderdrives_file}"
     testRuntimeOnly "curse.maven:enderdrives-1226739:${enderdrives_file}"
-    // extendedae_search: 拡張パターンアクセスターミナルの画面(GuiExPatternTerminal)に当て、当て先の試験が jar を読む。
+    // extendedae_search・extendedae_terminal: 拡張パターンアクセスターミナルの画面(GuiExPatternTerminal)に当て、当て先の試験が jar を読む。
     // ExtendedAE は CurseForge のプロジェクト 892005(ex-pattern-provider)
     compileOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
     testRuntimeOnly "curse.maven:ex-pattern-provider-892005:${extendedae_file}"
