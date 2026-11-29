@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 /**
  * スクショの送りの決まり(上限・画像の形・置き場の名前)。Minecraft に依らないので、JUnit で確かめる。
  *
- * <p>⚠ ここの上限と名前の形は、gomabase の取り出しの helper({@code mc-screenshot-take})と gomacraft-manager の
- * 読み手との約束。変えるときは 3 つを同時に変える(goma-org/gomabase#2295)。
+ * <p>⚠ ここの上限と名前の形は、配布側の取り出しの helper と Discord の Bot の
+ * 読み手との約束。変えるときは 3 つを同時に変える。
  */
 public final class ScreenshotRules {
     /** 1 枚の上限。Discord の無料のギルドの上限(10 MiB)の下に置く。 */
@@ -34,7 +34,7 @@ public final class ScreenshotRules {
     /** サーバ全体で同時に受ける送りの数。 */
     public static final int MAX_IN_FLIGHT = 2;
 
-    /** 置き場のファイルの名前(拡張子の前)。gomabase の helper が同じ形で縛る。 */
+    /** 置き場のファイルの名前(拡張子の前)。配布側の helper が同じ形で縛る。 */
     public static final Pattern STEM = Pattern.compile("[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}-[0-9a-f]{8}");
 
     private static final DateTimeFormatter STAMP =
@@ -171,7 +171,7 @@ public final class ScreenshotRules {
     /**
      * 行き先の種類(本人が選ぶ)。⚠ チャンネルの ID は持たない —— サーバの外の Bot が宣言から引く
      * (クライアントから任意のチャンネルへ投稿できない形を保つ)。番号は通信の約束、名前はメタの約束
-     * (gomabase の helper と gomacraft-manager が同じ 3 つだけを受ける)。並びを変えない。
+     * (配布側の helper と Discord の Bot が同じ 3 つだけを受ける)。並びを変えない。
      */
     public enum Target {
         /** そのサーバのチャットブリッジのチャンネル。 */

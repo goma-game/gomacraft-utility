@@ -15,7 +15,7 @@ import java.util.UUID;
  * サーバの置き場(ゲームのフォルダの {@code gomacraft_utility/screenshots/})。1 枚は画像と、メタの {@code .json} の
  * 2 つ。⚠ {@code .json} を最後に置く —— 在れば揃っている印(取り出す側はこれを見て拾う)。
  *
- * <p>⚠ 形は gomabase の取り出しの helper({@code mc-screenshot-take})との約束(goma-org/gomabase#2295)。
+ * <p>⚠ 形は 配布側の取り出しの helper との約束。
  */
 public final class Spool {
     private Spool() {

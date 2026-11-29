@@ -12,7 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
- * EMI の検索欄の検索語の履歴(goma-org/gomabase#2295 の 2 回目の確かめの 2)。ウィンドウの形と操作は
+ * EMI の検索欄の検索語の履歴(実機の確かめ)。ウィンドウの形と操作は
  * {@link SearchHistoryOverlay}、置き方は欄の左({@link HistoryLayout.Mode#EMI})。帳は AE2 の端末と同じ(EMI の語も
  * AE2 の語も 1 つの履歴)。出す件数は AE2 の端末の履歴と同じ設定。
  *

@@ -1,8 +1,7 @@
 package gomacraft.utility.search;
 
 /**
- * 検索語の履歴のウィンドウを出す位置と大きさ(Minecraft に依らない —— 試験はここを見る。goma-org/gomabase#2295 の
- * 2 回目の確かめの 1・2)。
+ * 検索語の履歴のウィンドウを出す位置と大きさ(Minecraft に依らない —— 試験はここを見る。実機の確かめ)。
  *
  * <ul>
  *   <li>{@link Mode#TERMINAL}(AE2 の端末): 検索欄の<b>左</b>、「ターミナル」の見出しの所に重ねる。小さい形は見出しに
@@ -106,7 +105,7 @@ public final class HistoryLayout {
         int titleLeft = in.panelLeft() + TITLE_INSET;
         int compactLeft = right - titleLeft >= MIN_TITLE_WIDTH ? titleLeft : limit;
         int compactWidth = right - compactLeft;
-        // 幅は字の長さで変えない(広げた形はいつも空きいっぱい —— 4 回目の確かめの 1。はみ出す語は描く側が切る)
+        // 幅は字の長さで変えない(広げた形はいつも空きいっぱい —— 実機の確かめ。はみ出す語は描く側が切る)
         int width = in.wide() ? Math.max(compactWidth, Math.min(MAX_WIDTH, right - limit)) : compactWidth;
         // 1 行の枠(高さ 15)を、欄の見た目の枠(高さ 12)と上下でほぼ揃える(見出しの下の端を越えない)
         int top = Math.max(0, field.y() - 2);
@@ -139,7 +138,7 @@ public final class HistoryLayout {
     }
 
     /**
-     * 欄の右の空き(コンパス。4 回目の確かめの 3 —— 欄の下に出すと 1 番目の結果を隠した)。小さい形は空きに収まる 1 行、
+     * 欄の右の空き(コンパス。実機の確かめ —— 欄の下に出すと 1 番目の結果を隠した)。小さい形は空きに収まる 1 行、
      * 広げたら同じ左端・上端のまま右と下へ(結果の一覧に重なってよい)。幅は {@link #MAX_WIDTH} まで。
      *
      * <p>⚠ 右の空き(右上のテレポートのボタンの手前)が狭い画面(GUI が大きい)では、ボタンに重ねない(重ねると、欄に
@@ -241,7 +240,7 @@ public final class HistoryLayout {
             top = belowTop;
         }
         // 案内の行は、欄から遠い側に置く(欄の上に出すときは一番上、欄の下・左の外に出すときは一番下)。欄に近い側に
-        // 置くと、広げたとき(案内が出たとき)に行の位置がずれる(goma-org/gomabase#2295 の 3 回目の確かめの 2)
+        // 置くと、広げたとき(案内が出たとき)に行の位置がずれる(実機の確かめ)
         if (upward) {
             int hintTop = top + PAD;
             return new Placement(new Rect(x, top, width, height), hintTop + hint, rows, true, hintTop);

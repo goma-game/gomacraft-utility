@@ -30,7 +30,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * EMI の一覧のアイテムを、AE のターミナルを開いたまま 1 回の操作で手元へ・作る(ユーザ決定 goma-org/gomabase#2295 の 11)。
+ * EMI の一覧のアイテムを、AE のターミナルを開いたまま 1 回の操作で手元へ・作る(持ち主の決定)。
  * 操作は操作の設定で変えられ、キーボードのキーに割り当て直してもよい(そのときはアイテムの上でそのキーを押す)。
  *
  * <ul>
@@ -46,7 +46,7 @@ import org.lwjgl.glfw.GLFW;
  * </ul>
  *
  * <p>通信は AE2 自身のもの({@code MEInteractionPacket}・{@code ConfirmAutoCraftPacket})だけを使う。サーバの
- * 側の確かめ(ターミナルにつながっているか・電力)は AE2 がする。⚠ EMI の手持ち(EmiPlayerInventory)には何も入れない(goma-org/gomabase#2286)。
+ * 側の確かめ(ターミナルにつながっているか・電力)は AE2 がする。⚠ EMI の手持ち(EmiPlayerInventory)には何も入れない。
  * ⚠ EMI の既定の操作で中クリックを使うのは Ctrl + 中クリック(チートの 1 個をカーソルへ)だけで、素の中クリックとは
  * ぶつからない(EMI 1.1.24 の {@code EmiConfig})。
  */

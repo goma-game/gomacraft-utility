@@ -1,6 +1,6 @@
 package gomacraft.utility.feature;
 
-/** 機能の状態。起動時の 1 行に出す語は {@link #word()}(gomabase の起動の検証が読む閉じた集合)。 */
+/** 機能の状態。起動時の 1 行に出す語は {@link #word()}(配布側の起動の検証が読む閉じた集合)。 */
 public enum FeatureState {
     /** 有効。 */
     ON("on"),

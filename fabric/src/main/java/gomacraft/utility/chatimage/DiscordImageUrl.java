@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * チャットの {@code open_url} の URL のうち、ゲームの中で画像として見せてよいもの(Discord の添付の画像)を選ぶ
- * (goma-game/gomacraft-utility#47)。Minecraft に依らない(試験はここを見る)。
+ * (#47)。Minecraft に依らない(試験はここを見る)。
  *
  * <p>⚠ ここが「どこへ取りにいくか」の境目。通すのは https で、置き場が {@code cdn.discordapp.com} か
  * {@code media.discordapp.net} のどちらかに完全に一致し(後ろに続く名前は通さない)、利用者の情報(userinfo)と

@@ -32,7 +32,7 @@ public interface Feature {
 
     /**
      * 手元の設定の画面(Mod の一覧の「設定」)に、入り切りを出すか。既定は、専用サーバにだけ効く機能
-     * ({@link #serverOnly})でなければ出す。サーバの宣言(gomabase が配る設定)で決めるもの(受け口など)は false にする。
+     * ({@link #serverOnly})でなければ出す。サーバの宣言(配布側が配る設定)で決めるもの(受け口など)は false にする。
      */
     default boolean shownInClientSettings() {
         return !serverOnly();

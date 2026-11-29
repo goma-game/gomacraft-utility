@@ -29,7 +29,7 @@ public final class GomacraftUtility {
             gomacraft.utility.settings.client.SettingsScreens.register(container);
         }
         // 全部の Mod の組み立てが済んだところで、当て先のクラスを読み込ませて(遅れて読まれるクラスの当て損ねも
-        // ここで出す)、機能ごとの状態を 1 行出す(gomabase の起動の検証が読む)
+        // ここで出す)、機能ごとの状態を 1 行出す(配布側の起動の検証が読む)
         modBus.addListener(FMLLoadCompleteEvent.class, event -> {
             GomacraftMixinPlugin.preloadTargets(registry, GomacraftUtility.class.getClassLoader());
             registry.emit();

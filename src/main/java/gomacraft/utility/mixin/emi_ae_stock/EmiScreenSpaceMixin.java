@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * EMI の一覧の 1 区画を描いた後に、AE の在庫数とクラフト可の印を重ねる。
  *
- * <p>⚠ 描くだけ。EMI の「手持ち」・「作れるレシピ」には触らない(goma-org/gomabase#2286)。
+ * <p>⚠ 描くだけ。EMI の「手持ち」・「作れるレシピ」には触らない。
  */
 @Mixin(EmiScreenManager.ScreenSpace.class)
 public abstract class EmiScreenSpaceMixin {

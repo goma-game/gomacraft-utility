@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>起動のときに有効になった機能は、遊んでいる間に止めて、また動かせる({@link #setActive} —— 設定の画面から)。
  * 止めている間は {@link #isOn} が偽になり、守り({@link #guard})の中身は走らない。止めることは状態ではないので、
- * 起動時の 1 行({@link #line})にも {@link #status} にも出さない(起動のときに決まった {@code on} のまま —— gomabase の
+ * 起動時の 1 行({@link #line})にも {@link #status} にも出さない(起動のときに決まった {@code on} のまま —— 配布側の
  * 起動の検証との約束を変えない)。止めても FAILED にはならず、動かし直しても FAILED は消えない。
  * 起動のときに有効でなかった機能は mixin が当たっていないので、動かすには起動し直す。
  *

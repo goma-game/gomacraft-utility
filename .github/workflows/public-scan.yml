@@ -1,0 +1,48 @@
+name: public-scan
+
+# 公開のリポジトリに、持ち主の内部の情報の形(番地・ほかのリポジトリの参照など)が混ざっていないか。
+# ファイルは毎回、PR のときはコミットのメッセージ・PR の題と本文・枝の名前も見る。題と本文を書き換えたとき(edited)も見直す。
+# 規則は AGENTS.md「公開のリポジトリであること」、何を見るかの正は .github/scripts/check-public.py。
+# Issue と release の本文は見ない(書くときに確かめる)。非公開の名前はここでは見ない(作業場の側で push の前に照らす)。
+# build と分けたのは、題・本文の書き換えのたびに組み立てまで回さないため。
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: ファイル
+        run: python3 .github/scripts/check-public.py files
+      - name: PR の題・本文・枝の名前とコミットのメッセージ
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          d=$(mktemp -d)
+          printf '%s\n' "$PR_TITLE" > "$d/pr-title.txt"
+          printf '%s\n' "$PR_BODY" > "$d/pr-body.txt"
+          printf '%s\n' "$HEAD_REF" > "$d/head-ref.txt"
+          [ -n "$HEAD_REF" ] || { echo "NG: 枝の名前を読めていない" >&2; exit 1; }
+          git log --format='%B' "$BASE_SHA..$HEAD_SHA" > "$d/commits.txt"
+          [ -s "$d/commits.txt" ] || { echo "NG: PR のコミットのメッセージを読めていない" >&2; exit 1; }
+          python3 .github/scripts/check-public.py text "$d/pr-title.txt" "$d/pr-body.txt" "$d/head-ref.txt" "$d/commits.txt"

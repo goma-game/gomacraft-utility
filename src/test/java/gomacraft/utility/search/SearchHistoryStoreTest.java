@@ -16,7 +16,7 @@ class SearchHistoryStoreTest {
         return store.list(player).stream().map(SearchHistoryStore.Entry::text).toList();
     }
 
-    /** 2 つのコンパスで 1 つだった帳を分けても、今の記録を失わない(5 回目の確かめ。分けた後の記録も上書きしない)。 */
+    /** 2 つのコンパスで 1 つだった帳を分けても、今の記録を失わない(実機の確かめ。分けた後の記録も上書きしない)。 */
     @Test
     void splitScopeKeepsTheOldEntriesInEveryNewScope() {
         SearchHistoryStore store = new SearchHistoryStore();

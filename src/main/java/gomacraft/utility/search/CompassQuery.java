@@ -8,7 +8,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * コンパス(Nature's / Explorer's)の検索語を、印の付いた語に分けて照合する(goma-org/gomabase#2295 の 5 回目の確かめの B。
+ * コンパス(Nature's / Explorer's)の検索語を、印の付いた語に分けて照合する(実機の確かめ。
  * Minecraft に依らない)。
  *
  * <p>空白で区切った語を全部満たすものが当たる。語の頭の印で、何を見るかを決める。印は AE2・EMI の慣れた形に揃える。
@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * <p>⚠ Mod の名前・ディメンションの名前は空白を含む(Biomes O' Plenty・the nether)。語は空白で区切るので、{@code @}・
  * {@code ~} の語は、空白と記号({@code ' ’ _ - . :})を詰めた形どうしで比べる({@code @biomesoplenty}・
  * {@code @yungsbetterdungeons}・{@code ~thenether} が当たる。名前空間 —— Mod の id —— でも当たる)。EMI も空白を詰めて
- * 打てば当たる(EMI は Mod の id で当てる)ので、その打ち方に合わせた(ユーザの指定)。印だけの語({@code @ forest} の
+ * 打てば当たる(EMI は Mod の id で当てる)ので、その打ち方に合わせた(持ち主の指定)。印だけの語({@code @ forest} の
  * {@code @})は捨てる(続く語は名前の語)。
  */
 public final class CompassQuery {

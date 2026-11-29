@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.stream.Collectors;
 
 /**
- * 起動時の 1 行。gomabase の起動の検証(クライアントとサーバ)がこの行を読むので、形は 2 つのリポジトリの間の約束。
+ * 起動時の 1 行。配布側の起動の検証(クライアントとサーバ)がこの行を読むので、形は 2 つのリポジトリの間の約束。
  *
  * <pre>
  * gomacraft_utility: features none

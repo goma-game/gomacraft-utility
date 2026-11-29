@@ -41,7 +41,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *       カーソルへ({@code CRAFT_ITEM})、Shift も押せば 1 スタック分を手持ちへ({@code CRAFT_SHIFT})。</li>
  * </ol>
  *
- * <p>⚠ EMI の手持ち・「作れるレシピ」は使わない(goma-org/gomabase#2286)。レシピは押したときに 1 回だけ引く。
+ * <p>⚠ EMI の手持ち・「作れるレシピ」は使わない。レシピは押したときに 1 回だけ引く。
  */
 public final class GridCraft {
     /** 枠を詰めてから出来上がりが出るまで待つ時間。 */

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import org.junit.jupiter.api.Test;
 
 /**
- * 検索欄の語を履歴に記す契機(goma-org/gomabase#2295 の 3 回目の確かめの 1 —— AE2 のターミナルの語が記されなくなり、
+ * 検索欄の語を履歴に記す契機(実機の確かめ —— AE2 のターミナルの語が記されなくなり、
  * 何も赤くならないまま 1 版を出してしまった)。AE2 のターミナル(閉じたら focus が無くても記す)と EMI の欄
  * (記さない)の両方で、Enter・欄の外を押す・閉じるの道を見る。
  */

@@ -8,8 +8,8 @@ import gomacraft.utility.settings.ClientSettings;
  */
 public final class QuickCraftSettings {
     /**
-     * Alt + クリック・Alt + Shift + クリックを使うか(既定は入 —— 2 回目の確かめで切にしたが、5 回目の確かめでユーザが
-     * 入に戻すと決めた。goma-org/gomabase#2295。ファイルに書かれた値はそのまま使う)。切のあいだは、その操作を EMI へそのまま通す。パターンの無いアイテムを作業台のレシピで作る
+     * Alt + クリック・Alt + Shift + クリックを使うか(既定は入 —— 実機の確かめで一度切にしたが、持ち主が
+     * 入に戻すと決めた。ファイルに書かれた値はそのまま使う)。切のあいだは、その操作を EMI へそのまま通す。パターンの無いアイテムを作業台のレシピで作る
      * のもこの操作からなので、切のあいだは動かない。中クリックはこの設定に依らない。
      */
     public static final ClientSettings.Bool ALT_CLICK =

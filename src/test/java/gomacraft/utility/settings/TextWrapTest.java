@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** ツールチップの折り返しが、日本語の文を空白の位置で折らないこと(goma-org/gomabase#2295 の 4 回目の確かめの 4)。 */
+/** ツールチップの折り返しが、日本語の文を空白の位置で折らないこと(実機の確かめ)。 */
 class TextWrapTest {
     private static int width(int c) {
         return c > 0x7F ? 9 : 6;

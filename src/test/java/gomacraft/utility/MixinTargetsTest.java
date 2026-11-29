@@ -29,7 +29,7 @@ import org.objectweb.asm.tree.MethodNode;
  * mixin の当て先が、組み立ての版の Mod(gradle.properties の版)に在るかを、class ファイルを ASM で読んで確かめる。
  *
  * <p>クライアントの画面に当てる機能は、起動の自己検査(gametest のサーバ)では当たるかを見られない(サーバに当て先の
- * クラスが無い)。本当に当たったかは、gomabase のクライアントの起動の検証が、起動時の 1 行の FAILED で見る。
+ * クラスが無い)。本当に当たったかは、配布側のクライアントの起動の検証が、起動時の 1 行の FAILED で見る。
  * ここはその手前で、版を上げたときに当て先が消えたことを CI で先に知るためのもの。
  *
  * <p>見るもの: 当て先のクラス、injector の {@code method}(名前と、書いてあれば descriptor)、{@code @At} の
@@ -57,7 +57,7 @@ class MixinTargetsTest {
                 continue;
             }
             // 開発用の機能(長時間の確かめの保持)の当て先は、組み立ての依存に無い(mc-runtime-test は Maven に無い)。
-            // 当たったかは、gomabase の箱が保持の 1 行で見る
+            // 当たったかは、配布側の箱が保持の 1 行で見る
             if (Features.DEV_FEATURES.contains(feature)) {
                 continue;
             }

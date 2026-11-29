@@ -7,7 +7,7 @@ import gomacraft.utility.settings.Settings;
 import java.util.List;
 
 /**
- * 段 1(検索まわり)の機能の一覧(goma-org/gomabase#2295)。どれもクライアントだけで動く。
+ * 段 1(検索まわり)の機能の一覧。どれもクライアントだけで動く。
  *
  * <p>このクラスはサーバでも読まれうるので、クライアントのクラスを名前で持たない。中身は
  * {@code gomacraft.utility.search.client} に置き、{@link Feature#init} の中から呼ぶ(呼ばれるのはクライアントだけ)。

@@ -8,7 +8,7 @@ import gomacraft.utility.screenshot.server.ServerInbox;
 import java.util.List;
 
 /**
- * スクショの Discord への投稿(goma-org/gomabase#2295 の段 4)。
+ * スクショの Discord への投稿(段 4)。
  *
  * <p>同意は 1 枚ごとのクリック: 撮ったときのチャット欄の行に「投稿」の文字を足し、押したときだけその 1 枚を
  * サーバへ送る。押さなければ何も送らない。サーバは受けた 1 枚を置き場へ書くだけで、Discord へ出すのは
@@ -58,7 +58,7 @@ public final class ScreenshotFeatures {
             return false;
         }
 
-        /** 受け口はサーバの宣言(gomabase)が決める。手元の設定の画面には出さない。 */
+        /** 受け口はサーバの宣言(配布側)が決める。手元の設定の画面には出さない。 */
         @Override
         public boolean shownInClientSettings() {
             return false;

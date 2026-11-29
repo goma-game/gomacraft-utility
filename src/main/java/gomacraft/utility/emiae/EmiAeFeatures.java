@@ -8,11 +8,11 @@ import java.util.function.Consumer;
 import net.neoforged.bus.api.IEventBus;
 
 /**
- * 段 2(EMI と AE2)の機能(goma-org/gomabase#2295)。
+ * 段 2(EMI と AE2)の機能。
  *
  * <p>⚠ どれも、AE2 のネットワークの中身を EMI の「手持ち」({@code EmiPlayerInventory})へ流さない。流すと EMI が
- * ネットワークの中身の変わるたびに「作れるレシピ」を作り直し、端末が重くなる(EMI Link を外した理由 ——
- * goma-org/gomabase#2286)。在庫の数は、この Mod が持つ索引から描画のときに読むだけにする。
+ * ネットワークの中身の変わるたびに「作れるレシピ」を作り直し、端末が重くなる(EMI Link を外した理由と
+ * 同じ重さ)。在庫の数は、この Mod が持つ索引から描画のときに読むだけにする。
  */
 public final class EmiAeFeatures {
     /** EMI の一覧に、AE のネットワークの在庫数と「クラフト可」の印を出す(閉じている間は {@link #STOCK_QUERY} で問う)。 */
@@ -23,7 +23,7 @@ public final class EmiAeFeatures {
     public static final String QUICK_CRAFT = "emi_ae_quick_craft";
     /**
      * {@link #QUICK_CRAFT} の続き: パターンは無いが、ネットワークの材料で作業台のレシピから作れる品を、クラフト端末の枠で
-     * 作って手元へ(ユーザ決定 goma-org/gomabase#2295 の 2)。AE2 の連携の部品(レシピ移し)を使うので、別に切れるようにする。
+     * 作って手元へ(持ち主の決定)。AE2 の連携の部品(レシピ移し)を使うので、別に切れるようにする。
      */
     public static final String GRID_CRAFT = "emi_ae_grid_craft";
 

@@ -28,7 +28,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * 検索欄の履歴のウィンドウ(AE2 の端末・EMI の検索欄・コンパスで共通 —— goma-org/gomabase#2295。作りの参考は
+ * 検索欄の履歴のウィンドウ(AE2 の端末・EMI の検索欄・コンパスで共通 —— 作りの参考は
  * AE2 Recent Search —— コードは写していない)。
  *
  * <ul>
@@ -627,7 +627,7 @@ public final class SearchHistoryOverlay {
                 save();
             }
         } else if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
-            // お気に入りは中クリックだけ(5 回目の確かめ —— Shift + 左はやめた)
+            // お気に入りは中クリックだけ(実機の確かめ —— Shift + 左はやめた)
             if (store.toggleFavorite(player(), text)) {
                 save();
             }
