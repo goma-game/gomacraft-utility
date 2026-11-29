@@ -158,8 +158,10 @@ public final class SettingsLayout {
                                 setting(QuickCraftSettings.ALT_CLICK,
                                         setting(QuickCraftSettings.SKIP_CONFIRM),
                                         feature(EmiAeFeatures.GRID_CRAFT,
-                                                setting(QuickCraftSettings.GRID_ACTION)))),
-                        feature(EmiAeFeatures.CRAFT_HISTORY))),
+                                                setting(QuickCraftSettings.GRID_ACTION),
+                                                feature(EmiAeFeatures.SIDEBAR_CRAFT)))),
+                        feature(EmiAeFeatures.CRAFT_HISTORY),
+                        feature(EmiAeFeatures.CRAFTABLES))),
                 new Tab(RS_EMI, List.of(
                         feature(EmiRsFeatures.STOCK,
                                 feature(EmiRsFeatures.STOCK_QUERY)))),
