@@ -46,7 +46,10 @@ public final class SortKeys {
     }
 
     /**
-     * 受け取った抽出器で直接比較する {@link Comparator} を組む(持続キャッシュを持つ呼び手用)。
+     * 受け取った抽出器で直接比較する {@link Comparator} を組む(参照で引く層を持たない)。
+     *
+     * <p>⚠ 抽出器は比べる 1 回ごとに呼ばれる。持続キャッシュ(equals で引く表)を持つ呼び手も、これではなく
+     * {@link #comparator} を使う(品が別のインスタンスだと、比べるたびに equals を払う —— #60)。
      */
     public static <K> Comparator<K> order(
             boolean byMod, boolean ascending, Function<? super K, String> modId, Function<? super K, String> name) {

@@ -141,8 +141,11 @@ class Ae2SortKeysTest {
                 Ae2SortKeys.comparator(SortOrder.MOD, SortDir.DESCENDING, ae2(SortOrder.MOD, SortDir.DESCENDING))));
         assertEquals(afterFirst, calls.get(), "2 回目の並べ直しは持続キャッシュを使う");
 
+        // ⚠ 比べ方は並べ直しごとに作り直す(AE2 の updateView が毎回 getKeyComparator を呼ぶのと同じ)。作った
+        // 比べ方は、その並べ直しの間だけ参照で引く層を持つので、使い回すと捨てた後も同じ鍵を返す
         Ae2SortKeys.clearCache();
-        list.sort(byKey);
+        list.sort(Comparator.comparing(GridInventoryEntry::getWhat,
+                Ae2SortKeys.comparator(SortOrder.MOD, SortDir.ASCENDING, ae2(SortOrder.MOD, SortDir.ASCENDING))));
         assertTrue(calls.get() > afterFirst, "clearCache 後は再計算する");
     }
 
