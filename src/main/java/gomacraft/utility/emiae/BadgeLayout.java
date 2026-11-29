@@ -42,6 +42,57 @@ public final class BadgeLayout {
         return (int) ((yPos + offset + 16.0f - 5.0f * s) * (1.0f / s));
     }
 
+    /**
+     * 右上の札(#58)の右端: 品の左端 {@code x} からの距離。下の右の札(小さな字)と同じ右端で、品の枠(18 × 18)の
+     * 右の縁の内側。ここから下は、この Mod が足したもの(AE2 には右上の札が無い)。
+     */
+    public static final float CORNER_RIGHT = 17.0f;
+    /** 右上の札と、左上の「+」の間を空ける幅。 */
+    public static final float CORNER_GAP = 1.0f;
+
+    /**
+     * 左上の小さな「+」({@code labelX(x - 11, …, false)} で描くもの)の右端。字の影(右へ 1)を含む。
+     *
+     * @param plusWidth {@code font.width("+")}
+     */
+    public static float plusRight(float x, int plusWidth) {
+        return (labelX(x - 11.0f, plusWidth, false) + plusWidth) * SCALE_SMALL;
+    }
+
+    /**
+     * EMI がお気に入りのレシピの印(4 × 4)を描く左端: 品の左端 {@code x} からの距離
+     * ({@code EmiRenderHelper#renderRecipeFavorite} が {@code (x + 12, y)} に描く —— EMI 1.1.24)。
+     */
+    public static final float FAVORITE_MARK_LEFT = 12.0f;
+
+    /** 上の帯の札の右の限り。お気に入りのレシピでは EMI の印の手前、ほかは枠の右の縁の内側。 */
+    public static float cornerRight(float x, boolean beforeFavoriteMark) {
+        return beforeFavoriteMark ? x + FAVORITE_MARK_LEFT - CORNER_GAP : x + CORNER_RIGHT;
+    }
+
+    /**
+     * 上の帯の札の倍率。小さな字の倍率を上限に、札が影ごと {@code [left, right]} に収まるまで縮める。
+     *
+     * @param left      札の左の限り(左上に「+」があれば {@link #plusRight} + {@link #CORNER_GAP}、無ければ品の左端)
+     * @param right     札の右の限り({@link #cornerRight})
+     * @param textWidth {@code font.width(札)}(字の後ろの 1 の空きを含む)
+     */
+    public static float cornerScale(float left, float right, int textWidth) {
+        float room = Math.max(0.0f, right - left);
+        // 右へ寄せるときの切り捨て(倍率 1 つ分)も含めて収める
+        return Math.min(SCALE_SMALL, room / (textWidth + 1));
+    }
+
+    /** 上の帯の札の x(倍率を掛けた座標)。影の右端が {@code right} を越えない。 */
+    public static int cornerX(float right, int textWidth, float scale) {
+        return (int) Math.floor(right / scale - textWidth);
+    }
+
+    /** 右上の札の y(倍率を掛けた座標)。品の上端より上に出ない。 */
+    public static int cornerY(float y, float scale) {
+        return (int) Math.ceil(y / scale);
+    }
+
     /** 描画フレーム間で {@code formatAmount} の文字列生成を使い回す上限付きキャッシュ。 */
     public static final class AmountLabelCache<K> {
         private record CachedEntry(long stored, boolean largeFonts, String label) {
