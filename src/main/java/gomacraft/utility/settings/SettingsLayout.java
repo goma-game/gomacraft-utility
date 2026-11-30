@@ -36,18 +36,17 @@ import java.util.Set;
  * 設定の項目が属する機能({@link ClientSettings.Setting#feature} —— toml の節)とは別に持つ: 履歴の件数は
  * {@code [ae2_search_history]} の節に書くが、EMI とコンパスの履歴にも効く。
  *
+ * <p>タブは 4 つ(ストレージと EMI・検索・共有と表示・開発者 —— #115。タブが増えると帯が窮屈になるので、
+ * 新しいまとまりはタブでなく見出し({@link GroupNode})で足す)。
+ *
  * <p>ここに置き忘れた機能・項目は、{@link #OTHER} のタブに並ぶ(画面から消えない)。
  */
 public final class SettingsLayout {
+    /** ストレージの Mod(AE2・RS・IT・Ars・Mekanism の QIO)と EMI をつなぐ機能。Mod ごとの見出しの下に、今の親子のまま並べる。 */
+    public static final String STORAGE_EMI = "storage_emi";
     public static final String SEARCH = "search";
-    public static final String AE2_EMI = "ae2_emi";
-    public static final String ARS_EMI = "ars_emi";
-    public static final String RS_EMI = "rs_emi";
-    public static final String IT_EMI = "it_emi";
-    public static final String QIO_EMI = "qio_emi";
-    public static final String SCREENSHOT = "screenshot";
-    public static final String CHAT = "chat";
-    public static final String TEXT = "text";
+    /** 共有と表示: スクショ・チャットの画像・文字。 */
+    public static final String SHARE = "share";
     public static final String DEV = "dev";
     public static final String OTHER = "other";
 
@@ -137,6 +136,47 @@ public final class SettingsLayout {
         List<String> histories = List.of(SearchFeatures.AE2_SEARCH_HISTORY, SearchFeatures.EMI_SEARCH_HISTORY,
                 SearchFeatures.COMPASS_SEARCH_HISTORY);
         return List.of(
+                new Tab(STORAGE_EMI, List.of(
+                        group("ae2", List.of(),
+                                feature(EmiAeFeatures.STOCK,
+                                        feature(EmiAeFeatures.STOCK_QUERY)),
+                                feature(EmiAeFeatures.CRAFT_CONFIRM),
+                                feature(EmiAeFeatures.QUICK_CRAFT,
+                                        setting(QuickCraftSettings.ALT_CLICK,
+                                                setting(QuickCraftSettings.SKIP_CONFIRM),
+                                                feature(EmiAeFeatures.GRID_CRAFT,
+                                                        setting(QuickCraftSettings.GRID_ACTION),
+                                                        feature(EmiAeFeatures.SIDEBAR_CRAFT)))),
+                                feature(EmiAeFeatures.CRAFT_HISTORY),
+                                feature(EmiAeFeatures.CRAFTABLES,
+                                        setting(CraftablesSettings.WIRELESS))),
+                        group("rs", List.of(),
+                                feature(EmiRsFeatures.STOCK,
+                                        feature(EmiRsFeatures.STOCK_QUERY)),
+                                feature(EmiRsFeatures.QUICK_CRAFT,
+                                        setting(RsQuickCraftSettings.ALT_CLICK,
+                                                setting(RsQuickCraftSettings.SKIP_CONFIRM),
+                                                feature(EmiRsFeatures.GRID_CRAFT,
+                                                        setting(RsQuickCraftSettings.GRID_ACTION)))),
+                                feature(EmiRsFeatures.CRAFT_HISTORY),
+                                feature(gomacraft.utility.features.rs_emi_hover_fix.RsEmiHoverFix.ID)),
+                        group("it", List.of(),
+                                feature(EmiItFeatures.STOCK),
+                                feature(EmiItFeatures.QUICK_CRAFT,
+                                        setting(ItQuickCraftSettings.ALT_CLICK,
+                                                feature(EmiItFeatures.GRID_CRAFT,
+                                                        setting(ItQuickCraftSettings.GRID_ACTION)))),
+                                feature(EmiItFeatures.CRAFT_HISTORY)),
+                        group("ars", List.of(),
+                                feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK),
+                                feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE,
+                                        feature(gomacraft.utility.emiars.EmiArsFeatures.GRID_CRAFT,
+                                                setting(gomacraft.utility.emiars.ArsGridCraftSettings.GRID_ACTION))),
+                                feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY)),
+                        group("qio", List.of(),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.STOCK),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY)))),
                 new Tab(SEARCH, List.of(
                         group("english_name", List.of(),
                                 feature(SearchFeatures.AE2_ENGLISH_SEARCH),
@@ -160,54 +200,16 @@ public final class SettingsLayout {
                         feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.AE2_PATTERN_MOD_SEARCH),
                         feature(SearchFeatures.EXTENDEDAE_TERMINAL))),
-                new Tab(AE2_EMI, List.of(
-                        feature(EmiAeFeatures.STOCK,
-                                feature(EmiAeFeatures.STOCK_QUERY)),
-                        feature(EmiAeFeatures.CRAFT_CONFIRM),
-                        feature(EmiAeFeatures.QUICK_CRAFT,
-                                setting(QuickCraftSettings.ALT_CLICK,
-                                        setting(QuickCraftSettings.SKIP_CONFIRM),
-                                        feature(EmiAeFeatures.GRID_CRAFT,
-                                                setting(QuickCraftSettings.GRID_ACTION),
-                                                feature(EmiAeFeatures.SIDEBAR_CRAFT)))),
-                        feature(EmiAeFeatures.CRAFT_HISTORY),
-                        feature(EmiAeFeatures.CRAFTABLES,
-                                setting(CraftablesSettings.WIRELESS)))),
-                new Tab(ARS_EMI, List.of(
-                        feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK),
-                        feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE,
-                                feature(gomacraft.utility.emiars.EmiArsFeatures.GRID_CRAFT,
-                                        setting(gomacraft.utility.emiars.ArsGridCraftSettings.GRID_ACTION))),
-                        feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY))),
-                new Tab(RS_EMI, List.of(
-                        feature(EmiRsFeatures.STOCK,
-                                feature(EmiRsFeatures.STOCK_QUERY)),
-                        feature(EmiRsFeatures.QUICK_CRAFT,
-                                setting(RsQuickCraftSettings.ALT_CLICK,
-                                        setting(RsQuickCraftSettings.SKIP_CONFIRM),
-                                        feature(EmiRsFeatures.GRID_CRAFT,
-                                                setting(RsQuickCraftSettings.GRID_ACTION)))),
-                        feature(EmiRsFeatures.CRAFT_HISTORY))),
-                new Tab(IT_EMI, List.of(
-                        feature(EmiItFeatures.STOCK),
-                        feature(EmiItFeatures.QUICK_CRAFT,
-                                setting(ItQuickCraftSettings.ALT_CLICK,
-                                        feature(EmiItFeatures.GRID_CRAFT,
-                                                setting(ItQuickCraftSettings.GRID_ACTION)))),
-                        feature(EmiItFeatures.CRAFT_HISTORY))),
-                new Tab(QIO_EMI, List.of(
-                        feature(gomacraft.utility.emiqio.EmiQioFeatures.STOCK),
-                        feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE),
-                        feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY))),
-                new Tab(SCREENSHOT, List.of(
-                        feature(ScreenshotFeatures.SHARE,
-                                setting(ShareSettings.DEFAULT_TARGET),
-                                setting(ShareSettings.CHOOSER_MODIFIER)))),
-                new Tab(CHAT, List.of(
-                        feature(ChatImageFeatures.VIEWER),
-                        feature(ChatImageFeatures.LINK))),
-                new Tab(TEXT, List.of(
-                        feature(SearchFeatures.MCJTYLIB_TEXT))),
+                new Tab(SHARE, List.of(
+                        group("screenshot", List.of(),
+                                feature(ScreenshotFeatures.SHARE,
+                                        setting(ShareSettings.DEFAULT_TARGET),
+                                        setting(ShareSettings.CHOOSER_MODIFIER))),
+                        group("chat", List.of(),
+                                feature(ChatImageFeatures.VIEWER),
+                                feature(ChatImageFeatures.LINK)),
+                        group("text", List.of(),
+                                feature(SearchFeatures.MCJTYLIB_TEXT)))),
                 // 遊ぶ人が触らなくてよいもの: 重さと不具合の直し(困ったときに切るためのもの)
                 new Tab(DEV, List.of(
                         group("fixes", List.of(),

@@ -138,6 +138,7 @@ dependencies {
     testRuntimeOnly "maven.modrinth:mcjtylib:${mcjtylib_version}"
     // 段 3(動作まわり)mekagun_server: 型(SoundEventRegistryObject・IEnergyContainer)だけを使う。
     // MekaWeapons は CurseForge のプロジェクト 929829。自己検査で専用サーバの例外を再現・確かめる
+    // emi_qio_*(#121): QIO の画面の写し・作業台の窓の欄・取り出しの通信の型を使う(当て先の試験も、この jar で見る)
     compileOnly "mekanism:Mekanism:${mekanism_version}"
     selftestCompileOnly "mekanism:Mekanism:${mekanism_version}"
     localRuntime "mekanism:Mekanism:${mekanism_version}"
@@ -179,6 +180,10 @@ dependencies {
     // 公式の maven はパックの jar と別の作りなので、パックと同じ CurseForge のファイルを引く(プロジェクト 243076)
     compileOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
     testRuntimeOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
+    // rs_emi_hover_fix: Refined Storage の EMI の統合の品の問い合わせに当てる(型は Refined Storage と EMI のものだけを
+    // 使うので、組み立てには要らない。当て先の試験が jar を読む)。Modrinth の maven の版の ID で引く(同じ版の番号の
+    // Fabric 版と取り違えない。sha1 は追加時に Modrinth の API とパックの jar で一度照らした)
+    testRuntimeOnly "maven.modrinth:refined-storage-emi-integration:${refinedstorage_emi_integration_version}"
 
     // emi_it_stock・emi_it_quick_craft・emi_it_grid_craft・emi_it_craft_history・it_english_search: Integrated Terminals の
     // 端末の画面の側の写し(タブごと・チャンネルごとの在庫とクラフトの候補)と、作業台つきのタブのクリックと、名前の検索の

@@ -83,6 +83,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex());
         // 段 3(重さ)。MineColonies の JEI の plugin のレシピの一覧づくりで、職のタグの規則の答えを使い回す(#75)
         features.add(new gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache());
+        // 段 3(動作)。Refined Storage の EMI の統合が、JEI の統合と並ぶと品の問い合わせで例外を投げるのを止める(#117)
+        features.add(new gomacraft.utility.features.rs_emi_hover_fix.RsEmiHoverFix());
         // 段 3(重さ)。Botany Pots の植木鉢の候補の作り(ログインと /reload のたび)を軽くする(#87)
         features.add(new gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache());
         // 段 3(重さ)。EMI が品の並びをタグにまとめる処理で、調べるタグをまとめうるものだけにする(#75)

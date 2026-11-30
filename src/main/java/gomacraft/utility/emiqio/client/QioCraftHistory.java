@@ -37,8 +37,14 @@ import net.neoforged.neoforge.common.NeoForge;
  *
  * <p>足さない形: 出力の欄が空・取れないとき(画面の側の出力の欄は、作れるときだけ品を見せ、取れるかもそれで決まる)、持っている
  * 品と重ねられないとき(出力の欄は一部だけを取らない)、数字のキーの先の欄が埋まっているとき(出力の欄へは置けないので入れ替わら
- * ない)。レシピは同じ窓の 9 つの入力の欄から、レシピの一覧で引く。同じ格子のまま何度もクリックするときは、前に引けた ID を
- * 使い回す。
+ * ない)、Shift + クリックで持ち物に入る所が 1 つも無いとき。レシピは同じ窓の 9 つの入力の欄から、レシピの一覧で引く。同じ
+ * 格子のまま何度もクリックするときは、前に引けた ID を使い回す。
+ *
+ * <p>サーバがそのレシピを見せないとき({@code QIOCraftingWindow#canViewRecipe} が偽)は、Mekanism がその答えを出力の欄の
+ * {@code canCraft} として画面の側へ送るので、出力の欄が空・取れない扱いになり、足さない(Mekanism 10.7.19 の jar で確かめた)。
+ *
+ * <p>既知の差: 作るかの最後の判定はサーバがするので、画面の側で分からない分は、作れなくても足す(通信の行き違いで出力の欄・
+ * 持ち物の写しが古いとき)。
  */
 public final class QioCraftHistory {
     private static AbstractContainerMenu lastMenu;
@@ -89,7 +95,9 @@ public final class QioCraftHistory {
         return switch (clickType) {
             case PICKUP -> carried.isEmpty() || (ItemStack.isSameItemSameComponents(carried, output)
                     && carried.getCount() + output.getCount() <= carried.getMaxStackSize());
-            case QUICK_MOVE -> true;
+            // Shift + クリックは持ち物(ホットバーと主の欄)へ入れる。入る所が 1 つも無ければ作らない
+            case QUICK_MOVE -> player.getInventory().getFreeSlot() >= 0
+                    || player.getInventory().getSlotWithRemainingSpace(output) >= 0;
             case THROW -> carried.isEmpty();
             case SWAP -> {
                 // 数字のキー(0〜8)と持ち替えの手(40)。先の欄が空のときだけ取る
