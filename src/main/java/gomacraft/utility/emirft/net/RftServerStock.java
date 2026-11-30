@@ -43,10 +43,11 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  *
  * <p>数えるのは、スキャナーが Alt + クリックの取り出し({@code StorageScannerTileEntity#requestStack} の「全部」の枝 ——
  * RFTools Storage 1.21-6.0.5 の jar で確かめた)で取り出せる倉庫だけ: 経路に入れた({@code isRoutable})、画面から出してよい
- * ({@code isOutputFromGui})、クラフト マネージャーでない、その人が触れる(RFTools の {@code canPlayerAccess} と同じ見方 ——
- * 設定 {@code scannerNoRestrictions} が入か、その人がそのブロックを壊せるか)倉庫。チャンクが読み込まれていない倉庫は
- * 読まない。品の比べ方も取り出しと同じ(品と付加の
- * データ)。「クラフト可」は、その中のクラフト マネージャーが作れる品({@code getCraftables}。スキャナーの画面の「作れる」の
+ * ({@code isOutputFromGui})、クラフト マネージャーでない倉庫。加えて、問うた人が触れる倉庫だけを数える(RFTools の
+ * {@code canPlayerAccess} の判定 —— 設定 {@code scannerNoRestrictions} が入か、そのブロックを壊せるか —— を、問うた人で見る。
+ * RFTools の取り出しの「全部」の枝は、この判定をスキャナーの偽のプレイヤーで見るので、ここは RFTools より厳しめ: 守りの
+ * Mod でその人が壊せない倉庫は、取り出せても数えない)。チャンクが読み込まれていない倉庫は読まない。品の比べ方は取り出しと
+ * 同じ(品と付加のデータ)。「クラフト可」は、その中のクラフト マネージャーが作れる品({@code getCraftables}。スキャナーの画面の「作れる」の
  * 一覧と同じ出どころ)。
  *
  * <p>重さ: RFTools の数え置き({@code countItems} と {@code cachedCounts})は品 1 つごとに全部の倉庫を見直す(覚えるのは
@@ -76,7 +77,8 @@ public final class RftServerStock {
         // 預かった問いに、下限が明けた tick で答える(預かりが無ければ何もしない)
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class,
                 event -> Features.guard(EmiRftFeatures.STOCK_QUERY, RftServerStock::answerHeld));
-        Features.registry().onActiveChange(EmiRftFeatures.STOCK_QUERY, active -> TABLES.clear());
+        // 止めた・動かし直したときに表を捨てる口は持たない: 表はサーバの主の糸だけが触り(設定の画面の糸から消すと、
+        // シングルプレイの内蔵サーバの糸と競う)、作り置きは寿命(TABLE_TTL_MS)で切れる
     }
 
     private static void register(RegisterPayloadHandlersEvent event) {
@@ -263,7 +265,10 @@ public final class RftServerStock {
             return false;
         }
 
-        /** RFTools の {@code StorageScannerTileEntity#canPlayerAccess} と同じ見方(1.21-6.0.5 の jar で確かめた)。 */
+        /**
+         * RFTools の {@code StorageScannerTileEntity#canPlayerAccess} の判定(1.21-6.0.5 の jar で確かめた)を、問うた人で見る
+         * (RFTools の取り出しの「全部」の枝はスキャナーの偽のプレイヤーで見るので、ここは RFTools より厳しめ)。
+         */
         private boolean canAccess(ServerPlayer player, BlockPos pos) {
             if (StorageScannerConfiguration.scannerNoRestrictions.get()) {
                 return true;

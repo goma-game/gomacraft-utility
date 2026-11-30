@@ -48,10 +48,11 @@ public final class RftRemoteStock {
 
     /**
      * その品の答えを知っているか(Alt + クリックが、在庫に無いのか、まだ問うている途中なのかを分ける)。サーバが届かないと
-     * 答えている間は偽(写しの {@code answered} は真を返すが、在庫に無いとは分からない)。
+     * 答えている間は偽(写しの {@code answered} は真を返すが、在庫に無いとは分からない)。鍵が大きすぎて問わない品は、答えを
+     * 知っている扱い(数は出さない —— Refined Storage の側 {@code RsRemoteStock} と同じ。待たせ続けない)。
      */
     static boolean answered(RftStockPayloads.Key key, long now) {
-        return key != null && !unreachable && !TOO_BIG.contains(key) && CACHE.answered(key, now);
+        return key != null && !unreachable && (TOO_BIG.contains(key) || CACHE.answered(key, now));
     }
 
     /** サーバが最後に、届くスキャナーが無いと答えたか(次の届く答え・捨てるまで)。 */
