@@ -63,6 +63,8 @@ public final class Features {
         features.addAll(gomacraft.utility.emiit.EmiItFeatures.all());
         // EMI と Mekanism の QIO(#121。開いている QIO の画面の写しだけを読む)
         features.addAll(gomacraft.utility.emiqio.EmiQioFeatures.all());
+        // EMI と Create の Stock Keeper(#125。開いている画面の写しだけを読む。注文へ足すだけで送らない)
+        features.addAll(gomacraft.utility.emicreate.EmiCreateFeatures.all());
         // 段 3(動作まわり)。専用サーバでだけ当てる直し
         features.add(new gomacraft.utility.features.mekagun_server.MekaGunServerFix());
         // サーバの重さ: EnderDrives の代表のセルの答えを同じ tick の中で使い回す。専用サーバだけ

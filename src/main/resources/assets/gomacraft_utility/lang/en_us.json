@@ -254,5 +254,21 @@
   "gomacraft_utility.feature.emi_qio_quick_take.tooltip": "While a QIO screen is open, Alt + click an EMI item to take a stack of it from the QIO.",
   "gomacraft_utility.feature.emi_qio_craft_history": "Record crafting history",
   "gomacraft_utility.feature.emi_qio_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you take the output of a QIO crafting window.",
-  "gomacraft_utility.qio_quick_take.not_stored": "%s is not in the QIO"
+  "gomacraft_utility.qio_quick_take.not_stored": "%s is not in the QIO",
+  "gomacraft_utility.settings.group.create": "Create Stock Keeper",
+  "gomacraft_utility.feature.emi_create_stock": "Stock counts",
+  "gomacraft_utility.feature.emi_create_stock.tooltip": "While a Create Stock Keeper request screen is open, shows the network's stock counts in EMI.",
+  "gomacraft_utility.feature.emi_create_order": "Alt + click to add to order",
+  "gomacraft_utility.feature.emi_create_order.tooltip": "While a Stock Keeper request screen is open, Alt + click an EMI item to add 1 to the order (Shift: 1 stack). Nothing is sent until you press the Stock Keeper's send button.",
+  "gomacraft_utility.feature.create_english_search": "Create Stock Keeper",
+  "gomacraft_utility.feature.create_english_search.tooltip": "Lets the Create Stock Keeper search also match English item names.",
+  "gomacraft_utility.feature.create_search_key": "F-key search (Create)",
+  "gomacraft_utility.feature.create_search_key.tooltip": "Same as the AE2 terminal F key, in the Create Stock Keeper: F on a Stock Keeper item sends its name to EMI (Alt + F for @modid); F on an inventory or EMI item sends it to the Stock Keeper search box. Hover an unfocused Stock Keeper or EMI search box and press F to copy the query to the other.",
+  "gomacraft_utility.feature.create_search_sync_toggle": "Sync flip (Create)",
+  "gomacraft_utility.feature.create_search_sync_toggle.tooltip": "Double-click the Create Stock Keeper search box to flip its search sync setting for now (off becomes both ways; any other setting becomes off). While flipped, the search box has a blue outline.",
+  "gomacraft_utility.feature.create_search_history": "Create",
+  "gomacraft_utility.feature.create_search_history.tooltip": "Shows the search history next to the Create Stock Keeper search box (shared with AE2 terminals and EMI).",
+  "gomacraft_utility.create_order.not_stored": "%s is not in stock",
+  "gomacraft_utility.create_order.full": "The order has no room for another item type",
+  "gomacraft_utility.create_order.list_mode": "Items can't be added while ordering from a clipboard list"
 }
