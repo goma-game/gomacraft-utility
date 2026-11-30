@@ -18,7 +18,9 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
@@ -110,10 +112,10 @@ public final class ItQuickCraft {
         }
         ItStockBadges.Target<?> target = ItStockBadges.targetOf(menu, stack);
         if (target == null) {
-            // 品・液体のタブの写しがまだ無い(端末がネットワークにつながっていない): 端末と同じく何もしない。
-            // ⚠ 扱ったことにしない(false)ので、クリックは EMI へ素通りする(EMI の一覧のふつうの操作になる。見た目の動きは
-            // 変えない。つながっていないと端末の欄も動かないので、害は無い)
-            return false;
+            // その種類のタブが無効(つながっていない・その種類の保管もレシピも無い・写しがまだ届いていない)ときは、Refined Storage の格子が無効の間と同じく
+            // 何もしない(操作は EMI へも渡さない)。品・液体でない枠は、端末の側の話ではないので EMI に任せる
+            Object key = stack.getKey();
+            return key instanceof Item || key instanceof Fluid;
         }
         return handle(mc, menu, target, gesture, hovered);
     }
