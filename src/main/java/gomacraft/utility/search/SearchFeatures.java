@@ -74,6 +74,13 @@ public final class SearchFeatures {
     public static final String OCC_SEARCH_KEY = "occ_search_key";
     public static final String OCC_SEARCH_SYNC_TOGGLE = "occ_search_sync_toggle";
     public static final String OCC_SEARCH_HISTORY = "occ_search_history";
+    /**
+     * RFTools Storage のストレージ スキャナーの検索の機能(#132)。上の端末と同じ単位で持つ(欄は mcjtylib の部品なので、
+     * 共通の部品へは {@code RftSearchTerminal} の箱を通して渡す。mixin は持たない)。
+     */
+    public static final String RFT_SEARCH_KEY = "rft_search_key";
+    public static final String RFT_SEARCH_SYNC_TOGGLE = "rft_search_sync_toggle";
+    public static final String RFT_SEARCH_HISTORY = "rft_search_history";
     /** Nature's Compass の検索で、英語名でも当たるようにする。 */
     public static final String NATURESCOMPASS_SEARCH = "naturescompass_search";
     /** Explorer's Compass の検索で、英語名でも当たるようにする。 */
@@ -95,6 +102,8 @@ public final class SearchFeatures {
     private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
     /** Occultism の版の範囲(EMI の側の機能と同じ。理由は {@code emiocc.EmiOccFeatures#OCCULTISM})。 */
     private static final Requirement OCC = Requirement.of("occultism", "[1.227.0,2)");
+    /** RFTools Storage(版は Maven の形でないので範囲を書かない。理由は {@code emirft.EmiRftFeatures#RFTOOLS})。 */
+    private static final Requirement RFT = Requirement.of("rftoolsstorage");
     /**
      * Refined Storage の公式の EMI 連携。格子は、EMI などの synchronizer が 1 つも登録されていないと、検索欄に同期の
      * listener を付けない(2.0.9 の {@code AbstractGridScreen#init})ので、無ければ同期の反転は見かけだけになる。
@@ -153,6 +162,12 @@ public final class SearchFeatures {
                         context -> gomacraft.utility.search.client.OccSearchTerminal.initSync(context)),
                 feature(OCC_SEARCH_HISTORY, List.of(OCC),
                         context -> gomacraft.utility.search.client.OccSearchTerminal.initHistory(context)),
+                feature(RFT_SEARCH_KEY, List.of(RFT, EMI),
+                        context -> gomacraft.utility.search.client.RftSearchTerminal.initKey(context)),
+                feature(RFT_SEARCH_SYNC_TOGGLE, List.of(RFT, EMI),
+                        context -> gomacraft.utility.search.client.RftSearchTerminal.initSync(context)),
+                feature(RFT_SEARCH_HISTORY, List.of(RFT),
+                        context -> gomacraft.utility.search.client.RftSearchTerminal.initHistory(context)),
                 // コンパスと mcjtylib の版は Maven の形でないので、範囲を書かない(当て先が変われば FAILED で気付く)
                 feature(NATURESCOMPASS_SEARCH, List.of(Requirement.of("naturescompass")),
                         context -> {

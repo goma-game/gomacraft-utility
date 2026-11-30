@@ -149,6 +149,12 @@ dependencies {
     // 公式の maven の版はパックの jar と中身が違う(sha1 が合わない)ので、パックと同じ CurseForge のファイルを引く(プロジェクト 361026)
     compileOnly "curse.maven:occultism-361026:${occultism_file}"
     testRuntimeOnly "curse.maven:occultism-361026:${occultism_file}"
+    // emi_rft_*・rft_*(#132): RFTools Storage のストレージ スキャナーの画面・取り出しと格子の通信・数える側の型を使い、
+    // 当て先の試験が jar を読む(RFTools Base はスキャナーの型の親と API。mcjtylib は上で足してある)
+    compileOnly "maven.modrinth:rftools-storage:${rftoolsstorage_version}"
+    compileOnly "maven.modrinth:rftools-base:${rftoolsbase_version}"
+    testRuntimeOnly "maven.modrinth:rftools-storage:${rftoolsstorage_version}"
+    testRuntimeOnly "maven.modrinth:rftools-base:${rftoolsbase_version}"
     // enderdrives_primary_cache: 型(DeduplicatedEnderCell)を使い、当て先の試験が jar を読む
     compileOnly "curse.maven:enderdrives-1226739:${enderdrives_file}"
     testRuntimeOnly "curse.maven:enderdrives-1226739:${enderdrives_file}"
