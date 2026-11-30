@@ -2,6 +2,7 @@ package gomacraft.utility.emirs.client;
 
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
 import gomacraft.utility.emiae.RemoteStockCache;
+import gomacraft.utility.emiae.RemoteStockTiming;
 import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emirs.net.RsStockPayloads;
 import io.netty.buffer.Unpooled;
@@ -16,13 +17,11 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * 格子の端末を閉じているときの Refined Storage の在庫数(サーバへ問い合わせた答えの写し)。間隔・寿命・大きさの上限は
- * AE2 の側({@code emiae.client.RemoteStock})と同じ値と理由で持つ。
+ * 格子の端末を閉じているときの Refined Storage の在庫数(サーバへ問い合わせた答えの写し)。間隔・寿命・大きさの上限・
+ * 先読み・フレームの終わりに送る形は、AE2 の側({@code emiae.client.RemoteStock})と同じ値と理由で持つ。
  */
 public final class RsRemoteStock {
-    static final RemoteStockCache<PlatformResourceKey> CACHE = new RemoteStockCache<>(
-            /* 答えの寿命 */ 5000, /* 送る間隔(サーバの下限 1 秒より長く) */ 2000, /* 届かないときの間 */ 10000,
-            /* 返事を待つ期限 */ 5000, RsStockPayloads.MAX_KEYS);
+    static final RemoteStockCache<PlatformResourceKey> CACHE = RemoteStockTiming.newCache(RsStockPayloads.MAX_KEYS);
     /** 1 回の問いの鍵の大きさの合計の上限(custom payload の 32767 バイトに余裕を持たせる)。 */
     static final int QUERY_BUDGET_BYTES = 24000;
     /** 1 品の鍵の大きさの上限(これを越える品は、在庫数を出さない)。 */
@@ -41,12 +40,19 @@ public final class RsRemoteStock {
         return CACHE.get(key, now);
     }
 
+    /** 描画から: すぐ見えそうな品(前後のページ)を先読みに溜める。 */
+    static void prefetch(PlatformResourceKey key, long now) {
+        if (key != null && !TOO_BIG.contains(key)) {
+            CACHE.prefetch(key, now);
+        }
+    }
+
     static void clear() {
         CACHE.clear();
         TOO_BIG.clear();
     }
 
-    /** 描画の最後に: 溜まった品を、間隔が来ていれば送る。サーバにこの Mod の口が無ければ何もしない。 */
+    /** フレームの終わりに: 溜まった品を、間隔が来ていれば送る。サーバにこの Mod の口が無ければ何もしない。 */
     static void flush(long now) {
         ClientPacketListener current = Minecraft.getInstance().getConnection();
         if (current != connection) {

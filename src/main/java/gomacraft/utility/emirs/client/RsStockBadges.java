@@ -35,6 +35,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
 
@@ -60,12 +61,17 @@ public final class RsStockBadges {
     /** 液体の 1 バケツの量(Refined Storage の液体の量は NeoForge の量 —— AE2 の液体の札と同じ単位で書く)。 */
     private static final long BUCKET = 1000;
 
+    /** このフレームで、閉じた間の数を引いた区画があったか(送るのはフレームの終わりに 1 回。AE2 の側と同じ理由 —— #107)。 */
+    private static boolean remoteDrawn;
+
     private RsStockBadges() {
     }
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Features.guard(EmiRsFeatures.STOCK, RsStockBadges::resetCaches));
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class,
+                event -> Features.guard(EmiRsFeatures.STOCK, RsStockBadges::flushAfterFrame));
         Features.registry().onActiveChange(EmiRsFeatures.STOCK, active -> {
             if (!active) {
                 resetCaches();
@@ -77,7 +83,18 @@ public final class RsStockBadges {
         StockClaims.addOtherTerminal(() -> Features.guard(EmiRsFeatures.STOCK, () -> openMenu() != null, false));
     }
 
+    private static void flushAfterFrame() {
+        if (!remoteDrawn) {
+            return;
+        }
+        remoteDrawn = false;
+        if (Features.registry().isOn(EmiRsFeatures.STOCK_QUERY)) {
+            RsRemoteStock.flush(System.currentTimeMillis());
+        }
+    }
+
     private static void resetCaches() {
+        remoteDrawn = false;
         KEYS.clear();
         AMOUNT_LABELS.clear();
         CORNER_LABELS.clear();
@@ -140,12 +157,14 @@ public final class RsStockBadges {
                     if (key == null) {
                         continue;
                     }
+                    // 数は先に引く(閉じた間は、これで問う品に溜まる)。AE2 の答えを待ってから問うと、AE2 の返事と
+                    // こちらの返事を順に待つことになる(#107)
+                    StockIndex.Stock stock = lookup.apply(key);
                     // 格子を閉じているときは、AE2 が描く品と、AE2 の答えを待っている品を飛ばす(AE2 の端末を開いている
                     // 間は、全部を AE2 が描く)
                     if (repository == null && StockClaims.aeClaims(ingredient, now) != StockClaims.Answer.NONE) {
                         continue;
                     }
-                    StockIndex.Stock stock = lookup.apply(key);
                     if (stock == null || (stock.stored() <= 0 && !stock.craftable())) {
                         continue;
                     }
@@ -187,7 +206,21 @@ public final class RsStockBadges {
             }
         }
         if (remote) {
-            RsRemoteStock.flush(now);
+            prefetchNeighbours(space, stacks, startIndex, now);
+            remoteDrawn = true;
+        }
+    }
+
+    /** 前後のページの品を先読みに溜める(AE2 の側と同じ —— #107)。 */
+    private static void prefetchNeighbours(EmiScreenManager.ScreenSpace space, List<? extends EmiIngredient> stacks,
+            int startIndex, long now) {
+        int page = space.pageSize;
+        int size = stacks.size();
+        for (int j = Math.max(0, startIndex + page), end = Math.min(size, startIndex + 2 * page); j < end; j++) {
+            RsRemoteStock.prefetch(keyOf(stacks.get(j)), now);
+        }
+        for (int j = Math.max(0, startIndex - page), end = Math.min(size, startIndex); j < end; j++) {
+            RsRemoteStock.prefetch(keyOf(stacks.get(j)), now);
         }
     }
 
