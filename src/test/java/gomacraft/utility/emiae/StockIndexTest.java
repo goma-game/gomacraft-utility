@@ -54,6 +54,21 @@ class StockIndexTest {
     }
 
     @Test
+    void anEmptyCopyDoesNotHoldBackTheFirstContents() {
+        // 端末を開いた最初のフレームでは、写しがまだ空(中身は後から届く)。届いたら間隔を待たずに作り直す(#107)
+        StockIndex<String> index = new StockIndex<>(500);
+        Object repo = new Object();
+        List<Entry> entries = new ArrayList<>();
+        assertTrue(refresh(index, repo, 1000, entries));
+        assertTrue(index.isEmpty());
+        assertTrue(refresh(index, repo, 1016, entries), "空の間は毎回なめ直す");
+        entries.add(new Entry("iron", 7, false));
+        assertTrue(refresh(index, repo, 1033, entries), "中身が届いたフレームで作り直す");
+        assertEquals(7, index.get("iron").stored());
+        assertFalse(refresh(index, repo, 1050, entries), "中身が在れば、今までどおり間隔の内は作り直さない");
+    }
+
+    @Test
     void clearForgetsTheSource() {
         StockIndex<String> index = new StockIndex<>(500);
         Object repo = new Object();

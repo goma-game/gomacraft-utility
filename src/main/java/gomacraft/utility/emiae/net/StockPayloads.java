@@ -15,7 +15,7 @@ import net.minecraft.resources.ResourceLocation;
  * 端末を閉じているときの在庫数の問い合わせ(画面 → サーバ)と答え(サーバ → 画面)。
  *
  * <p>⚠ 1 回に問える品は {@link #MAX_KEYS} まで(読む側の codec がそれを超えた分を拒む)。送るのは一覧に
- * 見えている品だけ。
+ * 見えている品と、前後のページの先読みの品(1 回の上限の半分まで —— #107)。
  */
 public final class StockPayloads {
     /** 1 回の問い合わせの品の上限(EMI の一覧の 1 頁は大きな画面でも数百)。 */

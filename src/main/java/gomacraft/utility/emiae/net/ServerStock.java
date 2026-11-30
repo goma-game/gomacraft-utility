@@ -22,14 +22,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import gomacraft.utility.emiae.QueryGate;
+import gomacraft.utility.emiae.RemoteStockTiming;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -60,11 +64,12 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  */
 public final class ServerStock {
     /**
-     * 1 人あたりの問い合わせの間隔の下限(1 秒)。これより早い問い合わせは黙って捨てる。⚠ tick ではなく時刻で数える
-     * (画面はミリ秒で 2 秒おきに送る。tick で数えると、TPS が落ちたときに下限を割って捨てられ続ける)。
+     * 1 人あたりの問い合わせの間隔の下限(1 秒)。これより早い問い合わせは預かり、下限が明けた最初の tick に答える
+     * ({@link QueryGate}。#107 の前は黙って捨てていた)。⚠ tick ではなく時刻で数える(画面はミリ秒で数えて送る。tick で
+     * 数えると、TPS が落ちたときに下限を割り続ける)。
      */
-    static final long MIN_INTERVAL_MS = 1000;
-    private static final Map<ServerPlayer, Long> LAST_MS = new WeakHashMap<>();
+    static final long MIN_INTERVAL_MS = RemoteStockTiming.SERVER_MIN_INTERVAL_MS;
+    private static final QueryGate<ServerPlayer, AEKey> GATE = new QueryGate<>(MIN_INTERVAL_MS, StockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("ae");
 
@@ -75,6 +80,20 @@ public final class ServerStock {
     public static void init(IEventBus modBus) {
         modBus.addListener(RegisterPayloadHandlersEvent.class,
                 event -> Features.guard(EmiAeFeatures.STOCK_QUERY, () -> register(event)));
+        // 預かった問いに、下限が明けた tick で答える(預かりが無ければ何もしない)
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class,
+                event -> Features.guard(EmiAeFeatures.STOCK_QUERY, ServerStock::answerHeld));
+    }
+
+    private static void answerHeld() {
+        if (!GATE.hasPending()) {
+            return;
+        }
+        GATE.takeDue(System.currentTimeMillis()).forEach((player, keys) -> {
+            if (!player.hasDisconnected() && player.connection.hasChannel(StockPayloads.Reply.TYPE)) {
+                PacketDistributor.sendToPlayer(player, answer(player, keys));
+            }
+        });
     }
 
     private static void register(RegisterPayloadHandlersEvent event) {
@@ -92,26 +111,15 @@ public final class ServerStock {
 
     private static void handle(StockPayloads.Query query, IPayloadContext context) {
         Features.guard(EmiAeFeatures.STOCK_QUERY, () -> {
-            if (!(context.player() instanceof ServerPlayer player) || !allow(player, System.currentTimeMillis())) {
+            if (!(context.player() instanceof ServerPlayer player)
+                    || !player.connection.hasChannel(StockPayloads.Reply.TYPE)) {
                 return;
             }
-            if (!player.connection.hasChannel(StockPayloads.Reply.TYPE)) {
-                return;
+            List<AEKey> keys = GATE.offer(player, query.keys(), System.currentTimeMillis());
+            if (keys != null) {
+                context.reply(answer(player, keys));
             }
-            context.reply(answer(player, query.keys()));
         });
-    }
-
-    /** 間隔の下限を見て、通すなら時刻を記す。 */
-    static boolean allow(ServerPlayer player, long now) {
-        synchronized (LAST_MS) {
-            Long last = LAST_MS.get(player);
-            if (last != null && now - last < MIN_INTERVAL_MS && now >= last) {
-                return false;
-            }
-            LAST_MS.put(player, now);
-            return true;
-        }
     }
 
     /** 答えを作る(自己検査からも呼ぶ)。 */

@@ -25,6 +25,8 @@ public final class StockIndex<K> {
     private Map<K, Stock> map = Map.of();
     private Object source;
     private long builtAt;
+    /** 前の作り直しで、写しに 1 件も無かったか。 */
+    private boolean sawNone;
     private int rebuilds;
 
     public StockIndex(long minIntervalMs) {
@@ -32,7 +34,11 @@ public final class StockIndex<K> {
     }
 
     /**
-     * 写しが変わった(別の端末を開いた)か、前の作り直しから {@code minIntervalMs} 経っていれば作り直す。
+     * 写しが変わった(別の端末を開いた)か、前の作り直しから {@code minIntervalMs} 経っているか、前の作り直しで写しが
+     * 空だったら作り直す。
+     *
+     * <p>空だったときに待たないのは、端末を開いた最初のフレームでは写しがまだ届いておらず(サーバが中身を送るのは開いた
+     * 後)、そこで空の索引を作ると、中身が届いても間隔の分だけ数が出なかったため(#107)。空の写しをなめるのは軽い。
      *
      * @param sourceId 写しの実物(同じものかを == で見る)
      * @param now      今の時刻(ミリ秒)
@@ -41,12 +47,14 @@ public final class StockIndex<K> {
      */
     public <E> boolean refresh(Object sourceId, long now, Iterable<E> entries, Function<E, K> key,
             ToLongFunction<E> stored, Predicate<E> craftable) {
-        if (sourceId == source && now - builtAt < minIntervalMs) {
+        if (sourceId == source && now - builtAt < minIntervalMs && !sawNone) {
             return false;
         }
         Map<K, Stock> next = new HashMap<>();
+        boolean none = true;
         try {
             for (E e : entries) {
+                none = false;
                 K k = key.apply(e);
                 if (k == null) {
                     continue;
@@ -64,6 +72,7 @@ public final class StockIndex<K> {
             return false;
         }
         map = next;
+        sawNone = none;
         source = sourceId;
         builtAt = now;
         rebuilds++;

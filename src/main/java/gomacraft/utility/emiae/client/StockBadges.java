@@ -20,6 +20,7 @@ import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
 import gomacraft.utility.emiae.EmiAeFeatures;
+import gomacraft.utility.emiae.NeighbourPages;
 import gomacraft.utility.emiae.StockIndex;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -34,6 +35,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.joml.Matrix4f;
@@ -58,12 +60,21 @@ public final class StockBadges {
     private static final BadgeLayout.AmountLabelCache<AEKey> CORNER_LABELS =
             new BadgeLayout.AmountLabelCache<>(KEY_CACHE_LIMIT);
 
+    /**
+     * このフレームで、閉じた間の数を引いた区画があったか。EMI は区画(一覧・お気に入り・作れるもの…)ごとに描くので、
+     * 区画ごとに送ると、最初の区画の品だけが送られ、ほかの区画の品は次の間隔まで待った(#107)。送るのはフレームの
+     * 終わりに 1 回。
+     */
+    private static boolean remoteDrawn;
+
     private StockBadges() {
     }
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Features.guard(EmiAeFeatures.STOCK, StockBadges::resetCaches));
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class,
+                event -> Features.guard(EmiAeFeatures.STOCK, StockBadges::flushAfterFrame));
         Features.registry().onActiveChange(EmiAeFeatures.STOCK, active -> {
             if (!active) {
                 resetCaches();
@@ -97,7 +108,18 @@ public final class StockBadges {
         return RemoteStock.answered(key, now) ? StockClaims.Answer.NONE : StockClaims.Answer.WAIT;
     }
 
+    private static void flushAfterFrame() {
+        if (!remoteDrawn) {
+            return;
+        }
+        remoteDrawn = false;
+        if (Features.registry().isOn(EmiAeFeatures.STOCK_QUERY)) {
+            RemoteStock.flush(System.currentTimeMillis());
+        }
+    }
+
     private static void resetCaches() {
+        remoteDrawn = false;
         KEYS.clear();
         AMOUNT_LABELS.clear();
         CORNER_LABELS.clear();
@@ -196,7 +218,23 @@ public final class StockBadges {
             }
         }
         if (remote) {
-            RemoteStock.flush(now);
+            prefetchNeighbours(space, stacks, startIndex, now);
+            remoteDrawn = true;
+        }
+    }
+
+    /**
+     * 前後のページの品を先読みに溜める(#107。ページを送った直後に数がすぐ出るように)。先読みは、見えている品の問いの
+     * 1 回の上限の余りに載るか、ほかに送るものが無いときに長いほうの間隔で送られる。
+     */
+    private static void prefetchNeighbours(EmiScreenManager.ScreenSpace space, List<? extends EmiIngredient> stacks,
+            int startIndex, long now) {
+        int[] r = NeighbourPages.ranges(startIndex, space.pageSize, stacks.size());
+        for (int j = r[0]; j < r[1]; j++) {
+            RemoteStock.prefetch(keyOf(stacks.get(j)), now);
+        }
+        for (int j = r[2]; j < r[3]; j++) {
+            RemoteStock.prefetch(keyOf(stacks.get(j)), now);
         }
     }
 

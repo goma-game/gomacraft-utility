@@ -9,9 +9,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class RemoteStockCacheTest {
-    /** 寿命 3 秒・間隔 1 秒・届かないときの間 10 秒・返事の期限 2.5 秒・1 回 2 品。 */
+    /** 寿命 3 秒・間隔 1 秒(まだ数を出せない品は 0.6 秒)・届かないときの間 10 秒・返事の期限 2.5 秒・1 回 2 品。 */
     private static RemoteStockCache<String> cache() {
-        return new RemoteStockCache<>(3000, 1000, 10000, 2500, 2);
+        return new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 2);
     }
 
     @Test
@@ -21,9 +21,76 @@ class RemoteStockCacheTest {
         assertNull(c.get("b", 0));
         assertNull(c.get("c", 0));
         assertEquals(List.of("a", "b"), c.takeDue(0), "1 回は上限まで");
-        assertEquals(List.of(), c.takeDue(999), "間隔の内は送らない");
-        assertEquals(List.of("c"), c.takeDue(1000));
+        c.get("c", 500);
+        assertEquals(List.of(), c.takeDue(599), "まだ数を出せない品でも、短いほうの間隔の内は送らない");
+        c.get("c", 600);
+        assertEquals(List.of("c"), c.takeDue(600), "まだ数を出せない品は、短いほうの間隔で送る(#107)");
         assertEquals(List.of(), c.takeDue(5000), "見ていない品は問わない");
+    }
+
+    @Test
+    void refreshingShownCountsWaitsTheLongInterval() {
+        RemoteStockCache<String> c = cache();
+        c.put("a", new StockIndex.Stock(5, false), 0);
+        c.get("b", 2500);
+        assertEquals(List.of("b"), c.takeDue(2500));
+        c.put("b", new StockIndex.Stock(1, false), 2550);
+        // a は古くなったが数は出している: 問い直しは長いほうの間隔
+        assertEquals(5, c.get("a", 3000).stored());
+        assertEquals(List.of(), c.takeDue(3100), "数を出している品の問い直しに短い間隔を使った");
+        c.get("a", 3500);
+        assertEquals(List.of("a"), c.takeDue(3500));
+    }
+
+    @Test
+    void keysOfPagesLeftBehindAreNotSentAndTheCurrentPageGoesFirst() {
+        RemoteStockCache<String> c = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 2);
+        c.get("x", 0);
+        assertEquals(List.of("x"), c.takeDue(0));
+        // 1 ページ目を見て、すぐ 2 ページ目へ送った
+        c.get("p1a", 100);
+        c.get("p1b", 100);
+        for (long now = 200; now <= 1200; now += 100) {
+            c.get("p2a", now);
+            c.get("p2b", now);
+        }
+        assertEquals(List.of("p2a", "p2b"), c.takeDue(1200), "今のページの品を先に、通り過ぎたページの品は捨てる");
+        assertEquals(List.of(), c.takeDue(5000), "通り過ぎたページの品を後から送った");
+    }
+
+    @Test
+    void visibleKeysComeFirstAndPrefetchFillsAtMostHalfTheQuery() {
+        RemoteStockCache<String> c = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 4);
+        c.prefetch("n1", 0);
+        c.prefetch("n2", 0);
+        c.prefetch("n3", 0);
+        c.get("v1", 0);
+        c.get("v2", 0);
+        assertEquals(List.of("v1", "v2"), c.takeDue(0), "見えている品が上限の半分を埋めたら、先読みは載せない");
+        RemoteStockCache<String> d = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 4);
+        d.prefetch("n1", 0);
+        d.prefetch("n2", 0);
+        d.prefetch("n3", 0);
+        d.get("v", 0);
+        assertEquals(List.of("v", "n1"), d.takeDue(0), "見えている品を先に、先読みは上限の半分まで");
+    }
+
+    @Test
+    void prefetchRidesOnTheSpareRoomAndNeverUsesTheShortInterval() {
+        RemoteStockCache<String> c = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 4);
+        c.get("v", 0);
+        c.prefetch("n1", 0);
+        c.prefetch("v", 0);
+        assertEquals(List.of("v", "n1"), c.takeDue(0), "見えている品を先に、余りに先読み");
+        c.put("v", new StockIndex.Stock(1, false), 10);
+        c.put("n1", new StockIndex.Stock(1, false), 10);
+        // 次のページへ送った: 先読みで知っているので、すぐ数が出る
+        assertEquals(1, c.get("n1", 300).stored());
+        c.prefetch("n1", 300);
+        c.prefetch("m", 700);
+        assertEquals(List.of(), c.takeDue(700), "先読みだけで短い間隔を使った");
+        c.prefetch("m", 1000);
+        assertEquals(List.of("m"), c.takeDue(1000), "先読みだけでも長いほうの間隔では送る");
     }
 
     @Test
@@ -54,7 +121,7 @@ class RemoteStockCacheTest {
     @Test
     void sendsEachKeyOncePerCycleOverTime() {
         // 30 秒、毎フレーム(16 ミリ秒ごと)同じ品を見て、返事は送ってから 200 ミリ秒で来る
-        RemoteStockCache<String> c = new RemoteStockCache<>(5000, 2000, 10000, 5000, 256);
+        RemoteStockCache<String> c = RemoteStockTiming.newCache(256);
         List<Long> sentAt = new ArrayList<>();
         long replyAt = -1;
         for (long now = 0; now <= 30000; now += 16) {
@@ -117,7 +184,8 @@ class RemoteStockCacheTest {
         c.unreachable(100);
         assertNull(c.get("a", 200));
         assertEquals(List.of(), c.takeDue(5000), "届かないと言われたら、しばらく問わない");
-        assertEquals(List.of("a"), c.takeDue(10100));
+        c.get("a", 10100);
+        assertEquals(List.of("a"), c.takeDue(10100), "間が明けたら、見えている品を問う");
         c.clear();
         assertTrue(c.takeDue(10200).isEmpty());
     }
