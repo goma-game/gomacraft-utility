@@ -19,6 +19,7 @@ import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
 import gomacraft.utility.emiae.SlotAmounts;
+import gomacraft.utility.emiae.NeighbourPages;
 import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emirs.EmiRsFeatures;
@@ -144,6 +145,8 @@ public final class RsStockBadges {
         Matrix4f base = null;
         Matrix4f cornerMatrix = null;
         boolean blendDisabled = false;
+        // 閉じた間に、AE2 が描かない品が 1 つでも在ったか(全部を AE2 が描くなら、先読みもしない)
+        boolean askedAny = false;
         pose.pushPose();
         try {
             outer:
@@ -157,14 +160,21 @@ public final class RsStockBadges {
                     if (key == null) {
                         continue;
                     }
-                    // 数は先に引く(閉じた間は、これで問う品に溜まる)。AE2 の答えを待ってから問うと、AE2 の返事と
-                    // こちらの返事を順に待つことになる(#107)
-                    StockIndex.Stock stock = lookup.apply(key);
                     // 格子を閉じているときは、AE2 が描く品と、AE2 の答えを待っている品を飛ばす(AE2 の端末を開いている
-                    // 間は、全部を AE2 が描く)
-                    if (repository == null && StockClaims.aeClaims(ingredient, now) != StockClaims.Answer.NONE) {
-                        continue;
+                    // 間は、全部を AE2 が描く)。AE2 が描く品は問いもしない。答えを待っている品は、数だけ引いておく
+                    // (閉じた間は、これで問う品に溜まる。AE2 の返事を待ってから問うと、返事を順に待つ —— #107)
+                    if (repository == null) {
+                        StockClaims.Answer claim = StockClaims.aeClaims(ingredient, now);
+                        if (claim == StockClaims.Answer.AE) {
+                            continue;
+                        }
+                        askedAny = true;
+                        if (claim == StockClaims.Answer.WAIT) {
+                            lookup.apply(key);
+                            continue;
+                        }
                     }
+                    StockIndex.Stock stock = lookup.apply(key);
                     if (stock == null || (stock.stored() <= 0 && !stock.craftable())) {
                         continue;
                     }
@@ -205,7 +215,7 @@ public final class RsStockBadges {
                 pose.popPose();
             }
         }
-        if (remote) {
+        if (remote && askedAny) {
             prefetchNeighbours(space, stacks, startIndex, now);
             remoteDrawn = true;
         }
@@ -214,12 +224,11 @@ public final class RsStockBadges {
     /** 前後のページの品を先読みに溜める(AE2 の側と同じ —— #107)。 */
     private static void prefetchNeighbours(EmiScreenManager.ScreenSpace space, List<? extends EmiIngredient> stacks,
             int startIndex, long now) {
-        int page = space.pageSize;
-        int size = stacks.size();
-        for (int j = Math.max(0, startIndex + page), end = Math.min(size, startIndex + 2 * page); j < end; j++) {
+        int[] r = NeighbourPages.ranges(startIndex, space.pageSize, stacks.size());
+        for (int j = r[0]; j < r[1]; j++) {
             RsRemoteStock.prefetch(keyOf(stacks.get(j)), now);
         }
-        for (int j = Math.max(0, startIndex - page), end = Math.min(size, startIndex); j < end; j++) {
+        for (int j = r[2]; j < r[3]; j++) {
             RsRemoteStock.prefetch(keyOf(stacks.get(j)), now);
         }
     }

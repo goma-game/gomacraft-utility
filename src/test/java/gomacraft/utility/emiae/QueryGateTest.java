@@ -55,9 +55,12 @@ class QueryGateTest {
     void clientIntervalsStayAboveTheServerFloor() {
         // 画面が下限の近くで送ると、サーバの重い tick で間が縮んで見える。古いサーバはそれを黙って捨てる(返事の期限まで
         // 待たされる)ので、余裕を持たせる
-        assertTrue(RemoteStockTiming.NEW_KEY_INTERVAL_MS >= RemoteStockTiming.SERVER_MIN_INTERVAL_MS + 250,
+        assertTrue(RemoteStockTiming.NEW_KEY_INTERVAL_MS >= RemoteStockTiming.SERVER_MIN_INTERVAL_MS + 300,
                 "まだ数を出せない品の間隔がサーバの下限に近すぎる");
         assertTrue(RemoteStockTiming.SEND_INTERVAL_MS >= RemoteStockTiming.NEW_KEY_INTERVAL_MS);
+        // 溜めた品を覚える間が短い間隔より長いと、通り過ぎたページの品が短い間隔の送りを起こし続ける
+        assertTrue(RemoteStockCache.DEMAND_WINDOW_MS < RemoteStockTiming.NEW_KEY_INTERVAL_MS,
+                "溜めた品を覚える間が、短いほうの送る間隔より長い");
         assertTrue(RemoteStockTiming.REPLY_TIMEOUT_MS > RemoteStockTiming.SERVER_MIN_INTERVAL_MS,
                 "預かった問いの答えより先に、画面が返事を諦める");
     }

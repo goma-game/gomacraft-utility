@@ -13,7 +13,7 @@ import java.util.Map;
  *   <li>{@link #get}: 知っている数を返す(古くても返す。数が点滅しないように)。知らない・古い品は「問う品」に溜める。
  *       ただし返事を待っている品は溜めない(同じ品を 1 周期に 2 回送らない)。</li>
  *   <li>{@link #prefetch}: 今は見えていないが、すぐ見えそうな品(前後のページ)を、数を出せないものだけ「先読みの品」に溜める。
- *       先読みは問う品の後ろに、1 回の上限の余りで載せる。</li>
+ *       先読みは問う品の後ろに、1 回の上限の半分までの余りで載せる。</li>
  *   <li>{@link #takeDue}: 送る間隔が来ていれば、溜まった品を上限まで取り出し、返事を待つ品として時刻と一緒に覚える。
  *       間隔は 2 つ(#107): まだ数を出せない品が見えていれば短い {@code newKeyIntervalMs}、数を出している品の問い直しと
  *       先読みだけなら {@code sendIntervalMs}。⚠ 返事の待ちには期限を付ける(古いサーバは間隔の下限を割った問いを黙って
@@ -31,7 +31,11 @@ public final class RemoteStockCache<K> {
     private record Known(StockIndex.Stock stock, long at) {
     }
 
-    /** 溜めた品を、最後に求められてからこの間だけ覚える(描画は毎フレーム求めるので、見えている品は外れない)。 */
+    /**
+     * 溜めた品を、最後に求められてからこの間だけ覚える(描画は毎フレーム求めるので、見えている品は外れない)。
+     * ⚠ 短いほうの送る間隔より短くする(長いと、通り過ぎたページの品が「まだ数を出せない品」として短い間隔の送りを
+     * 起こし続ける。{@code QueryGateTest} が固定する)。
+     */
     static final long DEMAND_WINDOW_MS = 1000;
 
     private final long ttlMs;
@@ -150,7 +154,10 @@ public final class RemoteStockCache<K> {
     }
 
     public List<K> takeDue(long now) {
-        if (now < quietUntil) {
+        long since = now - lastSent;
+        // 短いほうの間隔の内は、溜めた品を見るまでもなく送らない(毎フレーム呼ばれるので、ここを軽くする)。
+        // 時計が戻った(since < 0)ときは待たない(待つと戻った分だけ止まる)
+        if (now < quietUntil || (since >= 0 && since < newKeyIntervalMs)) {
             return List.of();
         }
         forgetUnseen(wanted, now);
@@ -158,15 +165,15 @@ public final class RemoteStockCache<K> {
         if (wanted.isEmpty() && ahead.isEmpty()) {
             return List.of();
         }
-        long since = now - lastSent;
-        // 時計が戻った(since < 0)ときは待たない(待つと戻った分だけ止まる)
-        boolean due = since < 0 || since >= sendIntervalMs || (since >= newKeyIntervalMs && anyNew(now));
+        boolean due = since < 0 || since >= sendIntervalMs || anyNew(now);
         if (!due) {
             return List.of();
         }
         List<K> keys = new ArrayList<>(Math.min(wanted.size() + ahead.size(), maxKeys));
-        drain(wanted, keys, now);
-        drain(ahead, keys, now);
+        drain(wanted, keys, maxKeys, now);
+        // 先読みは 1 回の上限の半分まで(サーバが問いを預かって重ねるとき、新しい問いの先読みが、預かった問いの
+        // 見えている品を押し出さないように)
+        drain(ahead, keys, maxKeys / 2, now);
         lastSent = now;
         if (inFlight.size() > maxKeys * 16) {
             // 返事が来ないまま溜まった分(期限で外れるはずだが、念のため)
@@ -190,15 +197,15 @@ public final class RemoteStockCache<K> {
         queue.values().removeIf(seen -> now - seen > DEMAND_WINDOW_MS);
     }
 
-    /** 最後に求められたのが新しい順に、上限まで取り出す(同じ時刻なら溜めた順)。 */
-    private void drain(Map<K, Long> queue, List<K> keys, long now) {
-        if (keys.size() >= maxKeys || queue.isEmpty()) {
+    /** 最後に求められたのが新しい順に、{@code limit} まで取り出す(同じ時刻なら溜めた順)。 */
+    private void drain(Map<K, Long> queue, List<K> keys, int limit, long now) {
+        if (keys.size() >= limit || queue.isEmpty()) {
             return;
         }
         List<Map.Entry<K, Long>> order = new ArrayList<>(queue.entrySet());
         order.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
         for (Map.Entry<K, Long> e : order) {
-            if (keys.size() >= maxKeys) {
+            if (keys.size() >= limit) {
                 break;
             }
             K key = e.getKey();

@@ -20,6 +20,7 @@ import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
 import gomacraft.utility.emiae.EmiAeFeatures;
+import gomacraft.utility.emiae.NeighbourPages;
 import gomacraft.utility.emiae.StockIndex;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -228,12 +229,11 @@ public final class StockBadges {
      */
     private static void prefetchNeighbours(EmiScreenManager.ScreenSpace space, List<? extends EmiIngredient> stacks,
             int startIndex, long now) {
-        int page = space.pageSize;
-        int size = stacks.size();
-        for (int j = Math.max(0, startIndex + page), end = Math.min(size, startIndex + 2 * page); j < end; j++) {
+        int[] r = NeighbourPages.ranges(startIndex, space.pageSize, stacks.size());
+        for (int j = r[0]; j < r[1]; j++) {
             RemoteStock.prefetch(keyOf(stacks.get(j)), now);
         }
-        for (int j = Math.max(0, startIndex - page), end = Math.min(size, startIndex); j < end; j++) {
+        for (int j = r[2]; j < r[3]; j++) {
             RemoteStock.prefetch(keyOf(stacks.get(j)), now);
         }
     }

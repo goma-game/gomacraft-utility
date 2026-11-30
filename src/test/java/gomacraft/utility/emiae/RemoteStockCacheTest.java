@@ -59,16 +59,31 @@ class RemoteStockCacheTest {
     }
 
     @Test
-    void prefetchRidesOnTheSpareRoomAndNeverUsesTheShortInterval() {
-        RemoteStockCache<String> c = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 3);
-        c.get("v", 0);
+    void visibleKeysComeFirstAndPrefetchFillsAtMostHalfTheQuery() {
+        RemoteStockCache<String> c = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 4);
         c.prefetch("n1", 0);
         c.prefetch("n2", 0);
+        c.prefetch("n3", 0);
+        c.get("v1", 0);
+        c.get("v2", 0);
+        assertEquals(List.of("v1", "v2"), c.takeDue(0), "見えている品が上限の半分を埋めたら、先読みは載せない");
+        RemoteStockCache<String> d = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 4);
+        d.prefetch("n1", 0);
+        d.prefetch("n2", 0);
+        d.prefetch("n3", 0);
+        d.get("v", 0);
+        assertEquals(List.of("v", "n1"), d.takeDue(0), "見えている品を先に、先読みは上限の半分まで");
+    }
+
+    @Test
+    void prefetchRidesOnTheSpareRoomAndNeverUsesTheShortInterval() {
+        RemoteStockCache<String> c = new RemoteStockCache<>(3000, 1000, 600, 10000, 2500, 4);
+        c.get("v", 0);
+        c.prefetch("n1", 0);
         c.prefetch("v", 0);
-        assertEquals(List.of("v", "n1", "n2"), c.takeDue(0), "見えている品を先に、余りに先読み");
+        assertEquals(List.of("v", "n1"), c.takeDue(0), "見えている品を先に、余りに先読み");
         c.put("v", new StockIndex.Stock(1, false), 10);
         c.put("n1", new StockIndex.Stock(1, false), 10);
-        c.put("n2", new StockIndex.Stock(1, false), 10);
         // 次のページへ送った: 先読みで知っているので、すぐ数が出る
         assertEquals(1, c.get("n1", 300).stored());
         c.prefetch("n1", 300);
