@@ -4,9 +4,15 @@ import gomacraft.utility.Features;
 import gomacraft.utility.emiae.QueryGate;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import gomacraft.utility.emirft.EmiRftFeatures;
+import gomacraft.utility.emiae.net.CuriosStacks;
+import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
+import gomacraft.utility.netlist.NetworkListSources;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,7 +20,15 @@ import java.util.WeakHashMap;
 import mcjty.lib.tileentity.GenericTileEntity;
 import mcjty.lib.varia.InventoryTools;
 import mcjty.lib.varia.ItemStackTools;
+import mcjty.lib.varia.ModuleTools;
+import mcjty.rftoolsbase.modules.tablet.TabletModule;
+import mcjty.rftoolsbase.modules.tablet.data.TabletData;
+import mcjty.rftoolsbase.modules.tablet.items.TabletItem;
 import mcjty.rftoolsstorage.modules.craftingmanager.blocks.CraftingManagerTileEntity;
+import mcjty.rftoolsstorage.modules.scanner.items.StorageControlModuleItem;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.world.item.Item;
+import net.neoforged.fml.ModList;
 import mcjty.rftoolsstorage.modules.scanner.StorageScannerConfiguration;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerContainer;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerTileEntity;
@@ -36,8 +50,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /**
  * サーバの側: RFTools Storage のストレージ スキャナーの在庫数の問い合わせに答える(#132)。
  *
- * <p>どのスキャナーを数えるかは、問いの中身ではなく、その人の今の画面で決める(スキャナーの画面
- * {@code StorageScannerContainer} を開いている間だけ。携帯のタブレットで開いた画面も同じ型)。画面の側が送った位置は
+ * <p>どのスキャナーを数えるかは、問いの中身ではなく、サーバの側で決める: スキャナーの画面({@code StorageScannerContainer}。
+ * 携帯のタブレットで開いた画面も同じ型)を開いていればそのスキャナー、閉じていれば持っているタブレットのスキャナー
+ * ({@link #tabletScanners})。画面の側が送った位置は
  * 信じない。画面が持つスキャナーは、タブレットで開いたときは位置と次元だけを持つ控えなので、その次元と位置から本物を
  * 引き直す(RFTools 自身の通信と同じ引き方。チャンクが読み込まれていなければ届かないと答える)。
  *
@@ -63,6 +78,8 @@ public final class RftServerStock {
     static final long TABLE_TTL_MS = MIN_INTERVAL_MS;
     private static final QueryGate<ServerPlayer, RftStockPayloads.Key> GATE =
             new QueryGate<>(MIN_INTERVAL_MS, RftStockPayloads.MAX_KEYS);
+    /** 網の在庫の一覧の channel(#93 の形)。 */
+    static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("rftools");
     /** スキャナー → 合計の表(弱い参照。壊したスキャナーを残さない)。 */
     private static final Map<StorageScannerTileEntity, Table> TABLES = new WeakHashMap<>();
 
@@ -87,6 +104,9 @@ public final class RftServerStock {
                 // 受け手の失敗で、描く機能 emi_rft_stock を止めない
                 (reply, context) -> Features.guard(EmiRftFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emirft.client.RftRemoteStock.accept(reply)));
+        // 端末を開いていないときの「作れるもの」の一覧(#93 の形)。持っているタブレットのスキャナーを網として名乗る
+        NetworkListSources.register(registrar, EmiRftFeatures.STOCK_QUERY, LIST_CHANNEL, "RFTools Storage",
+                RftServerStock::tabletScanners, RftServerStock::contents);
     }
 
     private static void answerHeld() {
@@ -113,23 +133,132 @@ public final class RftServerStock {
         });
     }
 
-    /** 答えを作る。 */
+    /**
+     * 答えを作る。スキャナーの画面を開いていればそのスキャナーだけ、閉じていれば持っているタブレットのスキャナーを全部
+     * 数え、品ごとに一番多い数で答える(足さない —— 同じ倉庫を 2 つのスキャナーが見ていると二重に数えるため。網の在庫の
+     * 一覧の決まり {@code NetworkLists} と同じ)。
+     */
     static RftStockPayloads.Reply answer(ServerPlayer player, List<RftStockPayloads.Key> keys) {
-        StorageScannerTileEntity scanner = openScanner(player);
-        if (scanner == null) {
+        List<StorageScannerTileEntity> scanners = scanners(player);
+        if (scanners.isEmpty()) {
             return RftStockPayloads.Reply.unreachable();
         }
-        Table table = table(scanner, System.currentTimeMillis());
-        Set<BlockPos> allowed = table.allowed(player);
+        long now = System.currentTimeMillis();
+        List<Table> tables = new ArrayList<>(scanners.size());
+        List<Set<BlockPos>> allowed = new ArrayList<>(scanners.size());
+        for (StorageScannerTileEntity scanner : scanners) {
+            Table table = table(scanner, now);
+            tables.add(table);
+            allowed.add(table.allowed(player));
+        }
         List<RftStockPayloads.Entry> entries = new ArrayList<>(Math.min(keys.size(), RftStockPayloads.MAX_KEYS));
         for (RftStockPayloads.Key key : keys) {
             if (entries.size() >= RftStockPayloads.MAX_KEYS) {
                 break;
             }
-            entries.add(new RftStockPayloads.Entry(key, table.count(key, allowed), table.craftable(key, allowed)));
+            long stored = 0;
+            boolean craftable = false;
+            for (int i = 0; i < tables.size(); i++) {
+                stored = Math.max(stored, tables.get(i).count(key, allowed.get(i)));
+                craftable |= tables.get(i).craftable(key, allowed.get(i));
+            }
+            entries.add(new RftStockPayloads.Entry(key, stored, craftable));
         }
         return new RftStockPayloads.Reply(true, entries);
     }
+
+    /** 数えるスキャナー: 画面を開いていればそれだけ、閉じていれば持っているタブレットのもの(同じスキャナーは 1 回)。 */
+    static List<StorageScannerTileEntity> scanners(ServerPlayer player) {
+        StorageScannerTileEntity open = openScanner(player);
+        if (open != null) {
+            return List.of(open);
+        }
+        if (player.containerMenu instanceof StorageScannerContainer) {
+            // 画面は開いているがスキャナーに届かない(読み込まれていない): タブレットの分へ落とさない
+            return List.of();
+        }
+        return tabletScanners(player);
+    }
+
+    /**
+     * その人が持ち物(持ち替えの手を含む)か Curios の欄に持つタブレットに入れたストレージ制御のモジュールが指すスキャナー
+     * (同じスキャナーは 1 回。読み込まれていないものは数えない)。RFTools がタブレットから画面を開くときと同じ引き方:
+     * モジュールの位置と次元({@code ModuleTools})を引き、チャンクが読み込まれていれば開く({@code GuiTools#openRemoteGui}。
+     * RFTools Storage 1.21-6.0.5・mcjtylib 1.21-9.0.22 の jar で確かめた)。タブレットはモジュールを中に何枚も持てる
+     * ({@code TabletData#stacks})ので、選んでいない枚も数える(AE2・Refined Storage の無線の端末を持ち物から全部数えるのと
+     * 同じ見方)。⚠ 読むだけ(タブレットの電力は使わない)。
+     */
+    static List<StorageScannerTileEntity> tabletScanners(ServerPlayer player) {
+        Set<StorageScannerTileEntity> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<StorageScannerTileEntity> out = new ArrayList<>();
+        for (ItemStack stack : carried(player)) {
+            if (!(stack.getItem() instanceof TabletItem)) {
+                continue;
+            }
+            TabletData data = stack.getOrDefault(TabletModule.ITEM_TABLET_DATA.get(), TabletData.EMPTY);
+            for (ItemStack module : data.stacks()) {
+                if (module == null || !(module.getItem() instanceof StorageControlModuleItem)
+                        || !ModuleTools.hasModuleTarget(module)) {
+                    continue;
+                }
+                StorageScannerTileEntity scanner = resolve(player, ModuleTools.getDimensionFromModule(module),
+                        ModuleTools.getPositionFromModule(module));
+                if (scanner != null && seen.add(scanner)) {
+                    out.add(scanner);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 持ち物(持ち替えの手を含む)と Curios の欄(ほかの仕組みの側と同じ見方)。 */
+    private static List<ItemStack> carried(ServerPlayer player) {
+        List<ItemStack> stacks = new ArrayList<>();
+        var inventory = player.getInventory();
+        stacks.addAll(inventory.items);
+        stacks.addAll(inventory.offhand);
+        if (ModList.get().isLoaded("curios")) {
+            stacks.addAll(CuriosStacks.of(player));
+        }
+        return stacks;
+    }
+
+    /**
+     * スキャナーの中身(「作れるもの」の一覧 —— 網の在庫の一覧の形)。取り出せる倉庫の合計。⚠ 一覧はスキャナーごとに作って
+     * 人の間で使い回すので、人ごとの「触れるか」の見方は入れない(ふつうは全部の倉庫に触れる。守りの Mod で触れない倉庫の
+     * 品は、作れるものの判定に入ることがある —— 数の札は人ごとに見る)。
+     */
+    static List<NetworkListChannel.Entry> contents(StorageScannerTileEntity scanner) {
+        Table table = table(scanner, System.currentTimeMillis());
+        Map<RftStockPayloads.Key, Long> total = new HashMap<>();
+        for (Map<RftStockPayloads.Key, Long> inventory : table.byInventory.values()) {
+            inventory.forEach((key, n) -> total.merge(key, n, Long::sum));
+        }
+        return NetworkListServer.copy(total.entrySet(), total.size(), ROWS);
+    }
+
+    private static final NetworkListServer.RowReader<Map.Entry<RftStockPayloads.Key, Long>> ROWS =
+            new NetworkListServer.RowReader<>() {
+                @Override
+                public Item item(Map.Entry<RftStockPayloads.Key, Long> row) {
+                    return row.getValue() > 0 ? row.getKey().item() : null;
+                }
+
+                @Override
+                public DataComponentPatch components(Map.Entry<RftStockPayloads.Key, Long> row) {
+                    return row.getKey().components();
+                }
+
+                @Override
+                public long amount(Map.Entry<RftStockPayloads.Key, Long> row) {
+                    return row.getValue();
+                }
+
+                @Override
+                public int keyHash(Map.Entry<RftStockPayloads.Key, Long> row) {
+                    return row.getKey().hashCode();
+                }
+            };
 
     /** その人が今開いているスキャナーの画面の、本物のスキャナー(開いていない・読み込まれていなければ null)。 */
     static StorageScannerTileEntity openScanner(ServerPlayer player) {

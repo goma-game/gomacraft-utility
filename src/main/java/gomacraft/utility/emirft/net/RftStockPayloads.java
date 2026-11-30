@@ -71,8 +71,8 @@ public final class RftStockPayloads {
     }
 
     /**
-     * サーバ → 画面: 答え。{@code reachable} が偽なら、数えるスキャナーが無い(スキャナーの画面を開いていない・スキャナーの
-     * チャンクが読み込まれていない)ので、画面は数を消す。
+     * サーバ → 画面: 答え。{@code reachable} が偽なら、数えるスキャナーが無い(スキャナーの画面を開いておらず、スキャナーを
+     * 登録したタブレットも持っていない・スキャナーのチャンクが読み込まれていない)ので、画面は数を消す。
      */
     public record Reply(boolean reachable, List<Entry> entries) implements CustomPacketPayload {
         public static final Type<Reply> TYPE =

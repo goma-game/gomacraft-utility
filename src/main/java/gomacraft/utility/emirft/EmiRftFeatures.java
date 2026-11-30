@@ -18,7 +18,10 @@ import java.util.function.Consumer;
  * 登録しない(元から有る転送に重ねない)。
  */
 public final class EmiRftFeatures {
-    /** EMI の一覧に、開いているスキャナーの在庫数と「クラフト可」の印を出す(スキャナーの画面を開いている間)。 */
+    /**
+     * EMI の一覧に、スキャナーの在庫数と「クラフト可」の印を出す(画面を開いている間はそのスキャナー、閉じている間は持って
+     * いるタブレットのスキャナー)。
+     */
     public static final String STOCK = "emi_rft_stock";
     /** 在庫数の問い合わせの口(サーバと画面の両方。サーバは数え、画面は問う)。 */
     public static final String STOCK_QUERY = "emi_rft_stock_query";

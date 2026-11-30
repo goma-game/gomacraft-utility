@@ -67,6 +67,12 @@ public final class RftRemoteStock {
         unreachable = false;
     }
 
+    /** サーバがこの Mod の問い合わせの口を持つか。 */
+    static boolean serverAnswers() {
+        ClientPacketListener current = Minecraft.getInstance().getConnection();
+        return current != null && current.hasChannel(RftStockPayloads.Query.TYPE);
+    }
+
     /** フレームの終わりに: 溜まった品を、間隔が来ていれば送る。サーバにこの Mod の口が無ければ何もしない。 */
     static void flush(long now) {
         ClientPacketListener current = Minecraft.getInstance().getConnection();
