@@ -6,9 +6,9 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
  * AE2 の端末と同じ検索の機能(F キー・EMI との同期の一時反転・検索語の履歴 —— #116)を足す、AE2 でない端末の形。
- * Refined Storage の格子・Integrated Terminals のストレージターミナル・Ars Nouveau の保管の書見台・Occultism の倉庫の
- * 端末・Create の Stock Keeper が持つ({@link RsSearchTerminal}・{@link ItSearchTerminal}・{@link ArsSearchTerminal}・
- * {@link OccSearchTerminal}・{@link CreateSearchTerminal})。
+ * Refined Storage の格子・Integrated Terminals のストレージターミナル・Ars Nouveau の保管の書見台・Mekanism の QIO の画面・
+ * Occultism の倉庫の端末・Create の Stock Keeper が持つ({@link RsSearchTerminal}・{@link ItSearchTerminal}・
+ * {@link ArsSearchTerminal}・{@link QioSearchTerminal}・{@link OccSearchTerminal}・{@link CreateSearchTerminal})。
  *
  * <p>機能は端末ごとに 3 つに分ける(AE2 の 3 つと同じ単位。同期の反転だけが mixin を持つので、それが当て損ねても
  * F キーと履歴を残す)。
@@ -32,6 +32,14 @@ interface SearchTerminal {
      */
     default boolean typing(EditBox field) {
         return field.isFocused();
+    }
+
+    /**
+     * その位置が、端末の画面の上に重なった窓(Mekanism の画面の窓など)に覆われているか。覆われていれば、検索欄・一覧の上と
+     * しては扱わない(窓の下の品や欄を拾わない)。ふつうの端末は窓を持たない。
+     */
+    default boolean covered(Screen screen, double mouseX, double mouseY) {
+        return false;
     }
 
     /** 検索欄に語を入れて、端末の一覧を絞り直す。 */

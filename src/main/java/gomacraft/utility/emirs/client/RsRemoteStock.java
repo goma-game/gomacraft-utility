@@ -40,6 +40,17 @@ public final class RsRemoteStock {
         return CACHE.get(key, now);
     }
 
+    /** サーバがこの Mod の問い合わせの口を持つか(持たなければ問わないので、答えも来ない)。 */
+    static boolean serverAnswers() {
+        ClientPacketListener current = Minecraft.getInstance().getConnection();
+        return current != null && current.hasChannel(RsStockPayloads.Query.TYPE);
+    }
+
+    /** 品の答えが来ているか(数が無い答え・届かない答えを含む)。来ていなければ、後の仕組みは描かずに待つ(StockClaims)。 */
+    static boolean answered(PlatformResourceKey key, long now) {
+        return TOO_BIG.contains(key) || CACHE.answered(key, now);
+    }
+
     /** 描画から: すぐ見えそうな品(前後のページ)を先読みに溜める。 */
     static void prefetch(PlatformResourceKey key, long now) {
         if (key != null && !TOO_BIG.contains(key)) {

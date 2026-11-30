@@ -34,6 +34,7 @@
     "emi_qio_quick_take.EmiScreenManagerQioMixin",
     "emi_qio_quick_take.QIOItemViewerContainerTakeAccessor",
     "emi_qio_craft_history.ContainerScreenQioCraftHistoryMixin",
+    "qio_english_search.QioNameQueryEnglishMixin",
     "emi_occ_stock.EmiScreenSpaceOccMixin",
     "emi_occ_quick_take.EmiScreenManagerOccMixin",
     "emi_occ_craft_history.ContainerScreenOccCraftHistoryMixin",

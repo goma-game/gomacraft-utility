@@ -30,8 +30,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  * サーバの側の確かめ(QIO の画面を開いているか)は Mekanism がする。画面を閉じている間は取り出さない。
  *
  * <p>QIO に無い品は、その旨を知らせて止める(EMI には渡さない。Ars Nouveau の側と同じ)。QIO には自動クラフトが無いので、数を
- * 決めて作る操作(中クリック)は扱わず、EMI に渡す。格子へ材料を並べるのは Mekanism 自身の EMI の転送(レシピの「+」)に任せ、
- * 重ねない。
+ * 決めて作る操作(中クリック)は扱わず、EMI に渡す。QIO に無い品で、作業台のレシピの材料がそろうなら、選んでいる作業台の窓へ
+ * 並べる({@link QioGridCraft}。中身は Mekanism 自身の EMI の転送)。
  */
 public final class QioQuickTake {
     private QioQuickTake() {
@@ -76,8 +76,17 @@ public final class QioQuickTake {
         if (wanted.isEmpty()) {
             return false;
         }
+        // 作業台のレシピで作った 1 回分を持ち物へ移している途中は、次の操作を断る。出来上がりの待ちは捨てる
+        if (Features.guard(EmiQioFeatures.GRID_CRAFT, QioGridCraft::refuseWhileMoving, false)) {
+            return true;
+        }
+        Features.guard(EmiQioFeatures.GRID_CRAFT, QioGridCraft::cancelPending);
         QIOItemViewerContainer.ItemSlotData row = find(menu, wanted);
         if (row == null) {
+            // QIO に無いが、作業台のレシピで材料がそろうなら、選んでいる作業台の窓に並べる(QioGridCraft)
+            if (Features.guard(EmiQioFeatures.GRID_CRAFT, () -> QioGridCraft.tryStart(menu, hovered.getStack()), false)) {
+                return true;
+            }
             mc.player.displayClientMessage(
                     Component.translatable("gomacraft_utility.qio_quick_take.not_stored", stack.getName()), true);
             return true;

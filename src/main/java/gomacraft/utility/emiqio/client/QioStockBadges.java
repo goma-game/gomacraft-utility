@@ -11,10 +11,15 @@ import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
+import gomacraft.utility.emiae.NeighbourPages;
 import gomacraft.utility.emiae.SlotAmounts;
+import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emiqio.EmiQioFeatures;
 import gomacraft.utility.mixin.emi_qio_stock.QIOItemViewerContainerStockAccessor;
+import gomacraft.utility.netlist.NetworkListChannel;
+import net.minecraft.core.component.DataComponentPatch;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -41,8 +46,12 @@ import org.joml.Matrix4f;
  * 増減は表を作り直す(写しが変わった印は {@code QIOItemViewerContainerStockMixin} が付ける。画面の大きさを変えると Mekanism は
  * 画面の写しを作り直すので、実体が替わっても作り直す)。品の比べ方は品と付加のデータ(Mekanism の {@code HashedItem} と同じ)。
  *
- * <p>ほかの仕組みと同じ所に描かない決まりは {@link StockClaims}(この側は QIO の画面を開いている間だけ描き、その間はほかの
- * 側が描かない)。⚠ EMI の「手持ち」には何も入れない。
+ * <p>QIO の画面を閉じている間は、持ち物か Curios の欄に持つ携帯の QIO の周波数の数を、サーバへ問い合わせた答え
+ * ({@link QioRemoteStock}。機能 {@code qio_stock_query})から引く。問い方・先読み・フレームの終わりに送る形は Refined Storage
+ * の側と同じ。
+ *
+ * <p>ほかの仕組みと同じ所に描かない決まりは {@link StockClaims}: QIO の画面を開いている間はこの側だけが描く。閉じている間は
+ * 閉じた間の順(AE2 → Refined Storage → QIO)で、先の仕組みが描く品を飛ばす。⚠ EMI の「手持ち」には何も入れない。
  */
 public final class QioStockBadges {
     private static final int CACHE_LIMIT = 16384;
@@ -63,17 +72,27 @@ public final class QioStockBadges {
     private static final BadgeLayout.AmountLabelCache<EmiStack> CORNER_LABELS =
             new BadgeLayout.AmountLabelCache<>(CACHE_LIMIT);
 
+    /** EMI の品 → 閉じた間の問い合わせの鍵(品の実体は一覧の中で使い回されるので、実体で覚える)。 */
+    private static final Map<EmiStack, Object> KEYS = new IdentityHashMap<>();
+    /** このフレームで、閉じた間の数を引いた区画があったか(送るのはフレームの終わりに 1 回。Refined Storage の側と同じ)。 */
+    private static boolean remoteDrawn;
+
     private QioStockBadges() {
     }
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Features.guard(EmiQioFeatures.STOCK, QioStockBadges::resetCaches));
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class,
+                event -> Features.guard(EmiQioFeatures.STOCK, QioStockBadges::flushAfterFrame));
         // 止めている間は写しの変わった印を付けないので、止める・動かし直すたびに捨てる
         Features.registry().onActiveChange(EmiQioFeatures.STOCK, active -> resetCaches());
         // ほかの側へ、QIO の画面を開いている間はそちらの閉じた間の数を描かないよう名乗る
         // (ほかの側の guard の中で呼ばれるので、こちらの例外でほかの機能を止めないよう、こちらの guard で包む)
         StockClaims.addOtherTerminal(() -> Features.guard(EmiQioFeatures.STOCK, () -> openMenu() != null, false));
+        // 閉じた間の順で後の仕組みへ、品ごとに QIO が描くかを名乗る
+        StockClaims.setClaim(StockClaims.ORDER_QIO, (ingredient, now) -> Features.guard(EmiQioFeatures.STOCK,
+                () -> claims(ingredient, now), StockClaims.Answer.NONE));
     }
 
     /** 写しが変わった(mixin から)。 */
@@ -82,6 +101,14 @@ public final class QioStockBadges {
     }
 
     private static void resetCaches() {
+        resetOpenCaches();
+        remoteDrawn = false;
+        KEYS.clear();
+        QioRemoteStock.clear();
+    }
+
+    /** 開いている間の表だけを捨てる(閉じた間の答えは残す)。 */
+    private static void resetOpenCaches() {
         source = null;
         changed = true;
         ROWS.clear();
@@ -96,18 +123,27 @@ public final class QioStockBadges {
         if (space.pageSize <= 0 || space.getType() == SidebarType.CHESS) {
             return;
         }
+        long now = System.currentTimeMillis();
         QIOItemViewerContainer menu = openMenu();
+        boolean remote = false;
         if (menu == null) {
-            // 画面を閉じた: 覚えた答えを捨てる(閉じたままの間は何もしない)
+            // 画面を閉じた: 開いている間の表を捨てる
             if (source != null) {
-                resetCaches();
+                resetOpenCaches();
             }
-            return;
+            if (StockClaims.otherTerminalOpen() || !Features.registry().isOn(EmiQioFeatures.STOCK_QUERY)) {
+                // ほかの仕組みの端末を開いている(その間はそちらだけが描く)・閉じた間の問い合わせを切ってある
+                return;
+            }
+            remote = true;
+        } else {
+            select(menu);
+            if (ROWS.isEmpty()) {
+                return;
+            }
         }
-        select(menu);
-        if (ROWS.isEmpty()) {
-            return;
-        }
+        // 閉じた間に、先の仕組みが描かない品が 1 つでも在ったか(全部を先の仕組みが描くなら、先読みもしない)
+        boolean askedAny = false;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         GuiGraphics graphics = context.raw();
@@ -132,7 +168,27 @@ public final class QioStockBadges {
                     if (stack == null) {
                         continue;
                     }
-                    long stored = lookup(stack);
+                    long stored;
+                    if (remote) {
+                        NetworkListChannel.ItemKey key = keyOf(stack);
+                        if (key == null) {
+                            continue;
+                        }
+                        // 先の仕組み(AE2・Refined Storage)が描く品は飛ばし、問いもしない。答えを待っている品は、数だけ
+                        // 引いておく(問う品に溜まる。先の返事を待ってから問うと、返事を順に待つ —— Refined Storage の側と同じ)
+                        StockClaims.Answer claim = StockClaims.claimedBefore(StockClaims.ORDER_QIO, ingredient, now);
+                        if (claim == StockClaims.Answer.AE) {
+                            continue;
+                        }
+                        askedAny = true;
+                        StockIndex.Stock answer = QioRemoteStock.get(key, now);
+                        if (claim == StockClaims.Answer.WAIT || answer == null) {
+                            continue;
+                        }
+                        stored = answer.stored();
+                    } else {
+                        stored = lookup(stack);
+                    }
                     if (stored <= 0) {
                         continue;
                     }
@@ -172,6 +228,71 @@ public final class QioStockBadges {
                 pose.popPose();
             }
         }
+        if (remote && askedAny) {
+            prefetchNeighbours(space, stacks, startIndex, now);
+            remoteDrawn = true;
+        }
+    }
+
+    /** 前後のページの品を先読みに溜める(Refined Storage の側と同じ)。 */
+    private static void prefetchNeighbours(EmiScreenManager.ScreenSpace space, List<? extends EmiIngredient> stacks,
+            int startIndex, long now) {
+        int[] r = NeighbourPages.ranges(startIndex, space.pageSize, stacks.size());
+        for (int j = r[0]; j < r[1]; j++) {
+            QioRemoteStock.prefetch(keyOf(singleStack(stacks.get(j))), now);
+        }
+        for (int j = r[2]; j < r[3]; j++) {
+            QioRemoteStock.prefetch(keyOf(singleStack(stacks.get(j))), now);
+        }
+    }
+
+    private static void flushAfterFrame() {
+        if (!remoteDrawn) {
+            return;
+        }
+        remoteDrawn = false;
+        if (Features.registry().isOn(EmiQioFeatures.STOCK_QUERY)) {
+            QioRemoteStock.flush(System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * QIO が閉じた間にこの品に数を描くか(閉じた間の順の後の仕組みへ名乗る —— {@link StockClaims})。先の仕組みが描く品は、後の
+     * 仕組みが先の答えを先に見るので、ここでは問わない。QIO の画面を開いていれば、後の仕組みは
+     * {@link StockClaims#otherTerminalOpen} で描かない。
+     */
+    private static StockClaims.Answer claims(EmiIngredient ingredient, long now) {
+        if (openMenu() != null || !Features.registry().isOn(EmiQioFeatures.STOCK_QUERY)
+                || StockClaims.otherTerminalOpen() || !QioRemoteStock.serverAnswers()) {
+            // サーバに問い合わせの口が無ければ答えが来ないので、待たせない
+            return StockClaims.Answer.NONE;
+        }
+        NetworkListChannel.ItemKey key = keyOf(singleStack(ingredient));
+        if (key == null) {
+            return StockClaims.Answer.NONE;
+        }
+        StockIndex.Stock stock = QioRemoteStock.get(key, now);
+        if (stock != null && stock.stored() > 0) {
+            return StockClaims.Answer.AE;
+        }
+        return QioRemoteStock.answered(key, now) ? StockClaims.Answer.NONE : StockClaims.Answer.WAIT;
+    }
+
+    /** 一覧の 1 枠の品を、閉じた間の問い合わせの鍵にする(品の 1 つだけの枠。液体・タグなどは null)。 */
+    private static NetworkListChannel.ItemKey keyOf(EmiStack stack) {
+        if (stack == null || !(stack.getKey() instanceof Item item)) {
+            return null;
+        }
+        Object cached = KEYS.get(stack);
+        if (cached == null) {
+            if (KEYS.size() >= CACHE_LIMIT) {
+                KEYS.clear();
+            }
+            DataComponentPatch patch = stack.getComponentChanges();
+            cached = new NetworkListChannel.ItemKey(item, patch == null ? DataComponentPatch.EMPTY : patch);
+            KEYS.put(stack, cached);
+        }
+        return (NetworkListChannel.ItemKey) cached;
     }
 
     /** 開いている QIO の画面(開いていなければ null)。 */
