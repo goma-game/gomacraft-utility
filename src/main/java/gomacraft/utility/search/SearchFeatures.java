@@ -67,6 +67,13 @@ public final class SearchFeatures {
     public static final String ARS_SEARCH_KEY = "ars_search_key";
     public static final String ARS_SEARCH_SYNC_TOGGLE = "ars_search_sync_toggle";
     public static final String ARS_SEARCH_HISTORY = "ars_search_history";
+    /**
+     * Occultism の倉庫の端末の検索の機能(#124)。上の 3 つの端末と同じ単位で持つ(同期の反転は端末の中に mixin を当てる。
+     * 検索欄が画面の部品に無いので、どれも欄を読む accessor をそれぞれの包みに持つ)。
+     */
+    public static final String OCC_SEARCH_KEY = "occ_search_key";
+    public static final String OCC_SEARCH_SYNC_TOGGLE = "occ_search_sync_toggle";
+    public static final String OCC_SEARCH_HISTORY = "occ_search_history";
     /** Create の Stock Keeper の画面の検索の機能(#125。上の端末と同じ 3 つの単位)。 */
     public static final String CREATE_SEARCH_KEY = "create_search_key";
     public static final String CREATE_SEARCH_SYNC_TOGGLE = "create_search_sync_toggle";
@@ -90,6 +97,8 @@ public final class SearchFeatures {
     private static final Requirement IT = Requirement.of("integratedterminals", "[1.11,1.12)");
     private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.14)");
     private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
+    /** Occultism の版の範囲(EMI の側の機能と同じ。理由は {@code emiocc.EmiOccFeatures#OCCULTISM})。 */
+    private static final Requirement OCC = Requirement.of("occultism", "[1.227.0,2)");
     private static final Requirement CREATE = Requirement.of("create", "[6.0,6.1)");
     /**
      * JEI。Create の Stock Keeper の画面は検索の同期を JEI とだけ行い(JEI が無ければ何もしない)、EMI の検索欄へは EMI の JEI の
@@ -148,6 +157,12 @@ public final class SearchFeatures {
                         context -> gomacraft.utility.search.client.ArsSearchTerminal.initSync(context)),
                 feature(ARS_SEARCH_HISTORY, List.of(ARS),
                         context -> gomacraft.utility.search.client.ArsSearchTerminal.initHistory(context)),
+                feature(OCC_SEARCH_KEY, List.of(OCC, EMI),
+                        context -> gomacraft.utility.search.client.OccSearchTerminal.initKey(context)),
+                feature(OCC_SEARCH_SYNC_TOGGLE, List.of(OCC, EMI),
+                        context -> gomacraft.utility.search.client.OccSearchTerminal.initSync(context)),
+                feature(OCC_SEARCH_HISTORY, List.of(OCC),
+                        context -> gomacraft.utility.search.client.OccSearchTerminal.initHistory(context)),
                 feature(CREATE_SEARCH_KEY, List.of(CREATE, EMI),
                         context -> gomacraft.utility.search.client.CreateSearchTerminal.initKey(context)),
                 feature(CREATE_SEARCH_SYNC_TOGGLE, List.of(CREATE, EMI, JEI),
