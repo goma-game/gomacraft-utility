@@ -39,6 +39,11 @@ final class TerminalSearchHistory {
                     }
 
                     @Override
+                    public boolean focused(EditBox field) {
+                        return terminal.typing(field);
+                    }
+
+                    @Override
                     public HistoryLayout.Mode mode() {
                         // AE2 の端末と同じ置き方(欄の左。狭ければ欄の上か端末の外へ倒す —— HistoryLayout)
                         return HistoryLayout.Mode.TERMINAL;

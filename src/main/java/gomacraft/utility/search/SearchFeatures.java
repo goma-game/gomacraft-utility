@@ -86,6 +86,12 @@ public final class SearchFeatures {
     private static final Requirement IT = Requirement.of("integratedterminals", "[1.11,1.12)");
     private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.14)");
     private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
+    /**
+     * Refined Storage の公式の EMI 連携。格子は、EMI などの synchronizer が 1 つも登録されていないと、検索欄に同期の
+     * listener を付けない(2.0.9 の {@code AbstractGridScreen#init})ので、無ければ同期の反転は見かけだけになる。
+     * 中のクラスは読まないので、版の範囲は書かない。
+     */
+    private static final Requirement RS_EMI = Requirement.of("refinedstorage_emi_integration");
 
     private SearchFeatures() {
     }
@@ -116,7 +122,7 @@ public final class SearchFeatures {
                 // F キーと同期の反転は EMI との間の操作なので EMI が要る。履歴は端末だけで出せる
                 feature(RS_SEARCH_KEY, List.of(RS, EMI),
                         context -> gomacraft.utility.search.client.RsSearchTerminal.initKey(context)),
-                feature(RS_SEARCH_SYNC_TOGGLE, List.of(RS, EMI),
+                feature(RS_SEARCH_SYNC_TOGGLE, List.of(RS, EMI, RS_EMI),
                         context -> gomacraft.utility.search.client.RsSearchTerminal.initSync(context)),
                 feature(RS_SEARCH_HISTORY, List.of(RS),
                         context -> gomacraft.utility.search.client.RsSearchTerminal.initHistory(context)),

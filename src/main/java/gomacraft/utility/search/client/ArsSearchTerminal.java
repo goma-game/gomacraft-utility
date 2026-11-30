@@ -22,8 +22,7 @@ import net.minecraft.world.inventory.Slot;
  *   <li>「EMI と同期」は Ars Nouveau そのものの設定(検索の形のボタン。{@code searchType} が 1。書見台の設定として
  *       サーバに送る)。入なら、検索語が変わったときに EMI へ写す(AE2 の端末の同期と同じ向き。逆向きは無い)。同期の
  *       一時反転は、{@code updateSearch} がこの値を読むところだけで読み替える(設定は変えない)。</li>
- *   <li>⚠ 書見台は開いたときに検索欄へ focus を置く。F キーは、欄の外を押して focus を外してから効く(入力中は何もしない
- *       決まり。AE2 の端末の自動の focus と同じ)。</li>
+ *   <li>書見台は開いたときに検索欄へ focus を置いたまま、入力中かを欄の {@code active} で分ける({@link #typing})。</li>
  * </ul>
  */
 public final class ArsSearchTerminal implements SearchTerminal {
@@ -82,6 +81,16 @@ public final class ArsSearchTerminal implements SearchTerminal {
         return null;
     }
 
+    /**
+     * 書見台は開いたときに欄へ focus を置き、{@code active} を偽にする(打つまでは入力中でない)。欄の外を押しても、
+     * Alt などのキーでも focus は欄に戻るので、focus ではなく {@code active} で答える(5.13.5 の {@code init} と
+     * {@code keyPressed})。
+     */
+    @Override
+    public boolean typing(EditBox field) {
+        return field.isFocused() && field.active;
+    }
+
     @Override
     public void apply(Screen screen, EditBox field, String text) {
         field.setValue(text);
@@ -94,10 +103,12 @@ public final class ArsSearchTerminal implements SearchTerminal {
             return null;
         }
         Slot slot = screen.getSlotUnderMouse();
-        if (slot == null || !slot.hasItem() || screen.getMenu().slots.contains(slot)) {
+        if (slot == null || screen.getMenu().slots.contains(slot)) {
             return null;
         }
-        return SearchText.of(slot.getItem(), modId);
+        // 一覧の空いた枠の上なら何もしない(EMI の一覧の品の問い合わせへ落とさない)
+        String text = slot.hasItem() ? SearchText.of(slot.getItem(), modId) : null;
+        return text == null ? "" : text;
     }
 
     @Override

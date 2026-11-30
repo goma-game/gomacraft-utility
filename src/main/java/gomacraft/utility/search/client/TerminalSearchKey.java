@@ -79,7 +79,11 @@ final class TerminalSearchKey {
             EmiBridge.setSearchText(text);
         } else if (fill) {
             text = terminal.hoveredListText(screen, alt);
-            if (text != null && !text.isEmpty()) {
+            if (text != null) {
+                if (text.isEmpty()) {
+                    // 一覧の品の上だが語を作れない(EMI の一覧の品の問い合わせへは落とさない)
+                    return;
+                }
                 // 端末で見つけた品のレシピを EMI で引く
                 EmiBridge.setSearchText(text);
             } else {
@@ -123,11 +127,12 @@ final class TerminalSearchKey {
         }
     }
 
-    private static boolean typing(Screen screen, EditBox field) {
-        if (screen.getFocused() instanceof EditBox box && box.isFocused()) {
+    private boolean typing(Screen screen, EditBox field) {
+        // 端末の検索欄が入力中かは端末に問う(Ars Nouveau の書見台は、欄に focus を置いたまま入力中でないことがある)
+        if (screen.getFocused() instanceof EditBox box && box != field && box.isFocused()) {
             return true;
         }
-        if (field.isFocused()) {
+        if (terminal.typing(field)) {
             return true;
         }
         return EmiBridge.isSearchFocused();

@@ -70,7 +70,7 @@
   "gomacraft_utility.feature.rs_search_sync_toggle": "Sync flip (Refined Storage)",
   "gomacraft_utility.feature.rs_search_sync_toggle.tooltip": "Double-click the Refined Storage grid search box to flip its EMI search sync setting for now. While flipped, the search box has a blue outline.",
   "gomacraft_utility.feature.rs_search_history": "Refined Storage",
-  "gomacraft_utility.feature.rs_search_history.tooltip": "Shows the search history next to the Refined Storage grid search box (shared with AE2 terminals and EMI).",
+  "gomacraft_utility.feature.rs_search_history.tooltip": "Shows the search history next to the Refined Storage grid search box (shared with AE2 terminals and EMI). Replaces Refined Storage's own search history (Up/Down).",
   "gomacraft_utility.feature.it_search_key": "F-key search (Integrated Terminals)",
   "gomacraft_utility.feature.it_search_key.tooltip": "Same as the AE2 terminal F key, in the Integrated Terminals storage terminal: F on a terminal item sends its name to EMI (Alt + F for @modid); F on an inventory or EMI item sends it to the terminal search box. Hover an unfocused terminal or EMI search box and press F to copy the query to the other.",
   "gomacraft_utility.feature.it_search_sync_toggle": "Sync flip (Integrated Terminals)",

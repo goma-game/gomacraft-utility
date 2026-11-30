@@ -53,6 +53,7 @@
     "ae2_search_sync_toggle.MEStorageScreenSyncMixin",
     "ae2_search_sync_toggle.MEStorageScreenSyncAccessor",
     "rs_search_sync_toggle.AbstractGridScreenSyncMixin",
+    "rs_search_history.SearchFieldWidgetHistoryMixin",
     "it_search_sync_toggle.EmiIntegratedTerminalsConfigSyncMixin",
     "ars_search_sync_toggle.CraftingTerminalScreenSyncMixin",
     "ars_search_sync_toggle.CraftingTerminalScreenSyncAccessor",

@@ -30,6 +30,8 @@ import net.minecraft.resources.ResourceLocation;
  *       格子が synchronizer を引くところ({@code trySynchronizeFromGrid}・{@code trySynchronizeToGrid})だけで読み替える:
  *       設定が「切」なら、AE2 の端末の同期と同じ意味(格子の検索語を EMI へ写す。逆向きは無し)の synchronizer を返し、
  *       「入」(片向きでも両向きでも)なら何もしない synchronizer を返す。設定のファイルは変えない。</li>
+ *   <li>検索の履歴は、Refined Storage 自身の履歴(↑↓)をこの Mod の履歴に置き換える(持ち主の決定。
+ *       {@code mixin.rs_search_history})。</li>
  * </ul>
  */
 public final class RsSearchTerminal implements SearchTerminal {
@@ -58,6 +60,14 @@ public final class RsSearchTerminal implements SearchTerminal {
             return configured;
         }
         return configured instanceof NoopGridSynchronizer ? EmiOneWay.INSTANCE : NoopGridSynchronizer.INSTANCE;
+    }
+
+    /**
+     * Refined Storage 自身の検索の履歴(↑↓)を止めるか(mixin が問う)。今の画面が格子のとき(この Mod の履歴のウィンドウを
+     * 出す所)だけ。呼ぶのは履歴の機能の guard の中(機能が切れていれば止めない)。
+     */
+    public static boolean replacesOwnHistory() {
+        return net.minecraft.client.Minecraft.getInstance().screen instanceof AbstractGridScreen<?>;
     }
 
     @Override
@@ -105,12 +115,18 @@ public final class RsSearchTerminal implements SearchTerminal {
         }
         var key = resource.getResourceForRecipeMods();
         if (key instanceof ItemResource item) {
-            return SearchText.of(item.toItemStack(), modId);
+            String text = SearchText.of(item.toItemStack(), modId);
+            return text == null ? "" : text;
         }
+        // 格子の品の上で語を作れない資源(品でも液体でもない —— Mod の足した資源の種類)は、空の文字で「何もしない」に
+        // する(EMI の一覧の品の問い合わせへ落とすと、格子の品を EMI に問うことになる)
+        String text;
         if (modId) {
-            return key instanceof FluidResource fluid ? SearchText.modOf(fluid.fluid()) : null;
+            text = key instanceof FluidResource fluid ? SearchText.modOf(fluid.fluid()) : null;
+        } else {
+            text = resource.getName();
         }
-        return resource.getName();
+        return text == null ? "" : text;
     }
 
     @Override

@@ -25,11 +25,20 @@ interface SearchTerminal {
     /** この画面の端末の検索欄(この端末の画面でなければ null)。 */
     EditBox field(Screen screen);
 
+    /**
+     * 検索欄で入力しているか(F キーを止める・履歴のウィンドウを出す契機)。ふつうは欄の focus。Ars Nouveau の書見台は
+     * 欄に focus を置いたまま、入力中かを欄の {@code active} で分ける。
+     */
+    default boolean typing(EditBox field) {
+        return field.isFocused();
+    }
+
     /** 検索欄に語を入れて、端末の一覧を絞り直す。 */
     void apply(Screen screen, EditBox field, String text);
 
     /**
-     * マウスの下の、端末そのものの一覧の品から作る検索語(一覧の品の上でなければ null)。
+     * マウスの下の、端末そのものの一覧の品から作る検索語(一覧の品の上でなければ null。一覧の品の上だが語を作れない
+     * 品なら空の文字 —— 何もしない。ほかの品の検索へ落とさない)。
      *
      * @param modId true なら {@code @<名前空間>}、false なら今の言語の表示名
      */

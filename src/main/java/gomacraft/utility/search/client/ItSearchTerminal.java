@@ -94,17 +94,17 @@ public final class ItSearchTerminal implements SearchTerminal {
             return null;
         }
         List<? extends ITerminalStorageSlot> slots = tab.getSlots(terminal.getMenu().getSelectedChannel(), index, 1);
-        if (slots.isEmpty() || !(slots.get(0) instanceof TerminalStorageSlotIngredient<?, ?> slot)) {
-            return null;
+        // 一覧の枠の上で語を作れない(空いた枠・品でも液体でもない —— エネルギーなど)なら、空の文字で「何もしない」
+        String text = null;
+        if (!slots.isEmpty() && slots.get(0) instanceof TerminalStorageSlotIngredient<?, ?> slot) {
+            Object instance = slot.getInstance();
+            if (instance instanceof ItemStack stack) {
+                text = SearchText.of(stack, modId);
+            } else if (instance instanceof FluidStack stack) {
+                text = SearchText.of(stack, modId);
+            }
         }
-        Object instance = slot.getInstance();
-        if (instance instanceof ItemStack stack) {
-            return SearchText.of(stack, modId);
-        }
-        if (instance instanceof FluidStack stack) {
-            return SearchText.of(stack, modId);
-        }
-        return null;
+        return text == null ? "" : text;
     }
 
     @Override

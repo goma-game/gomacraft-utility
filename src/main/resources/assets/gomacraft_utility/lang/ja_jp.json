@@ -70,7 +70,7 @@
   "gomacraft_utility.feature.rs_search_sync_toggle": "同期の一時切り替え(Refined Storage)",
   "gomacraft_utility.feature.rs_search_sync_toggle.tooltip": "Refined Storage の格子の検索欄をダブルクリックすると、EMI との検索同期の設定を一時的に反転します。反転中は検索欄に青い枠が表示されます。",
   "gomacraft_utility.feature.rs_search_history": "Refined Storage",
-  "gomacraft_utility.feature.rs_search_history.tooltip": "Refined Storage の格子の検索欄の横に、検索履歴を表示します(AE2 ターミナル・EMI と共通)。",
+  "gomacraft_utility.feature.rs_search_history.tooltip": "Refined Storage の格子の検索欄の横に、検索履歴を表示します(AE2 ターミナル・EMI と共通)。Refined Storage 自身の検索履歴(↑↓)の代わりになります。",
   "gomacraft_utility.feature.it_search_key": "F キーで検索(Integrated Terminals)",
   "gomacraft_utility.feature.it_search_key.tooltip": "Integrated Terminals のストレージターミナルで、AE2 ターミナルと同じ F キーの操作を使えます。ターミナル内のアイテムで F を押すと名前を EMI の検索欄へ(Alt+F で @modid)、インベントリや EMI のアイテムではターミナルの検索欄へ入力します。入力中でない検索欄にカーソルを合わせて F を押すと、ターミナルと EMI 間で検索語をコピーします。",
   "gomacraft_utility.feature.it_search_sync_toggle": "同期の一時切り替え(Integrated Terminals)",
