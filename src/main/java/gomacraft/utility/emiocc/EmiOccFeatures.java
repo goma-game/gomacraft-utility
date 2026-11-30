@@ -17,6 +17,11 @@ import java.util.function.Consumer;
 public final class EmiOccFeatures {
     /** EMI の一覧に、開いている Occultism の端末の在庫数を出す(端末を開いている間だけ)。 */
     public static final String STOCK = "emi_occ_stock";
+    /**
+     * 端末を閉じているときの在庫数の問い合わせ(サーバが答え、画面が問う)と、「作れるもの」の網の一覧(#93 の形)。サーバは
+     * Occultism だけが要る。⚠ 答えるのは、その人が持ち物か Curios の欄に持つストレージリモートが開いたら見せる倉庫だけ。
+     */
+    public static final String STOCK_QUERY = "occ_stock_query";
     /** 端末を開いたまま、EMI の一覧の品を Alt + クリックで端末から取り出す。 */
     public static final String QUICK_TAKE = "emi_occ_quick_take";
     /**
@@ -37,7 +42,7 @@ public final class EmiOccFeatures {
      */
     static final Requirement OCCULTISM = Requirement.of("occultism", "[1.227.0,2)");
     static final List<Requirement> OCC = List.of(OCCULTISM);
-    /** 上に加えて EMI の 1.1 の系列。 */
+    /** 上に加えて EMI の 1.1 の系列(OCC は EMI に依らない機能・サーバでも動く機能)。 */
     static final List<Requirement> OCC_AND_EMI = List.of(OCCULTISM, Requirement.of("emi", "[1.1,1.2)"));
 
     private EmiOccFeatures() {
@@ -47,6 +52,9 @@ public final class EmiOccFeatures {
         // ⚠ init はラムダの中で呼ぶ(メソッド参照にすると、一覧を作る時点で画面のクラスを引く)
         return List.of(
                 feature(STOCK, OCC_AND_EMI, context -> gomacraft.utility.emiocc.client.OccStockBadges.init()),
+                // サーバと画面の両方: 通信の口(サーバは答え、画面は問う。どちらも optional)
+                feature(STOCK_QUERY, OCC, false,
+                        context -> gomacraft.utility.emiocc.net.OccServerStock.init(context.modBus())),
                 feature(QUICK_TAKE, OCC_AND_EMI,
                         context -> gomacraft.utility.emiocc.client.OccQuickTake.init(context.modBus())),
                 feature(GRID_CRAFT, OCC_AND_EMI, context -> gomacraft.utility.emiocc.client.OccGridCraft.init()),
@@ -60,8 +68,13 @@ public final class EmiOccFeatures {
                         }));
     }
 
-    /** どれも画面の機能(専用サーバでは off)。 */
+    /** 画面の機能(専用サーバでは off)。 */
     private static Feature feature(String id, List<Requirement> requirements, Consumer<FeatureContext> init) {
+        return feature(id, requirements, true, init);
+    }
+
+    private static Feature feature(String id, List<Requirement> requirements, boolean clientOnly,
+            Consumer<FeatureContext> init) {
         return new Feature() {
             @Override
             public void init(FeatureContext context) {
@@ -80,7 +93,7 @@ public final class EmiOccFeatures {
 
             @Override
             public boolean clientOnly() {
-                return true;
+                return clientOnly;
             }
         };
     }
