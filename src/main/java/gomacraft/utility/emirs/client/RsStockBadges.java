@@ -82,6 +82,31 @@ public final class RsStockBadges {
         // (格子が電力切れ・範囲の外で無効でも、開いている間は AE2 には描かせない)
         // (AE2 の guard の中で呼ばれるので、こちらの例外で AE2 の機能を止めないよう、こちらの guard で包む)
         StockClaims.addOtherTerminal(() -> Features.guard(EmiRsFeatures.STOCK, () -> openMenu() != null, false));
+        // 閉じた間の順で後の仕組み(QIO)へ、品ごとに Refined Storage が描くかを名乗る(#121)
+        StockClaims.setClaim(StockClaims.ORDER_RS, (ingredient, now) -> Features.guard(EmiRsFeatures.STOCK,
+                () -> claims(ingredient, now), StockClaims.Answer.NONE));
+    }
+
+    /**
+     * Refined Storage が格子を閉じている間にこの品に数か印を描くか({@link #render} の閉じた間の分かれ方と同じ。AE2 が描く品
+     * は、後の仕組みが AE2 の答えを先に見るので、ここでは問わない)。格子を開いていれば、後の仕組みは
+     * {@link StockClaims#otherTerminalOpen} で描かない。
+     */
+    private static StockClaims.Answer claims(EmiIngredient ingredient, long now) {
+        if (openMenu() != null || !Features.registry().isOn(EmiRsFeatures.STOCK_QUERY)
+                || StockClaims.otherTerminalOpen() || !RsRemoteStock.serverAnswers()) {
+            // サーバに問い合わせの口が無ければ答えが来ないので、待たせない
+            return StockClaims.Answer.NONE;
+        }
+        PlatformResourceKey key = keyOf(ingredient);
+        if (key == null) {
+            return StockClaims.Answer.NONE;
+        }
+        StockIndex.Stock stock = RsRemoteStock.get(key, now);
+        if (stock != null && (stock.stored() > 0 || stock.craftable())) {
+            return StockClaims.Answer.AE;
+        }
+        return RsRemoteStock.answered(key, now) ? StockClaims.Answer.NONE : StockClaims.Answer.WAIT;
     }
 
     private static void flushAfterFrame() {

@@ -68,6 +68,13 @@ public final class SearchFeatures {
     public static final String ARS_SEARCH_SYNC_TOGGLE = "ars_search_sync_toggle";
     public static final String ARS_SEARCH_HISTORY = "ars_search_history";
     /**
+     * Mekanism の QIO の画面(QIO ダッシュボード・携帯の QIO)の検索の機能(#121)。上の 3 つと同じ単位。QIO の画面には
+     * 「EMI と同期する」設定が無いので、同期の一時反転は「同期しない」を元の値として、反転した間だけ QIO の検索語を EMI へ写す。
+     */
+    public static final String QIO_SEARCH_KEY = "qio_search_key";
+    public static final String QIO_SEARCH_SYNC_TOGGLE = "qio_search_sync_toggle";
+    public static final String QIO_SEARCH_HISTORY = "qio_search_history";
+    /**
      * Occultism の倉庫の端末の検索の機能(#124)。上の 3 つの端末と同じ単位で持つ(同期の反転は端末の中に mixin を当てる。
      * 検索欄が画面の部品に無いので、どれも欄を読む accessor をそれぞれの包みに持つ)。
      */
@@ -100,6 +107,8 @@ public final class SearchFeatures {
     private static final Requirement IT = Requirement.of("integratedterminals", "[1.11,1.12)");
     private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.14)");
     private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
+    /** Mekanism(mod の版。QIO の画面の欄と一覧の部品を読むので、系列が変われば切る)。 */
+    private static final Requirement QIO = Requirement.of("mekanism", "[10.7,10.8)");
     /** Occultism の版の範囲(EMI の側の機能と同じ。理由は {@code emiocc.EmiOccFeatures#OCCULTISM})。 */
     private static final Requirement OCC = Requirement.of("occultism", "[1.227.0,2)");
     /** RFTools Storage(版は Maven の形でないので範囲を書かない。理由は {@code emirft.EmiRftFeatures#RFTOOLS})。 */
@@ -156,6 +165,12 @@ public final class SearchFeatures {
                         context -> gomacraft.utility.search.client.ArsSearchTerminal.initSync(context)),
                 feature(ARS_SEARCH_HISTORY, List.of(ARS),
                         context -> gomacraft.utility.search.client.ArsSearchTerminal.initHistory(context)),
+                feature(QIO_SEARCH_KEY, List.of(QIO, EMI),
+                        context -> gomacraft.utility.search.client.QioSearchTerminal.initKey(context)),
+                feature(QIO_SEARCH_SYNC_TOGGLE, List.of(QIO, EMI),
+                        context -> gomacraft.utility.search.client.QioSearchTerminal.initSync(context)),
+                feature(QIO_SEARCH_HISTORY, List.of(QIO),
+                        context -> gomacraft.utility.search.client.QioSearchTerminal.initHistory(context)),
                 feature(OCC_SEARCH_KEY, List.of(OCC, EMI),
                         context -> gomacraft.utility.search.client.OccSearchTerminal.initKey(context)),
                 feature(OCC_SEARCH_SYNC_TOGGLE, List.of(OCC, EMI),
