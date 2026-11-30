@@ -135,7 +135,7 @@
   "gomacraft_utility.feature.emi_rs_craft_history": "クラフト履歴に記録",
   "gomacraft_utility.feature.emi_rs_craft_history.tooltip": "Refined Storage のクラフトグリッドでアイテムを作ったときに、そのレシピを EMI のクラフト履歴に追加します。",
   "gomacraft_utility.feature.rs_emi_hover_fix": "ツールチップのエラーを修正",
-  "gomacraft_utility.feature.rs_emi_hover_fix.tooltip": "JEI 連携も入っているときに、Refined Storage のグリッドのアイテムに出る EMI の「Error rendering tooltip」を止めます。",
+  "gomacraft_utility.feature.rs_emi_hover_fix.tooltip": "JEI 連携も入っているときに、Refined Storage のグリッドのアイテムや資源スロットに出る EMI の「Error rendering tooltip」を止めます。",
   "gomacraft_utility.feature.rs_english_search": "RS グリッド",
   "gomacraft_utility.feature.rs_english_search.tooltip": "Refined Storage のグリッドの検索で、アイテムの英語名でも検索できるようにします。",
   "gomacraft_utility.feature.ars_english_search": "Ars 保管の書見台",

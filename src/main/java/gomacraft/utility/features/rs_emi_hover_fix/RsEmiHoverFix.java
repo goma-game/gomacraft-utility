@@ -25,7 +25,8 @@ import java.util.List;
  * EMI がその欄を品として扱わないだけ)。答えが元から {@code EmiIngredient} なら何もしない(上流が直れば素通り)。
  *
  * <p>⚠ 版の限り: 当て先は refinedstorage-emi-integration 1.0.0(NeoForge)を読んで決めた。範囲は 1.0 の系列にする
- * (当て先が消えたら、当て先の試験か起動の 1 行が知らせる)。統合の処理は呼ぶだけで写さない。
+ * (当て先が消えたら、当て先の試験か起動の 1 行が知らせる)。EMI の品の作り方は、統合の
+ * {@code EmiRecipeModIngredientConverter#convertToIngredient} から写した(出典は {@code HoverIngredient})。
  *
  * <p>クライアントだけの機能(EMI の画面の問い合わせ)。
  */

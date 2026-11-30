@@ -33,6 +33,7 @@ public abstract class GridEmiStackProviderMixin {
         if (!Features.registry().isOn(RsEmiHoverFix.ID)) {
             return answer;
         }
-        return Features.guard(RsEmiHoverFix.ID, () -> HoverIngredient.forEmi(answer, key), answer);
+        // 直しが例外を投げたら、元の答え(型の違う答え)ではなく「答え無し」にする(元の答えは統合の側で例外になる)
+        return Features.guard(RsEmiHoverFix.ID, () -> HoverIngredient.forEmi(answer, key), Optional.empty());
     }
 }
