@@ -186,54 +186,103 @@ public final class NetworkListServer<N> {
             }
             List<Slot> answer = new ArrayList<>();
             List<Rebuild> rebuilds = new ArrayList<>();
-            for (N network : distinct(networks.apply(player))) {
-                if (answer.size() >= NetworkListState.MAX_NETWORKS) {
-                    break;
-                }
-                Slot slot = slots.get(network);
-                if (slot == null) {
-                    slot = new Slot(nextId++);
-                    slots.put(network, slot);
-                }
-                if (!slot.queued && (now - slot.copiedAt >= SNAPSHOT_MS || now < slot.copiedAt)) {
-                    List<NetworkListChannel.Entry> copy;
+            boolean submitted = false;
+            try {
+                collect(player, networks, contents, now, answer, rebuilds);
+                RegistryAccess registries = player.registryAccess();
+                MinecraftServer server = player.getServer();
+                WORKER.execute(() -> {
+                    rebuildAll(rebuilds, r -> copy -> build(copy, registries, r.slot().snapshot, now), buildFailures,
+                            now);
+                    for (Rebuild r : rebuilds) {
+                        Snapshot made = r.slot().snapshot;
+                        if (made != null && made.truncated() && loggedTruncation.compareAndSet(false, true)) {
+                            LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を"
+                                    + "数えない(以後は書かない)", name, NetworkListState.MAX_ENTRIES);
+                        }
+                    }
                     try {
-                        copy = contents.apply(network);
+                        List<CustomPacketPayload> payloads = payloads(answer, held);
+                        if (server != null) {
+                            server.execute(() -> send(player, payloads));
+                        }
                     } catch (RuntimeException e) {
-                        // その網だけ飛ばす(答えに載せないので、画面はその網を捨てる)。写せた時刻は進めない(次の問いで
-                        // 写し直す。古い作り置きで答え続けない)
-                        copyFailures.failed(e, now);
-                        slot.snapshot = null;
-                        continue;
+                        handleFailures.failed(e, System.currentTimeMillis());
                     }
-                    slot.copiedAt = now;
-                    slot.queued = true;
-                    rebuilds.add(new Rebuild(slot, copy));
+                });
+                submitted = true;
+            } finally {
+                if (!submitted) {
+                    // 別の糸へ渡す前に抜けた(RuntimeException でない例外も): 立てた印を戻し、次の問いで写し直させる
+                    release(rebuilds);
                 }
-                answer.add(slot);
             }
-            RegistryAccess registries = player.registryAccess();
-            MinecraftServer server = player.getServer();
-            WORKER.execute(() -> {
-                for (Rebuild r : rebuilds) {
-                    rebuild(r, copy -> build(copy, registries, r.slot().snapshot, now), buildFailures, now);
-                    Snapshot made = r.slot().snapshot;
-                    if (made != null && made.truncated() && loggedTruncation.compareAndSet(false, true)) {
-                        LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を"
-                                + "数えない(以後は書かない)", name, NetworkListState.MAX_ENTRIES);
-                    }
-                }
-                try {
-                    List<CustomPacketPayload> payloads = payloads(answer, held);
-                    if (server != null) {
-                        server.execute(() -> send(player, payloads));
-                    }
-                } catch (RuntimeException e) {
-                    handleFailures.failed(e, System.currentTimeMillis());
-                }
-            });
         } catch (RuntimeException e) {
             handleFailures.failed(e, System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * 答える網を集め、作り直す網の写しを取る(主の糸で)。写しを取った網には「列に在る」の印を立てる(呼び手は、別の糸へ
+     * 渡せなかったら {@link #release} で戻す)。
+     */
+    private void collect(ServerPlayer player, Function<ServerPlayer, List<N>> networks,
+            Function<N, List<NetworkListChannel.Entry>> contents, long now, List<Slot> answer, List<Rebuild> rebuilds) {
+        for (N network : distinct(networks.apply(player))) {
+            if (answer.size() >= NetworkListState.MAX_NETWORKS) {
+                break;
+            }
+            Slot slot = slots.get(network);
+            if (slot == null) {
+                slot = new Slot(nextId++);
+                slots.put(network, slot);
+            }
+            if (!slot.queued && (now - slot.copiedAt >= SNAPSHOT_MS || now < slot.copiedAt)) {
+                List<NetworkListChannel.Entry> copy;
+                try {
+                    copy = contents.apply(network);
+                } catch (RuntimeException e) {
+                    // その網だけ飛ばす(答えに載せないので、画面はその網を捨てる)。写せた時刻は進めない(次の問いで
+                    // 写し直す。古い作り置きで答え続けない)
+                    copyFailures.failed(e, now);
+                    slot.snapshot = null;
+                    continue;
+                }
+                slot.copiedAt = now;
+                slot.queued = true;
+                rebuilds.add(new Rebuild(slot, copy));
+            }
+            answer.add(slot);
+        }
+    }
+
+    /** 渡せなかった作り直しの印を戻す(写せた時刻も戻し、次の問いで写し直させる)。 */
+    static void release(List<Rebuild> rebuilds) {
+        for (Rebuild r : rebuilds) {
+            r.slot().queued = false;
+            r.slot().copiedAt = Long.MIN_VALUE / 2;
+        }
+    }
+
+    /**
+     * 列の作り直しを全部回す(別の糸で)。⚠ 途中で RuntimeException でない例外(Error など)が出ても、残りの網の印を必ず
+     * 戻す(戻さないと、その網の写しが二度と取られない)。終わらなかった網は作り置きを捨てる(古い作り置きで答えない)。
+     * 例外はそのまま投げ直す。
+     */
+    static void rebuildAll(List<Rebuild> rebuilds,
+            Function<Rebuild, Function<List<NetworkListChannel.Entry>, Snapshot>> build, FailureLog failures, long now) {
+        int done = 0;
+        try {
+            for (Rebuild r : rebuilds) {
+                rebuild(r, build.apply(r), failures, now);
+                done++;
+            }
+        } finally {
+            for (int i = done; i < rebuilds.size(); i++) {
+                Slot slot = rebuilds.get(i).slot();
+                slot.snapshot = null;
+                slot.queued = false;
+            }
         }
     }
 
