@@ -1,6 +1,7 @@
 package gomacraft.utility.emiocc.net;
 
 import com.klikli_dev.occultism.api.common.blockentity.IStorageController;
+import com.klikli_dev.occultism.common.blockentity.StorageControllerBlockEntity;
 import com.klikli_dev.occultism.common.item.storage.StorageRemoteItem;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToLongFunction;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -49,13 +51,17 @@ import org.slf4j.LoggerFactory;
  *   <li>権限: Occultism の倉庫には持ち主・権限の仕組みが無く、ストレージリモートで開くときも、紐付けがあり倉庫が引ければ
  *       誰でも開ける({@code use}・{@code MessageOpenStorageRemote})。ここも同じ線で、それより広く読まない(紐付けた
  *       ストレージリモートを持たない人の倉庫は読まない)。</li>
+ *   <li>読むだけ: 品ごとの数は倉庫の鍵の表を引くだけ({@code MapItemStackHandler#get})。網の一覧と、倉庫の実装が違うとき
+ *       に使う {@code IStorageController#getStacks} は、倉庫の作り置きの欄({@code usedItemTypes}・{@code usedTotalItemCount})
+ *       を同じ値で書き直すが、倉庫の中身・ワールドのデータは変えない。</li>
  * </ul>
  *
  * <p>複数のストレージリモートを持つときは、品ごとに倉庫のうち一番多い数で答える(同じ倉庫は 1 回だけ数える)。網の在庫の
  * 一覧(「作れるもの」—— #93 の形)も同じ倉庫を名乗る。
  *
- * <p>重さ: 1 人あたり {@link #MIN_INTERVAL_MS} に 1 回まで、1 回に {@link OccStockPayloads#MAX_KEYS} 品まで。1 回の答えで、
- * 倉庫ごとに中身の写し({@code IStorageController#getStacks}。品の種類の数だけ)を 1 回作り、品はその表から引く。
+ * <p>重さ: 1 人あたり {@link #MIN_INTERVAL_MS} に 1 回まで、1 回に {@link OccStockPayloads#MAX_KEYS} 品まで。1 品は、
+ * Occultism の倉庫({@code StorageControllerBlockEntity})なら鍵の表を 1 回引くだけ。ほかの実装の倉庫(在れば)だけ、1 回の答えで
+ * 中身の写し({@code getStacks}。品の種類の数だけ)を 1 回作り、品はその表から引く。
  */
 public final class OccServerStock {
     static final long MIN_INTERVAL_MS = RemoteStockTiming.SERVER_MIN_INTERVAL_MS;
@@ -120,11 +126,11 @@ public final class OccServerStock {
         if (controllers.isEmpty()) {
             return OccStockPayloads.Reply.unreachable();
         }
-        List<Object2LongOpenCustomHashMap<ItemStack>> tables = new ArrayList<>(controllers.size());
+        List<ToLongFunction<ItemStack>> counters = new ArrayList<>(controllers.size());
         for (IStorageController controller : controllers) {
-            Object2LongOpenCustomHashMap<ItemStack> table = table(controller);
-            if (table != null) {
-                tables.add(table);
+            ToLongFunction<ItemStack> counter = counter(controller);
+            if (counter != null) {
+                counters.add(counter);
             }
         }
         List<OccStockPayloads.Entry> entries = new ArrayList<>(Math.min(keys.size(), OccStockPayloads.MAX_KEYS));
@@ -132,9 +138,21 @@ public final class OccServerStock {
             if (entries.size() >= OccStockPayloads.MAX_KEYS) {
                 break;
             }
-            entries.add(new OccStockPayloads.Entry(key, stored(tables, key)));
+            entries.add(new OccStockPayloads.Entry(key, stored(counters, key)));
         }
         return new OccStockPayloads.Reply(true, entries);
+    }
+
+    /**
+     * 倉庫の品ごとの数の引き方。Occultism の倉庫なら鍵の表を引くだけ(品と成分で比べる —— {@code ItemStackKey})。ほかの実装
+     * なら中身の写しの表を作る。読めなければ null(その倉庫だけ数えない)。
+     */
+    private static ToLongFunction<ItemStack> counter(IStorageController controller) {
+        if (controller instanceof StorageControllerBlockEntity be && be.itemStackHandler != null) {
+            return stack -> be.itemStackHandler.get(stack);
+        }
+        Object2LongOpenCustomHashMap<ItemStack> table = table(controller);
+        return table == null ? null : table::getLong;
     }
 
     /** 倉庫の中身の表(品と成分 → 数)。読めなければ null(その倉庫だけ数えない)。 */
@@ -155,12 +173,12 @@ public final class OccServerStock {
     }
 
     /** 1 品の数(届く倉庫のうち一番多い数)。その品だけ読めない(成分が壊れているなど)ときは 0 で答え、ほかの品は答える。 */
-    private static long stored(List<Object2LongOpenCustomHashMap<ItemStack>> tables, NetworkListChannel.ItemKey key) {
+    private static long stored(List<ToLongFunction<ItemStack>> counters, NetworkListChannel.ItemKey key) {
         try {
             ItemStack stack = new ItemStack(key.item().builtInRegistryHolder(), 1, key.components());
             long stored = 0;
-            for (Object2LongOpenCustomHashMap<ItemStack> table : tables) {
-                stored = Math.max(stored, table.getLong(stack));
+            for (ToLongFunction<ItemStack> counter : counters) {
+                stored = Math.max(stored, counter.applyAsLong(stack));
             }
             return stored;
         } catch (RuntimeException e) {
