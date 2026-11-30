@@ -21,6 +21,11 @@ public final class EmiQioFeatures {
     public static final String QUICK_TAKE = "emi_qio_quick_take";
     /** QIO の画面の作業台の窓の出力の欄から取ったとき、そのレシピを EMI のクラフト履歴に足す。 */
     public static final String CRAFT_HISTORY = "emi_qio_craft_history";
+    /**
+     * QIO の画面を閉じているときの在庫数の問い合わせ(サーバが答え、画面が問う)と、「作れるもの」の網の一覧(#93 の形)。
+     * サーバは Mekanism だけが要る。⚠ 答えるのは、その人が手か Curios の欄に持つ携帯の QIO が開いたら見せる周波数だけ。
+     */
+    public static final String STOCK_QUERY = "qio_stock_query";
 
     /**
      * Mekanism の版(mod の版。jar の名前の {@code 1.21.1-} は付かない)は 10.7 の系列(QIO の画面の側の field と Mekanism 自身の
@@ -28,6 +33,8 @@ public final class EmiQioFeatures {
      */
     static final List<Requirement> QIO_AND_EMI =
             List.of(Requirement.of("mekanism", "[10.7,10.8)"), Requirement.of("emi", "[1.1,1.2)"));
+    /** 上の Mekanism だけ(サーバでも動く機能)。 */
+    static final List<Requirement> QIO = List.of(Requirement.of("mekanism", "[10.7,10.8)"));
 
     private EmiQioFeatures() {
     }
@@ -36,12 +43,20 @@ public final class EmiQioFeatures {
         // ⚠ init はラムダの中で呼ぶ(メソッド参照にすると、一覧を作る時点で画面のクラスを引く)
         return List.of(
                 feature(STOCK, context -> gomacraft.utility.emiqio.client.QioStockBadges.init()),
+                // サーバと画面の両方: 通信の口(サーバは答え、画面は問う。どちらも optional)
+                feature(STOCK_QUERY, QIO, false,
+                        context -> gomacraft.utility.emiqio.net.QioServerStock.init(context.modBus())),
                 feature(QUICK_TAKE, context -> gomacraft.utility.emiqio.client.QioQuickTake.init(context.modBus())),
                 feature(CRAFT_HISTORY, context -> gomacraft.utility.emiqio.client.QioCraftHistory.init()));
     }
 
-    /** どれも画面の機能(専用サーバでは off)。 */
+    /** 画面の機能(専用サーバでは off)。 */
     private static Feature feature(String id, Consumer<FeatureContext> init) {
+        return feature(id, QIO_AND_EMI, true, init);
+    }
+
+    private static Feature feature(String id, List<Requirement> requirements, boolean clientOnly,
+            Consumer<FeatureContext> init) {
         return new Feature() {
             @Override
             public void init(FeatureContext context) {
@@ -55,12 +70,12 @@ public final class EmiQioFeatures {
 
             @Override
             public List<Requirement> requirements() {
-                return QIO_AND_EMI;
+                return requirements;
             }
 
             @Override
             public boolean clientOnly() {
-                return true;
+                return clientOnly;
             }
         };
     }
