@@ -1,0 +1,116 @@
+package gomacraft.utility.search.client;
+
+import com.klikli_dev.occultism.client.gui.storage.StorageControllerGuiBase;
+import com.klikli_dev.occultism.integration.jei.JeiSettings;
+import gomacraft.utility.feature.FeatureContext;
+import gomacraft.utility.mixin.occ_search_history.StorageControllerGuiHistoryAccessor;
+import gomacraft.utility.mixin.occ_search_key.StorageControllerGuiKeyAccessor;
+import gomacraft.utility.mixin.occ_search_sync_toggle.StorageControllerGuiSyncAccessor;
+import gomacraft.utility.search.SearchFeatures;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
+
+/**
+ * Occultism の倉庫の端末({@code StorageControllerGuiBase}。ストレージ アクチュエーター・次元の倉庫の端末・携帯の端末)の
+ * 検索の機能(#124。#116 の形。1.227.0 の jar で確かめた)。
+ *
+ * <ul>
+ *   <li>検索欄は protected の欄で、画面の部品に入っていない(端末が自分で描き、キーと文字を渡す)。だから欄は accessor で
+ *       引く。accessor は機能ごとに持ち(F キー・同期の反転・履歴)、当たっている方から引く(どれかを切って起動しても、
+ *       ほかの機能が欄を引ける)。</li>
+ *   <li>一覧の品の上かは、端末が描くたびに書く {@code stackUnderMouse}(一覧の品の上でなければ空)で見る。</li>
+ *   <li>「EMI と同期」は Occultism そのものの手元の設定({@code JeiSettings#isJeiSearchSynced}。端末のボタンで切り替える)。
+ *       入なら、端末を開いたときに EMI の検索語を端末の欄へ写し、欄に打つたびに欄の語を EMI へ写す。同期の一時反転は、
+ *       その写すところだけで読み替える(設定は変えない)。</li>
+ *   <li>欄に語を入れる({@link #apply})と、端末は次に描くときに一覧を絞り直す(検索語で覚えた絞り込みを語が変われば作り
+ *       直す)。打ったときと違い EMI へは写らないので、同期が(反転の後で)入なら、ここで EMI へも入れる。</li>
+ * </ul>
+ */
+public final class OccSearchTerminal implements SearchTerminal {
+    static final OccSearchTerminal INSTANCE = new OccSearchTerminal();
+
+    private OccSearchTerminal() {
+    }
+
+    public static void initKey(FeatureContext context) {
+        TerminalSearchKey.init(context, INSTANCE);
+    }
+
+    public static void initSync(FeatureContext context) {
+        TerminalSearchSyncToggle.init(INSTANCE);
+    }
+
+    public static void initHistory(FeatureContext context) throws Exception {
+        TerminalSearchHistory.init(INSTANCE);
+    }
+
+    /** 端末が写すところで読む同期の設定(mixin が、設定の値をこれで読み替える)。反転していなければ設定のまま。 */
+    public static boolean synced(boolean configured) {
+        return TerminalSearchSyncToggle.inverted(SearchFeatures.OCC_SEARCH_SYNC_TOGGLE) != configured;
+    }
+
+    @Override
+    public String keyFeature() {
+        return SearchFeatures.OCC_SEARCH_KEY;
+    }
+
+    @Override
+    public String syncFeature() {
+        return SearchFeatures.OCC_SEARCH_SYNC_TOGGLE;
+    }
+
+    @Override
+    public String historyFeature() {
+        return SearchFeatures.OCC_SEARCH_HISTORY;
+    }
+
+    @Override
+    public EditBox field(Screen screen) {
+        if (!(screen instanceof StorageControllerGuiBase<?>)) {
+            return null;
+        }
+        // 当たっている accessor から引く(起動のときに切ってあった機能の accessor は当たっていない)
+        if (screen instanceof StorageControllerGuiHistoryAccessor history) {
+            return history.gomacraftUtility$historySearchBar();
+        }
+        if (screen instanceof StorageControllerGuiKeyAccessor key) {
+            return key.gomacraftUtility$keySearchBar();
+        }
+        if (screen instanceof StorageControllerGuiSyncAccessor sync) {
+            return sync.gomacraftUtility$syncSearchBar();
+        }
+        return null;
+    }
+
+    @Override
+    public void apply(Screen screen, EditBox field, String text) {
+        field.setValue(text);
+        field.moveCursorToEnd(false);
+        // 端末は打ったときだけ EMI へ写すので、同期が入ならここで写す(反転の後の値で見る)
+        // (履歴の機能は EMI が無くても動くので、EMI の部品は EMI が在るときだけ呼ぶ)
+        if (ModList.get().isLoaded("emi") && synced(JeiSettings.isJeiSearchSynced())) {
+            EmiBridge.setSearchText(text);
+        }
+    }
+
+    @Override
+    public String hoveredListText(AbstractContainerScreen<?> screen, boolean modId) {
+        if (!(screen instanceof StorageControllerGuiBase<?>) || !(screen instanceof StorageControllerGuiKeyAccessor key)) {
+            return null;
+        }
+        ItemStack stack = key.gomacraftUtility$stackUnderMouse();
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        String text = SearchText.of(stack, modId);
+        return text == null ? "" : text;
+    }
+
+    @Override
+    public boolean nativeSynced(Screen screen) {
+        return JeiSettings.isJeiSearchSynced();
+    }
+}
