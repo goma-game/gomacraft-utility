@@ -13,9 +13,12 @@ import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.screen.EmiScreenManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
+import gomacraft.utility.emiae.NeighbourPages;
 import gomacraft.utility.emiae.SlotAmounts;
+import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emiocc.EmiOccFeatures;
+import gomacraft.utility.netlist.NetworkListChannel;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -24,10 +27,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
 
@@ -44,8 +49,11 @@ import org.joml.Matrix4f;
  * <p>既知の限界: Occultism はサーバの更新を、今の画面が端末のときだけ写しへ入れる。EMI のレシピの画面を上に開いている間の
  * 出し入れは、端末の画面へ戻るまで数に出ない。
  *
- * <p>ほかの仕組みと同じ所に描かない決まりは {@link StockClaims}(この側は端末を開いている間だけ描き、その間はほかの側が
- * 描かない)。⚠ EMI の「手持ち」には何も入れない。
+ * <p>端末を閉じている間は、持ち物か Curios の欄に持つストレージリモートがつながる倉庫の数を、サーバへ問い合わせた答え
+ * ({@link OccRemoteStock}。機能 {@code occ_stock_query})から引く。問い方・先読み・フレームの終わりに送る形は QIO の側と同じ。
+ *
+ * <p>ほかの仕組みと同じ所に描かない決まりは {@link StockClaims}: 端末を開いている間はこの側だけが描く。閉じている間は閉じた
+ * 間の順(AE2 → Refined Storage → QIO → Occultism)で、先の仕組みが描く品を飛ばす。⚠ EMI の「手持ち」には何も入れない。
  */
 public final class OccStockBadges {
     private static final int CACHE_LIMIT = 16384;
@@ -64,23 +72,37 @@ public final class OccStockBadges {
     private static final BadgeLayout.AmountLabelCache<EmiStack> CORNER_LABELS =
             new BadgeLayout.AmountLabelCache<>(CACHE_LIMIT);
 
+    /** EMI の品 → 閉じた間の問い合わせの鍵(品の実体は一覧の中で使い回されるので、実体で覚える)。 */
+    private static final Map<EmiStack, Object> KEYS = new IdentityHashMap<>();
+    /** このフレームで、閉じた間の数を引いた区画があったか(送るのはフレームの終わりに 1 回。QIO の側と同じ)。 */
+    private static boolean remoteDrawn;
+
     private OccStockBadges() {
     }
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Features.guard(EmiOccFeatures.STOCK, OccStockBadges::resetCaches));
-        Features.registry().onActiveChange(EmiOccFeatures.STOCK, active -> {
-            if (!active) {
-                resetCaches();
-            }
-        });
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class,
+                event -> Features.guard(EmiOccFeatures.STOCK, OccStockBadges::flushAfterFrame));
+        Features.registry().onActiveChange(EmiOccFeatures.STOCK, active -> resetCaches());
         // ほかの側へ、端末を開いている間はそちらの閉じた間の数を描かないよう名乗る
         // (ほかの側の guard の中で呼ばれるので、こちらの例外でほかの機能を止めないよう、こちらの guard で包む)
         StockClaims.addOtherTerminal(() -> Features.guard(EmiOccFeatures.STOCK, () -> openMenu() != null, false));
+        // 閉じた間の順で後の仕組みへ、品ごとに Occultism が描くかを名乗る
+        StockClaims.setClaim(StockClaims.ORDER_OCCULTISM, (ingredient, now) -> Features.guard(EmiOccFeatures.STOCK,
+                () -> claims(ingredient, now), StockClaims.Answer.NONE));
     }
 
     private static void resetCaches() {
+        resetOpenCaches();
+        remoteDrawn = false;
+        KEYS.clear();
+        OccRemoteStock.clear();
+    }
+
+    /** 開いている間の表だけを捨てる(閉じた間の答えは残す)。 */
+    private static void resetOpenCaches() {
         source = null;
         STOCK.clear();
         STOCK.trim();
@@ -94,18 +116,27 @@ public final class OccStockBadges {
         if (space.pageSize <= 0 || space.getType() == SidebarType.CHESS) {
             return;
         }
+        long now = System.currentTimeMillis();
         StorageControllerContainerBase menu = openMenu();
+        boolean remote = false;
         if (menu == null) {
-            // 端末を閉じた: 覚えた答えを捨てる(閉じたままの間は何もしない)
+            // 端末を閉じた: 開いている間の表を捨てる
             if (source != null) {
-                resetCaches();
+                resetOpenCaches();
             }
-            return;
+            if (StockClaims.otherTerminalOpen() || !Features.registry().isOn(EmiOccFeatures.STOCK_QUERY)) {
+                // ほかの仕組みの端末を開いている(その間はそちらだけが描く)・閉じた間の問い合わせを切ってある
+                return;
+            }
+            remote = true;
+        } else {
+            select(stacks(menu));
+            if (STOCK.isEmpty()) {
+                return;
+            }
         }
-        select(stacks(menu));
-        if (STOCK.isEmpty()) {
-            return;
-        }
+        // 閉じた間に、先の仕組みが描かない品が 1 つでも在ったか(全部を先の仕組みが描くなら、先読みもしない)
+        boolean askedAny = false;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         GuiGraphics graphics = context.raw();
@@ -130,7 +161,28 @@ public final class OccStockBadges {
                     if (stack == null) {
                         continue;
                     }
-                    long stored = lookup(stack);
+                    long stored;
+                    if (remote) {
+                        NetworkListChannel.ItemKey key = keyOf(stack);
+                        if (key == null) {
+                            continue;
+                        }
+                        // 先の仕組み(AE2・Refined Storage・QIO)が描く品は飛ばし、問いもしない。答えを待っている品は、
+                        // 数だけ引いておく(問う品に溜まる —— QIO の側と同じ)
+                        StockClaims.Answer claim =
+                                StockClaims.claimedBefore(StockClaims.ORDER_OCCULTISM, ingredient, now);
+                        if (claim == StockClaims.Answer.AE) {
+                            continue;
+                        }
+                        askedAny = true;
+                        StockIndex.Stock answer = OccRemoteStock.get(key, now);
+                        if (claim == StockClaims.Answer.WAIT || answer == null) {
+                            continue;
+                        }
+                        stored = answer.stored();
+                    } else {
+                        stored = lookup(stack);
+                    }
                     if (stored <= 0) {
                         continue;
                     }
@@ -170,6 +222,70 @@ public final class OccStockBadges {
                 pose.popPose();
             }
         }
+        if (remote && askedAny) {
+            prefetchNeighbours(space, stacks, startIndex, now);
+            remoteDrawn = true;
+        }
+    }
+
+    /** 前後のページの品を先読みに溜める(QIO の側と同じ)。 */
+    private static void prefetchNeighbours(EmiScreenManager.ScreenSpace space, List<? extends EmiIngredient> stacks,
+            int startIndex, long now) {
+        int[] r = NeighbourPages.ranges(startIndex, space.pageSize, stacks.size());
+        for (int j = r[0]; j < r[1]; j++) {
+            OccRemoteStock.prefetch(keyOf(singleStack(stacks.get(j))), now);
+        }
+        for (int j = r[2]; j < r[3]; j++) {
+            OccRemoteStock.prefetch(keyOf(singleStack(stacks.get(j))), now);
+        }
+    }
+
+    private static void flushAfterFrame() {
+        if (!remoteDrawn) {
+            return;
+        }
+        remoteDrawn = false;
+        if (Features.registry().isOn(EmiOccFeatures.STOCK_QUERY)) {
+            OccRemoteStock.flush(System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * Occultism が閉じた間にこの品に数を描くか(閉じた間の順の後の仕組みへ名乗る —— {@link StockClaims})。端末を開いて
+     * いれば、後の仕組みは {@link StockClaims#otherTerminalOpen} で描かない。
+     */
+    private static StockClaims.Answer claims(EmiIngredient ingredient, long now) {
+        if (openMenu() != null || !Features.registry().isOn(EmiOccFeatures.STOCK_QUERY)
+                || StockClaims.otherTerminalOpen() || !OccRemoteStock.serverAnswers()) {
+            // サーバに問い合わせの口が無ければ答えが来ないので、待たせない
+            return StockClaims.Answer.NONE;
+        }
+        NetworkListChannel.ItemKey key = keyOf(singleStack(ingredient));
+        if (key == null) {
+            return StockClaims.Answer.NONE;
+        }
+        StockIndex.Stock stock = OccRemoteStock.get(key, now);
+        if (stock != null && stock.stored() > 0) {
+            return StockClaims.Answer.AE;
+        }
+        return OccRemoteStock.answered(key, now) ? StockClaims.Answer.NONE : StockClaims.Answer.WAIT;
+    }
+
+    /** 一覧の 1 枠の品を、閉じた間の問い合わせの鍵にする(品の 1 つだけの枠。液体・タグなどは null)。 */
+    private static NetworkListChannel.ItemKey keyOf(EmiStack stack) {
+        if (stack == null || !(stack.getKey() instanceof Item item)) {
+            return null;
+        }
+        Object cached = KEYS.get(stack);
+        if (cached == null) {
+            if (KEYS.size() >= CACHE_LIMIT) {
+                KEYS.clear();
+            }
+            DataComponentPatch patch = stack.getComponentChanges();
+            cached = new NetworkListChannel.ItemKey(item, patch == null ? DataComponentPatch.EMPTY : patch);
+            KEYS.put(stack, cached);
+        }
+        return (NetworkListChannel.ItemKey) cached;
     }
 
     /** 開いている Occultism の倉庫の端末(開いていなければ null)。 */

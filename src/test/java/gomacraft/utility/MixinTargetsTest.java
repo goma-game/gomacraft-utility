@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
@@ -34,6 +35,10 @@ import org.objectweb.asm.tree.MethodNode;
  *
  * <p>見るもの: 当て先のクラス、injector の {@code method}(名前と、書いてあれば descriptor)、{@code @At} の
  * INVOKE・FIELD の当て先がそのメソッドの中に在ること、{@code @Shadow}・{@code @Accessor} の field とメソッド。
+ * {@code @At} に {@code ordinal = N} があれば、INVOKE・FIELD・RETURN の当たりがそのメソッドの中に N + 1 回以上あること
+ * (#131。足りないと Mixin は当て損ねるか、別の当たりに当たる)。FIELD に {@code opcode} があれば、その命令だけを数える。
+ * ⚠ {@code @Slice} で範囲を絞った当たりは、メソッド全体で数える(絞った範囲の数より多いので、見逃しはあっても誤って
+ * 落とすことは無い。今の mixin に {@code @Slice} と {@code ordinal} を一緒に使うものは無い)。
  * ⚠ 知らない {@code @At} の種類・知らない注釈の形は落とす(黙って見ないことにしない)。
  */
 class MixinTargetsTest {
@@ -140,13 +145,25 @@ class MixinTargetsTest {
             for (AnnotationNode a : ats) {
                 String kind = (String) value(a, "value");
                 String atTarget = (String) value(a, "target");
+                Integer opcode = (Integer) value(a, "opcode");
+                // ordinal は当て先のメソッドの中で何番目(0 から)の当たりに当てるか(書いていなければ全部)
+                Integer ordinal = (Integer) value(a, "ordinal");
+                int needed = ordinal == null || ordinal < 0 ? 1 : ordinal + 1;
+                String nth = ordinal == null || ordinal < 0 ? "" : "(ordinal = " + ordinal + " なので " + needed + " 回以上)";
                 switch (kind) {
-                    case "HEAD", "RETURN", "TAIL" -> {
+                    case "HEAD", "TAIL" -> {
                     }
-                    case "INVOKE" -> assertTrue(found.stream().anyMatch(m -> calls(m, atTarget)),
-                            where + ": " + selector + " の中に呼び出し " + atTarget + " が無い");
-                    case "FIELD" -> assertTrue(found.stream().anyMatch(m -> touches(m, atTarget)),
-                            where + ": " + selector + " の中に field " + atTarget + " が無い");
+                    case "RETURN" -> {
+                        if (ordinal != null && ordinal >= 0) {
+                            assertTrue(found.stream().anyMatch(m -> returns(m) >= needed),
+                                    where + ": " + selector + " の中に return が足りない" + nth);
+                        }
+                    }
+                    case "INVOKE" -> assertTrue(found.stream().anyMatch(m -> calls(m, atTarget) >= needed),
+                            where + ": " + selector + " の中に呼び出し " + atTarget + " が無い" + nth);
+                    case "FIELD" -> assertTrue(found.stream().anyMatch(m -> touches(m, atTarget, opcode) >= needed),
+                            where + ": " + selector + " の中に field " + atTarget
+                                    + (opcode == null ? "" : "(opcode " + opcode + ")") + " が無い" + nth);
                     default -> fail(where + ": この試験が知らない @At の種類 " + kind + "(ここに見方を足す)");
                 }
             }
@@ -174,23 +191,40 @@ class MixinTargetsTest {
         }
     }
 
-    private static boolean calls(MethodNode method, String target) {
+    /** メソッドの中の、その呼び出しの数(Mixin の INVOKE の ordinal はこの順で数える)。 */
+    static int calls(MethodNode method, String target) {
+        int n = 0;
         for (AbstractInsnNode insn : method.instructions) {
             if (insn instanceof MethodInsnNode call
                     && target.equals("L" + call.owner + ";" + call.name + call.desc)) {
-                return true;
+                n++;
             }
         }
-        return false;
+        return n;
     }
 
-    private static boolean touches(MethodNode method, String target) {
+    /** メソッドの中の、その field への触れの数({@code opcode} を書いていれば、その命令だけを数える)。 */
+    static int touches(MethodNode method, String target, Integer opcode) {
+        int n = 0;
         for (AbstractInsnNode insn : method.instructions) {
-            if (insn instanceof FieldInsnNode f && target.equals("L" + f.owner + ";" + f.name + ":" + f.desc)) {
-                return true;
+            if (insn instanceof FieldInsnNode f && target.equals("L" + f.owner + ";" + f.name + ":" + f.desc)
+                    && (opcode == null || opcode < 0 || f.getOpcode() == opcode)) {
+                n++;
             }
         }
-        return false;
+        return n;
+    }
+
+    /** メソッドの中の return の命令の数(RETURN の ordinal はこの順で数える)。 */
+    static int returns(MethodNode method) {
+        int n = 0;
+        for (AbstractInsnNode insn : method.instructions) {
+            int op = insn.getOpcode();
+            if (op >= Opcodes.IRETURN && op <= Opcodes.RETURN) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static List<String> targets(ClassNode mixin) {
