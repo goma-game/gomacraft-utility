@@ -180,8 +180,9 @@ dependencies {
     compileOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
     testRuntimeOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
 
-    // emi_it_stock・emi_it_quick_craft・emi_it_craft_history・it_english_search: Integrated Terminals の端末の画面の側の写し
-    // (タブごと・チャンネルごとの在庫とクラフトの候補)と、作業台つきのタブのクリックと、名前の検索の述語を読む。
+    // emi_it_stock・emi_it_quick_craft・emi_it_grid_craft・emi_it_craft_history・it_english_search: Integrated Terminals の
+    // 端末の画面の側の写し(タブごと・チャンネルごとの在庫とクラフトの候補)と、作業台つきのタブのクリックと、名前の検索の
+    // 述語を読む。emi_it_grid_craft は同じ jar の EMI の統合の包み(integratedterminalscompat)のレシピ移しも呼ぶ。
     // 型の一部は依存の Mod が持つので、それも組み立てにだけ積む(パックと同じ CurseForge のファイル)
     compileOnly "curse.maven:integrated-terminals-295910:${integratedterminals_file}"
     testRuntimeOnly "curse.maven:integrated-terminals-295910:${integratedterminals_file}"
