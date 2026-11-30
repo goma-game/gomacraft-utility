@@ -1,31 +1,26 @@
 package gomacraft.utility.emiit.client;
 
-import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import dev.emi.emi.api.recipe.EmiRecipe;
-import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
-import dev.emi.emi.runtime.EmiFavorite;
 import dev.emi.emi.runtime.EmiSidebars;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiit.EmiItFeatures;
 import gomacraft.utility.emiit.ItQuickCraftSettings;
+import gomacraft.utility.gridcraft.GridPlan;
+import gomacraft.utility.gridcraft.client.GridCraftSupport;
+import gomacraft.utility.gridcraft.client.GridPool;
 import gomacraft.utility.settings.Settings;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -48,7 +43,7 @@ import org.cyclops.integratedterminalscompat.modcompat.emi.terminalstorage.Recip
  *
  * <ol>
  *   <li>EMI の作業台のレシピ({@code EmiCraftingRecipe})のうち、材料が全部、格子・手持ち・ネットワークに数まで足りるものを
- *       選ぶ({@link Pool})。一覧の品は出来上がりの品からレシピを探し(先頭から {@link #MAX_RECIPES} 本まで)、EMI の欄
+ *       選ぶ({@link #pool})。一覧の品は出来上がりの品からレシピを探し(先頭から {@link GridCraftSupport#MAX_RECIPES} 本まで)、EMI の欄
  *       (クラフト履歴・お気に入りなど)のレシピの項目は、先にその項目のレシピで試す。AE2 の側と同じく自動クラフトは
  *       頼まない(作れば足りる材料は「在る」に数えない)。</li>
  *   <li>Integrated Terminals 自身のレシピ移し({@code RecipeTransferHelpers#transferRecipe} = EMI の「+」と同じ口。
@@ -63,8 +58,9 @@ import org.cyclops.integratedterminalscompat.modcompat.emi.terminalstorage.Recip
  * </ol>
  *
  * <p>作業台つきのタブを選んでいないときは何もしない(Integrated Terminals のレシピ移しも、選んでいるタブにだけ効く)。
- * Ctrl を押している間も何もしない: レシピ移しは Ctrl を「足りない材料の自動クラフトを頼む」として送る
- * ({@code transferRecipe} が {@code hasControlDown} を読む)ので、判定の後に在庫が減ると自動クラフトを頼みうる。
+ * Ctrl を押している間は並べず、Ctrl を名指す知らせを出して止まる: レシピ移しは Ctrl を「足りない材料の自動クラフトを
+ * 頼む」として送る({@code transferRecipe} が {@code hasControlDown} を読む)ので、判定の後に在庫が減ると自動クラフトを
+ * 頼みうる。
  *
  * <p>⚠ 材料の判定に Integrated Terminals の {@code getMissingItemsUncached} は使わない: 格子に在る品を数を見ずに「在る」と
  * 数え(サーバは格子を保管へ戻してから取り直すので、格子の 1 枚で 8 枚のレシピが「そろう」と出る)、呼ぶたびにチャンネルの
@@ -75,8 +71,6 @@ import org.cyclops.integratedterminalscompat.modcompat.emi.terminalstorage.Recip
 public final class ItGridCraft {
     /** 枠を詰めてから出来上がりが出るまで待つ時間。 */
     private static final long PENDING_MS = 3000;
-    /** 1 回の操作で試すレシピの本数の上限(描画の糸で数えるので、レシピの多い品で止まらないように)。 */
-    private static final int MAX_RECIPES = 32;
 
     private record Pending(ContainerTerminalStorageBase<?> menu, String tab, int channel, ItemStack output,
             boolean craftOnce, long deadline) {
@@ -107,70 +101,58 @@ public final class ItGridCraft {
      * @param hovered EMI の一覧・欄で押したもの
      */
     static boolean tryStart(ContainerTerminalStorageBase<?> menu, EmiIngredient hovered) {
-        if (Screen.hasControlDown()) {
-            return false;
-        }
         Optional<Pair<TerminalStorageTabIngredientComponentItemStackCraftingCommon,
                 TerminalStorageTabIngredientComponentClient<ItemStack, Integer>>> tabs = RecipeTransferHelpers.getTabs(menu);
         if (tabs.isEmpty()) {
             return false;
         }
         TerminalStorageTabIngredientComponentItemStackCraftingCommon common = tabs.get().getLeft();
-        List<EmiRecipe> candidates = new ArrayList<>();
-        // EMI は欄の項目を、項目(EmiFavorite)そのままで渡す。木の一括の項目は除く(AE2 の側と同じ)
-        if (hovered instanceof EmiFavorite favorite && !(favorite instanceof EmiFavorite.Synthetic)
-                && favorite.getRecipe() != null && usable(favorite.getRecipe())) {
-            candidates.add(favorite.getRecipe());
-        }
-        List<EmiStack> stacks = hovered.getEmiStacks();
-        if (stacks.size() == 1 && !stacks.get(0).getItemStack().isEmpty()) {
-            EmiStack wanted = stacks.get(0);
-            for (EmiRecipe recipe : EmiApi.getRecipeManager().getRecipesByOutput(wanted)) {
-                if (candidates.size() >= MAX_RECIPES) {
-                    break;
-                }
-                // 成分(components)まで比べる(同じ item で成分の違う品のレシピを選ばない)
-                if (usable(recipe) && !candidates.contains(recipe) && ItemStack.isSameItemSameComponents(
-                        recipe.getOutputs().get(0).getItemStack(), wanted.getItemStack())) {
-                    candidates.add(recipe);
-                }
-            }
-        }
+        List<EmiRecipe> candidates = GridCraftSupport.candidates(hovered, ItGridCraft::usable);
         if (candidates.isEmpty()) {
             return false;
         }
-        Pool pool = Pool.of(menu, tabs.get().getRight(), common, Minecraft.getInstance());
+        GridPool pool = pool(menu, tabs.get().getRight(), common);
         for (EmiRecipe recipe : candidates) {
-            if (pool.covers(recipe)) {
-                return fill(menu, common, recipe, recipe.getOutputs().get(0).getItemStack());
+            List<ItemStack> chosen = pool.plan(recipe);
+            if (chosen == null) {
+                continue;
             }
+            ItemStack output = recipe.getOutputs().get(0).getItemStack();
+            // Ctrl を押している間は並べない(レシピ移しが Ctrl を自動クラフトの依頼として送るため)。黙って「作れない」に
+            // 落とさず、Ctrl を名指して止まる
+            if (Screen.hasControlDown()) {
+                GridCraftSupport.sayCtrlHeld(output);
+                return true;
+            }
+            return fill(menu, common, recipe, chosen, output);
         }
         return false;
     }
 
     /** Integrated Terminals のレシピ移しが扱える作業台のレシピか(EMI の「+」が出る形と同じ)。 */
     private static boolean usable(EmiRecipe recipe) {
-        return recipe instanceof EmiCraftingRecipe && recipe.getCategory().equals(VanillaEmiRecipeCategories.CRAFTING)
-                && !recipe.getOutputs().isEmpty() && !recipe.getOutputs().get(0).getItemStack().isEmpty();
+        return recipe instanceof EmiCraftingRecipe && GridCraftSupport.isCraftingRecipe(recipe);
     }
 
     /** 材料のそろったレシピで格子を詰めて(または作れないと分かって断って)true。 */
     private static boolean fill(ContainerTerminalStorageBase<?> menu,
-            TerminalStorageTabIngredientComponentItemStackCraftingCommon common, EmiRecipe recipe, ItemStack output) {
+            TerminalStorageTabIngredientComponentItemStackCraftingCommon common, EmiRecipe recipe, List<ItemStack> chosen,
+            ItemStack output) {
         Minecraft mc = Minecraft.getInstance();
         boolean craft =
                 ItQuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(ItQuickCraftSettings.GRID_ACTION));
         // 並べて作るとき、作れないと分かる形は詰める前に断る(詰めてから断ると、材料が格子に残るだけになる)
-        if (craft && refuseCraft(menu, output)) {
+        if (craft && refuseCraft(menu, output, Screen.hasShiftDown())) {
             return true;
         }
-        // Integrated Terminals の TerminalStorageEmiRecipeHandler と同じ並び: 出来上がり(材料ではない)、次に材料
+        // Integrated Terminals の TerminalStorageEmiRecipeHandler と同じ並び: 出来上がり(材料ではない)、次に材料。
+        // 材料の枠には、数えたときに選んだ 1 品だけを置く(候補を全部渡すと、数えた割り当てとずれうる —— GridPlan)
         List<RecipeInputSlotEmiIngredient> slots = new ArrayList<>();
         for (EmiStack out : recipe.getOutputs()) {
             slots.add(new RecipeInputSlotEmiIngredient(out, false));
         }
-        for (EmiIngredient in : recipe.getInputs()) {
-            slots.add(new RecipeInputSlotEmiIngredient(in, true));
+        for (ItemStack in : chosen) {
+            slots.add(new RecipeInputSlotEmiIngredient(in.isEmpty() ? EmiStack.EMPTY : EmiStack.of(in), true));
         }
         RecipeTransferHelpers.transferRecipe(menu, slots, mc.player, common,
                 EmiIntegratedTerminalsConfig::getItemStackMatchCondition, false);
@@ -215,7 +197,7 @@ public final class ItGridCraft {
             return;
         }
         pending = null;
-        if (refuseCraft(p.menu(), result.getItem())) {
+        if (refuseCraft(p.menu(), result.getItem(), !p.craftOnce())) {
             return;
         }
         IntegratedTerminals._instance.getPacketHandler().sendToServer(
@@ -223,105 +205,38 @@ public final class ItGridCraft {
     }
 
     /**
-     * 材料の元の写し: ネットワーク(今のチャンネル)・格子・手持ち(36 枠)の品を、品ごとに数込みで持つ。サーバの詰め方
-     * ({@code ...CraftingGridSetRecipe#actionServer})は、格子を空けてから手持ちかネットワークから取り直すので、格子の中身も
-     * 元に数える。1 回の操作で 1 回だけ作り、レシピごとに {@link #covers} で数える。
+     * 材料の元の写し({@link GridPool})。サーバの詰め方に合わせて、元を手持ち → ネットワークの順に並べ、元ごとに見る
+     * ({@link GridPool.Order#SOURCE_FIRST})。Integrated Terminals のレシピ移し({@code transferRecipe})は、枠ごとに、まず
+     * 候補を順に手持ち(全部の枠)から探して在ればそれを取り、無ければネットワークの候補の一覧を送る。サーバ
+     * ({@code ...CraftingGridSetRecipe#actionServer})は、格子をネットワークへ空けてから取り直すので、格子の中身は
+     * ネットワークの側に数える。品の比べ方はどちらも {@code getItemStackMatchCondition}(数は見ない)。
      */
-    private static final class Pool {
-        private static final class Entry {
-            final ItemStack prototype;
-            long amount;
-
-            Entry(ItemStack prototype, long amount) {
-                this.prototype = prototype;
-                this.amount = amount;
+    private static GridPool pool(ContainerTerminalStorageBase<?> menu,
+            TerminalStorageTabIngredientComponentClient<ItemStack, Integer> tab,
+            TerminalStorageTabIngredientComponentItemStackCraftingCommon common) {
+        GridPool.Source player = new GridPool.Source(ItGridCraft::matches)
+                .addAll(Minecraft.getInstance().player.getInventory());
+        GridPool.Source network = new GridPool.Source(ItGridCraft::matches);
+        IIngredientMatcher<ItemStack, Integer> matcher = tab.getIngredientComponent().getMatcher();
+        // ⚠ 写しへの差分は通信の糸で入る(onChange はタブの synchronized)。読む間は同じ錠を取る(ItStockBadges と同じ)
+        synchronized (tab) {
+            for (ItemStack stack : tab.getRawUnfilteredIngredientsView(menu.getSelectedChannel())) {
+                network.add(stack, matcher.getQuantity(stack));
             }
         }
+        network.addAll(common.getInventoryCrafting());
+        return new GridPool(GridPlan.Order.SOURCE_FIRST, List.of(player, network));
+    }
 
-        private final Map<Item, List<Entry>> byItem;
-
-        private Pool(Map<Item, List<Entry>> byItem) {
-            this.byItem = byItem;
-        }
-
-        static Pool of(ContainerTerminalStorageBase<?> menu, TerminalStorageTabIngredientComponentClient<ItemStack, Integer> tab,
-                TerminalStorageTabIngredientComponentItemStackCraftingCommon common, Minecraft mc) {
-            Pool pool = new Pool(new HashMap<>());
-            IIngredientMatcher<ItemStack, Integer> matcher = tab.getIngredientComponent().getMatcher();
-            // ⚠ 写しへの差分は通信の糸で入る(onChange はタブの synchronized)。読む間は同じ錠を取る(ItStockBadges と同じ)
-            synchronized (tab) {
-                for (ItemStack stack : tab.getRawUnfilteredIngredientsView(menu.getSelectedChannel())) {
-                    pool.add(stack, matcher.getQuantity(stack));
-                }
-            }
-            CraftingContainer grid = common.getInventoryCrafting();
-            for (int i = 0; i < grid.getContainerSize(); i++) {
-                ItemStack stack = grid.getItem(i);
-                pool.add(stack, stack.getCount());
-            }
-            Inventory inventory = mc.player.getInventory();
-            for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
-                ItemStack stack = inventory.getItem(i);
-                pool.add(stack, stack.getCount());
-            }
-            return pool;
-        }
-
-        private void add(ItemStack stack, long amount) {
-            if (stack.isEmpty() || amount <= 0) {
-                return;
-            }
-            List<Entry> entries = byItem.computeIfAbsent(stack.getItem(), item -> new ArrayList<>());
-            for (Entry entry : entries) {
-                if (ItemStack.isSameItemSameComponents(entry.prototype, stack)) {
-                    entry.amount += amount;
-                    return;
-                }
-            }
-            entries.add(new Entry(stack.copyWithCount(1), amount));
-        }
-
-        /**
-         * レシピの材料を枠ごとに引けるか(写しそのものは減らさず、このレシピの中で使った分だけを数える)。全部の枠が引けたら
-         * true。枠の候補は先頭から試す(候補の重なりで、引けるのに false になることはありうる —— そのときは並べず、知らせで
-         * 止まる)。品の比べ方は Integrated Terminals のレシピ移しと同じ条件({@code getItemStackMatchCondition}。数は見ない)。
-         */
-        boolean covers(EmiRecipe recipe) {
-            Map<Entry, Long> used = new IdentityHashMap<>();
-            for (EmiIngredient ingredient : recipe.getInputs()) {
-                if (ingredient.isEmpty()) {
-                    continue;
-                }
-                long need = Math.max(1, ingredient.getAmount());
-                if (!takeOne(ingredient, need, used)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private boolean takeOne(EmiIngredient ingredient, long need, Map<Entry, Long> used) {
-            for (EmiStack alternative : ingredient.getEmiStacks()) {
-                ItemStack wanted = alternative.getItemStack();
-                if (wanted.isEmpty()) {
-                    continue;
-                }
-                int condition = EmiIntegratedTerminalsConfig.getItemStackMatchCondition(wanted) & ~ItemMatch.STACKSIZE;
-                for (Entry entry : byItem.getOrDefault(wanted.getItem(), List.of())) {
-                    long left = entry.amount - used.getOrDefault(entry, 0L);
-                    if (left >= need && ItemMatch.areItemStacksEqual(wanted, entry.prototype, condition)) {
-                        used.merge(entry, need, Long::sum);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
+    private static boolean matches(ItemStack wanted, ItemStack stored) {
+        int condition = EmiIntegratedTerminalsConfig.getItemStackMatchCondition(wanted) & ~ItemMatch.STACKSIZE;
+        return ItemMatch.areItemStacksEqual(wanted, stored, condition);
     }
 
     /** 持ち物に 1 回分が入らないなら、知らせて true(サーバも、1 回分が丸ごと入らなければ作らない)。 */
-    private static boolean refuseCraft(ContainerTerminalStorageBase<?> menu, ItemStack output) {
-        if (roomFor(menu, output)) {
+    private static boolean refuseCraft(ContainerTerminalStorageBase<?> menu, ItemStack output, boolean stack) {
+        // 1 スタック分を作るときは、1 スタックが丸ごと入ること(設定の文の「入りきらないときは作りません」。AE2・RS・Ars と同じ)
+        if (roomFor(menu, stack ? output.copyWithCount(Math.max(output.getCount(), output.getMaxStackSize())) : output)) {
             return false;
         }
         say(Minecraft.getInstance(), "gomacraft_utility.ae_grid_craft.no_room", output);

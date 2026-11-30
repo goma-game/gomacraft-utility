@@ -16,7 +16,7 @@ class EmiArsFeaturesTest {
 
     private static String expect(String withEmi, String english) {
         return "gomacraft_utility: features emi_ars_stock=" + withEmi + " emi_ars_quick_take=" + withEmi
-                + " emi_ars_craft_history=" + withEmi + " ars_english_search=" + english;
+                + " emi_ars_grid_craft=" + withEmi + " emi_ars_craft_history=" + withEmi + " ars_english_search=" + english;
     }
 
     @Test

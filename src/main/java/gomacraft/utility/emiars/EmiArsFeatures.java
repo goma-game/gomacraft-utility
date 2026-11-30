@@ -18,6 +18,13 @@ public final class EmiArsFeatures {
     public static final String STOCK = "emi_ars_stock";
     /** 書見台を開いたまま、EMI の一覧の品を Alt + クリックで書見台から取り出す。 */
     public static final String QUICK_TAKE = "emi_ars_quick_take";
+    /**
+     * {@link #QUICK_TAKE} の続き(#108): 書見台に無い品の Alt + クリックで、書見台の作業台の格子へ作業台のレシピの材料を
+     * 並べる(設定で作るところまで)。AE2・Integrated Terminals・Refined Storage の側と同じ動き。#97 の「格子への運びは
+     * Ars Nouveau 自身の EMI の『+』に任せ、重ねない」は、端末ごとに操作を覚え分けなくてよいように変えた(持ち主の決定。
+     * EMI の「+」はそのまま使える)。
+     */
+    public static final String GRID_CRAFT = "emi_ars_grid_craft";
     /** 書見台の作業台の出力の欄を Shift + クリックで作ったとき、そのレシピを EMI のクラフト履歴に足す。 */
     public static final String CRAFT_HISTORY = "emi_ars_craft_history";
     /** 書見台の検索欄の名前の検索に、英語名を足す(EMI に依らない)。 */
@@ -38,6 +45,7 @@ public final class EmiArsFeatures {
                 feature(STOCK, ARS_AND_EMI, context -> gomacraft.utility.emiars.client.ArsStockBadges.init()),
                 feature(QUICK_TAKE, ARS_AND_EMI,
                         context -> gomacraft.utility.emiars.client.ArsQuickTake.init(context.modBus())),
+                feature(GRID_CRAFT, ARS_AND_EMI, context -> gomacraft.utility.emiars.client.ArsGridCraft.init()),
                 feature(CRAFT_HISTORY, ARS_AND_EMI, context -> gomacraft.utility.emiars.client.ArsCraftHistory.init()),
                 // 検索は EMI に依らない(書見台の検索欄)
                 feature(ENGLISH_SEARCH, ARS,

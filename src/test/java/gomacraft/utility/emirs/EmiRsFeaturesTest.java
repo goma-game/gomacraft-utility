@@ -21,7 +21,7 @@ class EmiRsFeaturesTest {
      */
     private static String expect(String emi, String query, String search) {
         return "gomacraft_utility: features emi_rs_stock=" + emi + " rs_stock_query=" + query
-                + " emi_rs_quick_craft=" + emi + " emi_rs_craft_history=" + emi + " rs_english_search=" + search;
+                + " emi_rs_quick_craft=" + emi + " emi_rs_grid_craft=" + emi + " emi_rs_craft_history=" + emi + " rs_english_search=" + search;
     }
 
     @Test
