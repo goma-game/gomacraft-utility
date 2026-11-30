@@ -7,6 +7,7 @@ import com.refinedmods.refinedstorage.api.resource.repository.ResourceRepository
 import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
 import com.refinedmods.refinedstorage.common.api.grid.view.GridResource;
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
+import com.refinedmods.refinedstorage.common.grid.AbstractCraftingGridContainerMenu;
 import com.refinedmods.refinedstorage.common.grid.AbstractGridContainerMenu;
 import com.refinedmods.refinedstorage.common.support.packet.c2s.C2SPackets;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
@@ -37,6 +38,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  *       無くて作れるなら、1 個(液体は 1 バケツ)の数で自動クラフトの画面を開く。</li>
  *   <li><b>Alt + Shift + クリック</b>: 作れるなら 1 スタック分(液体は 64 バケツ)の数で自動クラフトの画面を開く。作れなくて在庫が
  *       あれば取り出す。</li>
+ *   <li>在庫も自動クラフトも無く、作業台のレシピで材料がそろう品は {@link RsGridCraft}(作業台の格子に並べる。設定で作る
+ *       ところまで。#108)。</li>
  *   <li>Alt + クリックは設定 {@link RsQuickCraftSettings#ALT_CLICK} が入のときだけ。設定 {@link RsQuickCraftSettings#SKIP_CONFIRM}
  *       が入なら、画面を開かずに作り始める(始められなければ画面を開く —— {@link #onResponse})。</li>
  * </ul>
@@ -119,6 +122,12 @@ public final class RsQuickCraft {
         boolean stored = repository.getAmount(key) > 0;
         boolean craftable = repository.isSticky(key);
         pending = null;
+        // 作業台のレシピで作った 1 回分を持ち物へ移している途中は、次の操作を断る(待ちを捨てると品がカーソルに残る)。
+        // それ以外の格子の待ち(出来上がりの待ち)は捨てる(残すと、この操作の後で前の操作が作ってしまう)
+        if (Features.guard(EmiRsFeatures.GRID_CRAFT, RsGridCraft::refuseWhileMoving, false)) {
+            return true;
+        }
+        Features.guard(EmiRsFeatures.GRID_CRAFT, RsGridCraft::cancelPending);
         if (gesture == Gesture.AMOUNT) {
             if (craftable) {
                 openPreview(key, unit(key));
@@ -143,6 +152,12 @@ public final class RsQuickCraft {
             } else {
                 openPreview(key, amount);
             }
+            return true;
+        }
+        // 在庫も自動クラフトも無いが、作業台のレシピで材料がそろうなら、作業台の格子に並べる(RsGridCraft)
+        if (!stored && key instanceof ItemResource && menu instanceof AbstractCraftingGridContainerMenu craftingMenu
+                && Features.guard(EmiRsFeatures.GRID_CRAFT, () -> RsGridCraft.tryStart(craftingMenu, hovered.getStack()),
+                        false)) {
             return true;
         }
         say(mc, stored ? "gomacraft_utility.rs_quick_craft.not_an_item" : "gomacraft_utility.rs_quick_craft.unavailable",

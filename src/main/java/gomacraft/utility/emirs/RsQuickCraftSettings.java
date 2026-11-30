@@ -18,6 +18,19 @@ public final class RsQuickCraftSettings {
     public static final ClientSettings.Bool SKIP_CONFIRM =
             new ClientSettings.Bool(EmiRsFeatures.QUICK_CRAFT, "skip_confirm", false);
 
+    /** {@link #GRID_ACTION} の値: 材料を格子に並べるだけ。 */
+    public static final String GRID_ACTION_FILL = "fill";
+    /** {@link #GRID_ACTION} の値: 並べてから作り、持ち物へ入れる。 */
+    public static final String GRID_ACTION_CRAFT = "craft";
+
+    /**
+     * 在庫も自動クラフトも無い品を作業台のレシピで扱うとき({@link EmiRsFeatures#GRID_CRAFT})、並べるだけか、作るところまで
+     * するか(#108)。AE2・Integrated Terminals の側と同じ値・同じ既定(並べるだけ)。並べるだけは Shift + Alt でも 1 回分、
+     * 並べて作るは Alt で 1 回分・Shift + Alt で 1 スタックまでを持ち物へ。
+     */
+    public static final ClientSettings.Choice GRID_ACTION = new ClientSettings.Choice(
+            EmiRsFeatures.GRID_CRAFT, "action", GRID_ACTION_FILL, java.util.List.of(GRID_ACTION_FILL, GRID_ACTION_CRAFT));
+
     private RsQuickCraftSettings() {
     }
 }

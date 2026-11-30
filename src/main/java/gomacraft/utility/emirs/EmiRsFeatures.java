@@ -30,6 +30,12 @@ public final class EmiRsFeatures {
      */
     public static final String QUICK_CRAFT = "emi_rs_quick_craft";
 
+    /**
+     * {@link #QUICK_CRAFT} の続き(#108): 在庫も自動クラフトも無い品の Alt + クリックで、作業台の格子(Crafting Grid)へ
+     * 作業台のレシピの材料を並べる(設定で作るところまで)。AE2・Integrated Terminals の側と同じ動き。
+     */
+    public static final String GRID_CRAFT = "emi_rs_grid_craft";
+
     /** Refined Storage の作業台の格子の出力の欄をクリックしたときに、そのレシピを EMI のクラフト履歴に足す。 */
     public static final String CRAFT_HISTORY = "emi_rs_craft_history";
 
@@ -51,6 +57,7 @@ public final class EmiRsFeatures {
                 // サーバと画面の両方: 通信の口(サーバは答え、画面は問う。どちらも optional)
                 feature(STOCK_QUERY, RS, false, bus -> gomacraft.utility.emirs.net.RsServerStock.init(bus)),
                 feature(QUICK_CRAFT, RS_AND_EMI, true, bus -> gomacraft.utility.emirs.client.RsQuickCraft.init(bus)),
+                feature(GRID_CRAFT, RS_AND_EMI, true, bus -> gomacraft.utility.emirs.client.RsGridCraft.init()),
                 feature(CRAFT_HISTORY, RS_AND_EMI, true, bus -> gomacraft.utility.emirs.client.RsCraftHistory.init()),
                 // 検索は EMI に依らない(Refined Storage の格子の検索欄)
                 withContext(ENGLISH_SEARCH, RS, true, context ->

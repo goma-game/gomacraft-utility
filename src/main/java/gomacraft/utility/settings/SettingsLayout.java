@@ -174,14 +174,18 @@ public final class SettingsLayout {
                                 setting(CraftablesSettings.WIRELESS)))),
                 new Tab(ARS_EMI, List.of(
                         feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK),
-                        feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE),
+                        feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE,
+                                feature(gomacraft.utility.emiars.EmiArsFeatures.GRID_CRAFT,
+                                        setting(gomacraft.utility.emiars.ArsGridCraftSettings.GRID_ACTION))),
                         feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY))),
                 new Tab(RS_EMI, List.of(
                         feature(EmiRsFeatures.STOCK,
                                 feature(EmiRsFeatures.STOCK_QUERY)),
                         feature(EmiRsFeatures.QUICK_CRAFT,
                                 setting(RsQuickCraftSettings.ALT_CLICK,
-                                        setting(RsQuickCraftSettings.SKIP_CONFIRM))),
+                                        setting(RsQuickCraftSettings.SKIP_CONFIRM),
+                                        feature(EmiRsFeatures.GRID_CRAFT,
+                                                setting(RsQuickCraftSettings.GRID_ACTION)))),
                         feature(EmiRsFeatures.CRAFT_HISTORY))),
                 new Tab(IT_EMI, List.of(
                         feature(EmiItFeatures.STOCK),

@@ -32,7 +32,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  * {@code SHIFT_PULL}。1 スタックを持ち物へ、入らない分は書見台へ戻す)。サーバの側の確かめ(書見台を開いているか・届くか)は
  * Ars Nouveau がする。書見台の選んでいるタブに無い品は、その旨を知らせて止める(EMI には渡さない。Refined Storage の側と
  * 同じ)。書見台には自動クラフトが無いので、数を決めて作る操作(中クリック)は扱わず、EMI に渡す。
- * ⚠ 書見台の作業台へ材料を並べる口は Ars Nouveau が EMI の統合で持つ(EMI のレシピの「+」)ので、ここでは作らない。
+ * 書見台に無い品で、作業台のレシピの材料がそろうなら、書見台の作業台の格子へ並べる({@link ArsGridCraft}。#108。EMI の
+ * レシピの「+」は、Ars Nouveau の EMI の統合のまま使える)。
  */
 public final class ArsQuickTake {
     private ArsQuickTake() {
@@ -77,8 +78,17 @@ public final class ArsQuickTake {
         if (wanted.isEmpty()) {
             return false;
         }
+        // 作業台のレシピで作った 1 回分を持ち物へ移している途中は、次の操作を断る。出来上がりの待ちは捨てる
+        if (Features.guard(EmiArsFeatures.GRID_CRAFT, ArsGridCraft::refuseWhileMoving, false)) {
+            return true;
+        }
+        Features.guard(EmiArsFeatures.GRID_CRAFT, ArsGridCraft::cancelPending);
         StoredItemStack stored = find(menu.itemList, wanted);
         if (stored == null) {
+            // 書見台に無いが、作業台のレシピで材料がそろうなら、書見台の作業台の格子に並べる(ArsGridCraft。#108)
+            if (Features.guard(EmiArsFeatures.GRID_CRAFT, () -> ArsGridCraft.tryStart(menu, hovered.getStack()), false)) {
+                return true;
+            }
             mc.player.displayClientMessage(
                     Component.translatable("gomacraft_utility.ars_quick_take.not_stored", stack.getName()), true);
             return true;
