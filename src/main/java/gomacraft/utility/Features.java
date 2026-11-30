@@ -65,6 +65,8 @@ public final class Features {
         features.addAll(gomacraft.utility.emiqio.EmiQioFeatures.all());
         // EMI と Occultism の倉庫の端末(#124。開いている端末の写しだけを読む)
         features.addAll(gomacraft.utility.emiocc.EmiOccFeatures.all());
+        // EMI と Create の Stock Keeper(#125。開いている画面の写しだけを読む。注文へ足すだけで送らない)
+        features.addAll(gomacraft.utility.emicreate.EmiCreateFeatures.all());
         // EMI と RFTools Storage のストレージ スキャナー(#132。在庫の数はサーバへ問い合わせる)
         features.addAll(gomacraft.utility.emirft.EmiRftFeatures.all());
         // 段 3(動作まわり)。専用サーバでだけ当てる直し
