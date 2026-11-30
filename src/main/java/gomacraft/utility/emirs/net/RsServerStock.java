@@ -21,7 +21,10 @@ import gomacraft.utility.emiae.net.CuriosStacks;
 import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.world.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -149,15 +152,32 @@ public final class RsServerStock {
         if (storage == null) {
             return List.of();
         }
-        List<NetworkListChannel.Entry> out = new ArrayList<>();
-        for (ResourceAmount amount : storage.getAll()) {
-            if (amount.resource() instanceof ItemResource item && amount.amount() > 0) {
-                // 印は鍵の hashCode(Refined Storage の鍵は控えを持たないので、ここで数える。品と成分から作る)
-                out.add(NetworkListChannel.Entry.of(item.item(), item.components(), amount.amount(), item.hashCode()));
-            }
-        }
-        return out;
+        var all = storage.getAll();
+        return NetworkListServer.copy(all, all.size(), RS_ROWS);
     }
+
+    private static final NetworkListServer.RowReader<ResourceAmount> RS_ROWS = new NetworkListServer.RowReader<>() {
+        @Override
+        public Item item(ResourceAmount row) {
+            return row.resource() instanceof ItemResource item && row.amount() > 0 ? item.item() : null;
+        }
+
+        @Override
+        public DataComponentPatch components(ResourceAmount row) {
+            return ((ItemResource) row.resource()).components();
+        }
+
+        @Override
+        public long amount(ResourceAmount row) {
+            return row.amount();
+        }
+
+        @Override
+        public int keyHash(ResourceAmount row) {
+            // Refined Storage の鍵は控えを持たないので、ここで数える(品と成分から作る)
+            return row.resource().hashCode();
+        }
+    };
 
     private static List<Network> networks(ServerPlayer player, boolean firstOnly) {
         List<Network> out = new ArrayList<>();

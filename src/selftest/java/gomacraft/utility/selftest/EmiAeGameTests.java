@@ -123,6 +123,21 @@ public final class EmiAeGameTests {
                 total, items.size(), copy, full, first.encoded(), same, unchanged.encoded(), one, second.encoded(),
                 many, every.encoded());
         helper.assertTrue(entries.size() == total, "写しの品の数が合わない: " + entries.size());
+        // 上限を越える網: 主の糸の写しも上限で打ち切る(品の番号の小さい品から、同じ番号の品はまとめて)
+        KeyCounter over = new KeyCounter();
+        over.addAll(counter);
+        for (int i = 0; i < 500; i++) {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("extra", i);
+            ItemStack stack = new ItemStack(items.get(i % items.size()));
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            over.add(AEItemKey.of(stack), 1);
+        }
+        long overCopy = median(() -> ServerStock.entries(over));
+        List<NetworkListChannel.Entry> cut = ServerStock.entries(over);
+        LOGGER.info("gomacraft_utility selftest: network list over the limit ({} rows): main thread copy {} us, kept {}",
+                over.size(), overCopy, cut.size());
+        helper.assertTrue(cut.size() <= total && cut.size() > total / 2, "上限で打ち切っていない: " + cut.size());
         helper.assertFalse(first.truncated(), "上限ちょうどで打ち切った");
         helper.assertTrue(first.encoded() == total, "1 回目は全部を書き出すはず: " + first.encoded());
         helper.assertTrue(unchanged.encoded() == 0, "何も変わらないのに書き出した: " + unchanged.encoded());

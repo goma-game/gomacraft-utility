@@ -13,7 +13,11 @@ import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.world.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -183,15 +187,31 @@ public final class ServerStock {
      * 作り、鍵を作るときに 1 回だけ数える)。
      */
     public static List<NetworkListChannel.Entry> entries(KeyCounter inventory) {
-        List<NetworkListChannel.Entry> out = new ArrayList<>(inventory.size());
-        for (var e : inventory) {
-            if (e.getKey() instanceof AEItemKey item && e.getLongValue() > 0) {
-                out.add(NetworkListChannel.Entry.of(item.getItem(), item.getReadOnlyStack().getComponentsPatch(),
-                        e.getLongValue(), item.hashCode()));
-            }
-        }
-        return out;
+        return NetworkListServer.copy(inventory, inventory.size(), AE_ROWS);
     }
+
+    private static final NetworkListServer.RowReader<Object2LongMap.Entry<AEKey>> AE_ROWS =
+            new NetworkListServer.RowReader<>() {
+                @Override
+                public Item item(Object2LongMap.Entry<AEKey> row) {
+                    return row.getKey() instanceof AEItemKey key && row.getLongValue() > 0 ? key.getItem() : null;
+                }
+
+                @Override
+                public DataComponentPatch components(Object2LongMap.Entry<AEKey> row) {
+                    return ((AEItemKey) row.getKey()).getReadOnlyStack().getComponentsPatch();
+                }
+
+                @Override
+                public long amount(Object2LongMap.Entry<AEKey> row) {
+                    return row.getLongValue();
+                }
+
+                @Override
+                public int keyHash(Object2LongMap.Entry<AEKey> row) {
+                    return row.getKey().hashCode();
+                }
+            };
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
     private static final Set<String> LOGGED_TERMINALS = ConcurrentHashMap.newKeySet();

@@ -14,8 +14,9 @@ import java.util.function.ToLongFunction;
  *   <li>1 回の payload は {@link #PART_BUDGET_BYTES} と {@link #MAX_PART_ENTRIES} 品に収める(サーバ → 画面の custom
  *       payload の上限は 1 MiB。NeoForge は大きな payload を分けて送れるが、それに頼らず、1 回の重さも抑える)。</li>
  *   <li>1 品で {@link #ENTRY_LIMIT_BYTES} を越える品・書けない品(成分の大きな品。作業台の材料にはまず無い)は送らない。</li>
- *   <li>1 つの網は {@link NetworkListState#MAX_ENTRIES} 品まで。越えた分は送らない({@link Sections#truncated})。画面は
- *       届いた分だけで数える(少なく数えるだけで、作れないのに「作れる」とは出さない)。</li>
+ *   <li>1 つの網は {@link NetworkListState#MAX_ENTRIES} 品まで。越える網は、主の糸で写すときに {@link #cutoff} の線で
+ *       打ち切る({@link Sections#truncated} は、写す側が打ち切らなかったときの守り)。画面は届いた分だけで数える(少なく
+ *       数えるだけで、作れないのに「作れる」とは出さない)。</li>
  * </ul>
  */
 public final class ListParts {
@@ -72,6 +73,36 @@ public final class ListParts {
             }
         }
         return new Sections<>(out, hashes, truncated);
+    }
+
+    /**
+     * 品の上限({@code max})を越える網で、どの品を入れるかの線(並べ方の正はここだけ)。品の番号がこの値より小さい品だけを
+     * 入れる。同じ番号の品(成分の違い)は全部入れるか全部入れない。倉庫の並びに依らず決まり、どの網でも同じ線の考え方に
+     * なる(品ごとの最大値を採るとき、ある網で落ちた品は、ほかの網に在ればそちらで数える。少なく数える側にだけ倒れる)。
+     *
+     * @param itemIds 品の番号({@code count} 個)
+     * @return 線(越えていなければ {@link Integer#MAX_VALUE})
+     */
+    public static int cutoff(int[] itemIds, int count, int max) {
+        if (count <= max) {
+            return Integer.MAX_VALUE;
+        }
+        int maxId = 0;
+        for (int i = 0; i < count; i++) {
+            maxId = Math.max(maxId, itemIds[i]);
+        }
+        int[] counts = new int[maxId + 1];
+        for (int i = 0; i < count; i++) {
+            counts[Math.max(0, itemIds[i])]++;
+        }
+        int sum = 0;
+        for (int id = 0; id <= maxId; id++) {
+            if (sum + counts[id] > max) {
+                return id;
+            }
+            sum += counts[id];
+        }
+        return maxId + 1;
     }
 
     /**

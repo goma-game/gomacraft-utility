@@ -77,6 +77,18 @@ class ListPartsTest {
     }
 
     @Test
+    void cutoffKeepsWholeItemsWithSmallIdsAndIgnoresOrder() {
+        // 番号 1 が 3 品、2 が 2 品、3 が 2 品: 上限 5 なら番号 1 と 2 だけ(番号 3 は全部入れない)
+        int[] ids = {3, 1, 2, 1, 3, 2, 1};
+        assertEquals(3, ListParts.cutoff(ids, ids.length, 5));
+        int[] shuffled = {1, 1, 2, 3, 2, 1, 3};
+        assertEquals(3, ListParts.cutoff(shuffled, shuffled.length, 5), "並びに依らない");
+        assertEquals(2, ListParts.cutoff(ids, ids.length, 4), "番号 2 を全部は入れられない");
+        assertEquals(Integer.MAX_VALUE, ListParts.cutoff(ids, ids.length, 7), "越えていなければ打ち切らない");
+        assertEquals(1, ListParts.cutoff(ids, ids.length, 2), "一番小さい番号も入らなければ何も入れない");
+    }
+
+    @Test
     void hashIgnoresOrderButSeesContent() {
         long a = ListParts.hash(List.of(1L, 2L, 3L), v -> v);
         assertEquals(a, ListParts.hash(List.of(3L, 1L, 2L), v -> v));

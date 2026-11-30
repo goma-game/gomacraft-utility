@@ -3,7 +3,6 @@ package gomacraft.utility.netlist;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -15,6 +14,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
@@ -47,8 +49,10 @@ import org.slf4j.LoggerFactory;
  *       {@link NetworkLists#CAP} で頭打ちにしてから印を作るので、在庫の数が頭打ちの線の上で動いても送り直さない。</li>
  * </ul>
  *
- * <p>⚠ 1 つの問いの答えで例外が出ても(端末・倉庫の作りの違うアドオンなど)、その問いだけを捨てる(ログは 1 回)。
- * 通信の機能ごと FAILED にすると、在庫の数のバッジまで再起動まで消えるため。
+ * <p>⚠ 例外は閉じ込める(端末・倉庫の作りの違うアドオンなど)。1 つの網を写せない・作り直せないときは、その網だけを
+ * 答えに載せない(画面はその網を捨て、少なく数える側に倒れる。古い作り置きで答え続けない)。問いの全体で出たときは、その
+ * 問いだけを捨てる。ログは場所ごとに、最初の 1 回と、その後は間を空けて件数を書く({@link FailureLog})。通信の機能ごと
+ * FAILED にすると、在庫の数のバッジまで再起動まで消えるため。
  *
  * @param <N> 網(AE2 の {@code IGrid}、Refined Storage の {@code Network})。同じ網は同じ実体で渡す
  */
@@ -78,10 +82,13 @@ public final class NetworkListServer<N> {
     }
 
     /** 1 つの網の作り置きの置き場(主の糸が作り、別の糸が中身を入れる)。 */
-    private static final class Slot {
+    static final class Slot {
         final int id;
+        /** 作り置き(作り直しに失敗したら null。答えに載せず、画面はその網を捨てる)。 */
         volatile Snapshot snapshot;
-        /** 主の糸が最後に写しを取った時刻(作り直しを 1 本までにする)。 */
+        /** 作り直しが別の糸の列に在るか(その間は写しを取らない —— 作り直しを網ごとに 1 本までにする)。 */
+        volatile boolean queued;
+        /** 主の糸が最後に写しを取れた時刻。 */
         long copiedAt = Long.MIN_VALUE / 2;
 
         Slot(int id) {
@@ -89,7 +96,38 @@ public final class NetworkListServer<N> {
         }
     }
 
-    private record Rebuild(Slot slot, List<NetworkListChannel.Entry> copy) {
+    record Rebuild(Slot slot, List<NetworkListChannel.Entry> copy) {
+    }
+
+    /**
+     * 失敗のログ(場所ごとに 1 つ)。最初の 1 回は例外ごと書き、その後は {@link #REPEAT_MS} に 1 回まで、間の件数を 1 行で
+     * 書く(問いのたびに書かず、続いていることは分かるように)。
+     */
+    static final class FailureLog {
+        static final long REPEAT_MS = 10 * 60 * 1000;
+        private final String what;
+        private long count;
+        private long loggedAt = Long.MIN_VALUE / 2;
+        private boolean first = true;
+
+        FailureLog(String what) {
+            this.what = what;
+        }
+
+        synchronized void failed(Throwable e, long now) {
+            count++;
+            if (first) {
+                first = false;
+                loggedAt = now;
+                count = 0;
+                LOGGER.warn("gomacraft_utility: {}(続く分は {} 分に 1 回、件数だけを書く)", what, REPEAT_MS / 60_000, e);
+            } else if (now - loggedAt >= REPEAT_MS) {
+                LOGGER.warn("gomacraft_utility: {}: この {} 分に {} 件(最後: {})", what, (now - loggedAt) / 60_000, count,
+                        String.valueOf(e));
+                loggedAt = now;
+                count = 0;
+            }
+        }
     }
 
     private final NetworkListChannel channel;
@@ -99,12 +137,19 @@ public final class NetworkListServer<N> {
     private final Map<N, Slot> slots = new WeakHashMap<>();
     private int nextId = 1;
     private final AtomicBoolean loggedTruncation = new AtomicBoolean();
-    private final AtomicBoolean loggedFailure = new AtomicBoolean();
+    private final FailureLog handleFailures;
+    private final FailureLog copyFailures;
+    private final FailureLog buildFailures;
+    private final FailureLog sendFailures;
 
     /** @param name ログに出す仕組みの名前 */
     public NetworkListServer(NetworkListChannel channel, String name) {
         this.channel = channel;
         this.name = name;
+        handleFailures = new FailureLog(name + " の網の一覧の問いに答えられない(その問いを捨てる)");
+        copyFailures = new FailureLog(name + " の網の中身を写せない(その網を答えに載せない)");
+        buildFailures = new FailureLog(name + " の網の一覧を作れない(その網の作り置きを捨てる)");
+        sendFailures = new FailureLog(name + " の網の一覧を送れない(その答えを捨てる)");
     }
 
     /** 間隔の下限を見て、通すなら時刻を記す。 */
@@ -116,12 +161,6 @@ public final class NetworkListServer<N> {
             }
             lastMs.put(player, now);
             return true;
-        }
-    }
-
-    private void logFailure(Throwable e) {
-        if (loggedFailure.compareAndSet(false, true)) {
-            LOGGER.warn("gomacraft_utility: {} の網の一覧を作れないので、その問いには答えない(以後は書かない)", name, e);
         }
     }
 
@@ -156,34 +195,61 @@ public final class NetworkListServer<N> {
                     slot = new Slot(nextId++);
                     slots.put(network, slot);
                 }
-                if (now - slot.copiedAt >= SNAPSHOT_MS || now < slot.copiedAt) {
+                if (!slot.queued && (now - slot.copiedAt >= SNAPSHOT_MS || now < slot.copiedAt)) {
+                    List<NetworkListChannel.Entry> copy;
+                    try {
+                        copy = contents.apply(network);
+                    } catch (RuntimeException e) {
+                        // その網だけ飛ばす(答えに載せないので、画面はその網を捨てる)。写せた時刻は進めない(次の問いで
+                        // 写し直す。古い作り置きで答え続けない)
+                        copyFailures.failed(e, now);
+                        slot.snapshot = null;
+                        continue;
+                    }
                     slot.copiedAt = now;
-                    rebuilds.add(new Rebuild(slot, contents.apply(network)));
+                    slot.queued = true;
+                    rebuilds.add(new Rebuild(slot, copy));
                 }
                 answer.add(slot);
             }
             RegistryAccess registries = player.registryAccess();
             MinecraftServer server = player.getServer();
             WORKER.execute(() -> {
-                try {
-                    for (Rebuild r : rebuilds) {
-                        Snapshot made = build(r.copy(), registries, r.slot().snapshot, now);
-                        if (made.truncated() && loggedTruncation.compareAndSet(false, true)) {
-                            LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を"
-                                    + "数えない(以後は書かない)", name, NetworkListState.MAX_ENTRIES);
-                        }
-                        r.slot().snapshot = made;
+                for (Rebuild r : rebuilds) {
+                    rebuild(r, copy -> build(copy, registries, r.slot().snapshot, now), buildFailures, now);
+                    Snapshot made = r.slot().snapshot;
+                    if (made != null && made.truncated() && loggedTruncation.compareAndSet(false, true)) {
+                        LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を"
+                                + "数えない(以後は書かない)", name, NetworkListState.MAX_ENTRIES);
                     }
+                }
+                try {
                     List<CustomPacketPayload> payloads = payloads(answer, held);
                     if (server != null) {
                         server.execute(() -> send(player, payloads));
                     }
                 } catch (RuntimeException e) {
-                    logFailure(e);
+                    handleFailures.failed(e, System.currentTimeMillis());
                 }
             });
         } catch (RuntimeException e) {
-            logFailure(e);
+            handleFailures.failed(e, System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * 1 つの網を作り直す(別の糸で)。失敗したら、その網の作り置きを捨てる(答えに載せないので、画面はその網を捨て、
+     * 少なく数える側に倒れる。古い作り置きで答え続けない)。ほかの網の作り直しは続ける。
+     */
+    static void rebuild(Rebuild r, Function<List<NetworkListChannel.Entry>, Snapshot> build, FailureLog failures,
+            long now) {
+        try {
+            r.slot().snapshot = build.apply(r.copy());
+        } catch (RuntimeException e) {
+            r.slot().snapshot = null;
+            failures.failed(e, now);
+        } finally {
+            r.slot().queued = false;
         }
     }
 
@@ -196,7 +262,7 @@ public final class NetworkListServer<N> {
                 PacketDistributor.sendToPlayer(player, payload);
             }
         } catch (RuntimeException e) {
-            logFailure(e);
+            sendFailures.failed(e, System.currentTimeMillis());
         }
     }
 
@@ -207,7 +273,7 @@ public final class NetworkListServer<N> {
         for (Slot slot : answer) {
             Snapshot snapshot = slot.snapshot;
             if (snapshot == null) {
-                // 作れなかった網(写しが空のまま例外になった等)は答えに載せない
+                // 写せなかった・作り直しに失敗した網は答えに載せない(画面はその網を捨てる)
                 continue;
             }
             List<Long> have = held.get(slot.id);
@@ -246,22 +312,71 @@ public final class NetworkListServer<N> {
         return out;
     }
 
-    /** 品の並び(品の上限を越えた網で、どの品を入れるかを並びに依らず決める)。 */
-    private static final Comparator<NetworkListChannel.Entry> ORDER =
-            Comparator.comparingInt(NetworkListChannel.Entry::itemId).thenComparingInt(NetworkListChannel.Entry::keyHash);
+    /** 仕組みの数え表の 1 行の読み方(写すときに使う)。品でない行・在庫が 0 の行は {@code item} が null を返す。 */
+    public interface RowReader<T> {
+        Item item(T row);
+
+        DataComponentPatch components(T row);
+
+        long amount(T row);
+
+        /** 品と成分の印(仕組みの鍵が控えていれば、その値)。 */
+        int keyHash(T row);
+    }
+
+    /**
+     * 網の数え表の写しを取る(主の糸で。仕組みの側の {@code contents} が呼ぶ)。品の番号は 1 回だけ引く。品の上限を越える
+     * 網は {@link ListParts#cutoff} の線で打ち切る(写す量も上限までにする。1 回目に品の番号だけを数え、2 回目に写す)。
+     *
+     * @param size 数え表の行の数(越えるかの見積もり。品でない行を含んでよい)
+     */
+    public static <T> List<NetworkListChannel.Entry> copy(Iterable<T> rows, int size, RowReader<T> reader) {
+        int max = NetworkListState.MAX_ENTRIES;
+        if (size <= max) {
+            List<NetworkListChannel.Entry> out = new ArrayList<>(size);
+            for (T row : rows) {
+                Item item = reader.item(row);
+                if (item != null) {
+                    out.add(entry(reader, row, item, BuiltInRegistries.ITEM.getId(item)));
+                }
+            }
+            return out;
+        }
+        int[] ids = new int[size];
+        int n = 0;
+        for (T row : rows) {
+            Item item = reader.item(row);
+            if (item != null && n < ids.length) {
+                ids[n++] = BuiltInRegistries.ITEM.getId(item);
+            }
+        }
+        int cutoff = ListParts.cutoff(ids, n, max);
+        List<NetworkListChannel.Entry> out = new ArrayList<>(Math.min(n, max));
+        int i = 0;
+        for (T row : rows) {
+            Item item = reader.item(row);
+            if (item == null || i >= n) {
+                continue;
+            }
+            int id = ids[i++];
+            if (id < cutoff) {
+                out.add(entry(reader, row, item, id));
+            }
+        }
+        return out;
+    }
+
+    private static <T> NetworkListChannel.Entry entry(RowReader<T> reader, T row, Item item, int id) {
+        return new NetworkListChannel.Entry(item, reader.components(row),
+                (int) Math.min(reader.amount(row), NetworkLists.CAP), id, reader.keyHash(row));
+    }
 
     /**
      * 網の中身の写しから作り置きを作る(別の糸で。自己検査が重さを測るためにも呼ぶ)。{@code previous} と印の同じ区画は、
      * 前の分け方を使い回す(書き出さない)。
      */
-    public static Snapshot build(List<NetworkListChannel.Entry> copy, RegistryAccess registries, Snapshot previous,
+    public static Snapshot build(List<NetworkListChannel.Entry> entries, RegistryAccess registries, Snapshot previous,
             long now) {
-        List<NetworkListChannel.Entry> entries = copy;
-        if (entries.size() > NetworkListState.MAX_ENTRIES) {
-            // 上限を越えた網: 入れる品を並びで決める(写しの並びは倉庫の都合で変わる)
-            entries = new ArrayList<>(copy);
-            entries.sort(ORDER);
-        }
         ListParts.Sections<NetworkListChannel.Entry> sections = ListParts.sections(entries,
                 NetworkListChannel.Entry::itemId,
                 e -> ((long) e.keyHash() << 32) ^ ((long) e.itemId() << 8) ^ e.amount());
