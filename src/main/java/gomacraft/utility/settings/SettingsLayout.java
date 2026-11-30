@@ -134,7 +134,8 @@ public final class SettingsLayout {
     /** 並び(画面に出すかどうかで絞る前)。 */
     public static List<Tab> declared() {
         List<String> histories = List.of(SearchFeatures.AE2_SEARCH_HISTORY, SearchFeatures.EMI_SEARCH_HISTORY,
-                SearchFeatures.COMPASS_SEARCH_HISTORY);
+                SearchFeatures.COMPASS_SEARCH_HISTORY, SearchFeatures.RS_SEARCH_HISTORY,
+                SearchFeatures.IT_SEARCH_HISTORY, SearchFeatures.ARS_SEARCH_HISTORY);
         return List.of(
                 new Tab(STORAGE_EMI, List.of(
                         group("ae2", List.of(),
@@ -192,12 +193,21 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.AE2_SEARCH_HISTORY),
                                 feature(SearchFeatures.EMI_SEARCH_HISTORY),
                                 feature(SearchFeatures.COMPASS_SEARCH_HISTORY),
+                                feature(SearchFeatures.RS_SEARCH_HISTORY),
+                                feature(SearchFeatures.IT_SEARCH_HISTORY),
+                                feature(SearchFeatures.ARS_SEARCH_HISTORY),
                                 group("history_rows", histories,
                                         setting(SearchHistorySettings.COLLAPSED_ROWS),
                                         setting(SearchHistorySettings.VISIBLE_ROWS),
                                         setting(SearchHistorySettings.KEEP))),
                         feature(SearchFeatures.AE2_SEARCH_KEY),
+                        feature(SearchFeatures.RS_SEARCH_KEY),
+                        feature(SearchFeatures.IT_SEARCH_KEY),
+                        feature(SearchFeatures.ARS_SEARCH_KEY),
                         feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.RS_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.IT_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.ARS_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.AE2_PATTERN_MOD_SEARCH),
                         feature(SearchFeatures.EXTENDEDAE_TERMINAL))),
                 new Tab(SHARE, List.of(

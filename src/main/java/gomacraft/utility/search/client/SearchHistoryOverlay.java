@@ -71,6 +71,14 @@ public final class SearchHistoryOverlay {
             return screen.width;
         }
 
+        /**
+         * 欄で入力しているか(ウィンドウを出す・キーを受ける・語を記す契機の focus)。ふつうは欄の focus。欄に focus を
+         * 置いたまま入力中かを別の印で分ける端末(Ars Nouveau の書見台の {@code active})は、その印で答える。
+         */
+        default boolean focused(EditBox field) {
+            return field.isFocused();
+        }
+
         /** 画面を閉じたときに欄の語を記すか(EMI の欄は画面をまたいで語が残るので、閉じるたびには記さない)。 */
         default boolean recordOnClose() {
             return true;
@@ -271,9 +279,10 @@ public final class SearchHistoryOverlay {
     /** 欄の focus が外れたら、その語を記す(Enter・欄の外を押す・Tab など、どの道で外れても —— {@link FocusRecorder})。 */
     private void watchFocus() {
         Screen screen = Minecraft.getInstance().screen;
-        EditBox field = screen == null ? null : field(screen);
+        Host host = screen == null ? null : host(screen);
+        EditBox field = host == null ? null : host.field(screen);
         boolean present = field != null && field.isVisible();
-        String text = recorder.observe(present, present && field.isFocused(), present ? field.getValue() : "");
+        String text = recorder.observe(present, present && host.focused(field), present ? field.getValue() : "");
         if (text != null) {
             record(text);
         }
@@ -379,7 +388,7 @@ public final class SearchHistoryOverlay {
 
     /** 出す一覧(出さないなら null)。{@code wide} は広げた形(ホバー)。 */
     private Box box(Screen screen, Host host, EditBox field, List<SearchHistoryStore.Entry> all, boolean wide) {
-        if (field == null || !field.isVisible() || !field.isFocused() || all.isEmpty()) {
+        if (field == null || !field.isVisible() || !host.focused(field) || all.isEmpty()) {
             return null;
         }
         boolean typing = !field.getValue().isBlank();
@@ -546,8 +555,9 @@ public final class SearchHistoryOverlay {
 
     /** キーを扱う。扱ったら true(画面と EMI へは渡さない)。 */
     public boolean key(Screen screen, int key) {
-        EditBox field = field(screen);
-        if (field == null || !field.isVisible() || !field.isFocused() || store == null) {
+        Host host = host(screen);
+        EditBox field = host == null ? null : host.field(screen);
+        if (field == null || !field.isVisible() || !host.focused(field) || store == null) {
             return false;
         }
         if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
@@ -658,7 +668,7 @@ public final class SearchHistoryOverlay {
         Host host = host(screen);
         EditBox field = host == null ? null : host.field(screen);
         boolean present = field != null && field.isVisible();
-        String text = recorder.close(present, present && field.isFocused(), present ? field.getValue() : "",
+        String text = recorder.close(present, present && host.focused(field), present ? field.getValue() : "",
                 host != null && host.recordOnClose());
         if (text != null) {
             record(text);
