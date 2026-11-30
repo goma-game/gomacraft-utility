@@ -74,8 +74,12 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class RftServerStock {
     /** 1 人あたりの問い合わせの間隔の下限(AE2・Refined Storage の側と同じ)。 */
     static final long MIN_INTERVAL_MS = RemoteStockTiming.SERVER_MIN_INTERVAL_MS;
-    /** スキャナーごとの合計の表を使い回す間(1 人の下限と同じ。何人が問っても、1 つのスキャナーを読むのはこの間に 1 回)。 */
-    static final long TABLE_TTL_MS = MIN_INTERVAL_MS;
+    /**
+     * スキャナーごとの合計の表を使い回す間(何人が問っても、1 つのスキャナーを読むのはこの間に 1 回)。画面は数を出している品を
+     * この間隔で問い直す({@code RemoteStockTiming#SEND_INTERVAL_MS})ので、それより短くしても新しい数は見えない。閉じた間は
+     * タブレットを持っている人みなが問うので、読む回数をここで抑える。
+     */
+    static final long TABLE_TTL_MS = RemoteStockTiming.SEND_INTERVAL_MS;
     private static final QueryGate<ServerPlayer, RftStockPayloads.Key> GATE =
             new QueryGate<>(MIN_INTERVAL_MS, RftStockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93 の形)。 */

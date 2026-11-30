@@ -311,6 +311,7 @@
   "gomacraft_utility.feature.emi_rft_craft_history.tooltip": "ストレージスキャナーの作業台グリッドのクラフトボタンを押したときに、そのレシピを EMI のクラフト履歴に追加します。",
   "gomacraft_utility.rft_quick_take.not_stored": "%s はスキャナーの在庫にありません",
   "gomacraft_utility.rft_quick_take.counting": "%s の在庫を確認中です。少し待ってからもう一度押してください",
+  "gomacraft_utility.rft_grid_craft.other_dimension": "スキャナーが別のディメンションにあるため、%s のレシピを並べられません",
   "gomacraft_utility.rft_quick_take.output_busy": "%s を取り出すには、スキャナーの出力スロットを空けてください",
   "gomacraft_utility.feature.rft_english_search": "RFTools のストレージスキャナー",
   "gomacraft_utility.feature.rft_english_search.tooltip": "ストレージスキャナーのアイテムの検索で、英語名でも検索できるようにします。",
