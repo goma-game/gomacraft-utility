@@ -134,6 +134,8 @@
   "gomacraft_utility.grid_craft.no_output_slot": "%s cannot be crafted on this screen (its output slot was not found)",
   "gomacraft_utility.feature.emi_rs_craft_history": "Record crafting history",
   "gomacraft_utility.feature.emi_rs_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you craft in a Refined Storage crafting grid.",
+  "gomacraft_utility.feature.rs_emi_hover_fix": "Fix tooltip error",
+  "gomacraft_utility.feature.rs_emi_hover_fix.tooltip": "Stops the \"Error rendering tooltip\" EMI shows over Refined Storage grid items when the JEI integration is also installed.",
   "gomacraft_utility.feature.rs_english_search": "RS grid",
   "gomacraft_utility.feature.rs_english_search.tooltip": "Lets the Refined Storage grid search also match English item names.",
   "gomacraft_utility.feature.ars_english_search": "Ars Storage Lectern",

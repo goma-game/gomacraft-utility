@@ -22,6 +22,8 @@
     "emi_rs_quick_craft.ClientPlatformUtilMixin",
     "emi_rs_craft_history.ContainerScreenRsCraftHistoryMixin",
     "rs_english_search.ItemGridResourceEnglishMixin",
+    "rs_emi_hover_fix.GridEmiStackProviderMixin",
+    "rs_emi_hover_fix.ResourceEmiStackProviderMixin",
     "emi_it_stock.EmiScreenSpaceItMixin",
     "emi_it_quick_craft.EmiScreenManagerItMixin",
     "emi_it_craft_history.ItCraftingTabHistoryMixin",

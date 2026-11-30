@@ -179,6 +179,10 @@ dependencies {
     // 公式の maven はパックの jar と別の作りなので、パックと同じ CurseForge のファイルを引く(プロジェクト 243076)
     compileOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
     testRuntimeOnly "curse.maven:refined-storage-243076:${refinedstorage_file}"
+    // rs_emi_hover_fix: Refined Storage の EMI の統合の品の問い合わせに当てる(型は Refined Storage と EMI のものだけを
+    // 使うので、組み立てには要らない。当て先の試験が jar を読む)。Modrinth の maven の版の ID で引く(同じ版の番号の
+    // Fabric 版と取り違えない。sha1 は Modrinth の API とパックの jar で同じことを確かめた)
+    testRuntimeOnly "maven.modrinth:refined-storage-emi-integration:${refinedstorage_emi_integration_version}"
 
     // emi_it_stock・emi_it_quick_craft・emi_it_grid_craft・emi_it_craft_history・it_english_search: Integrated Terminals の
     // 端末の画面の側の写し(タブごと・チャンネルごとの在庫とクラフトの候補)と、作業台つきのタブのクリックと、名前の検索の
