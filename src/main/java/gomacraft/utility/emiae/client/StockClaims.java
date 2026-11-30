@@ -17,7 +17,7 @@ import java.util.function.BooleanSupplier;
  *   <li>開いている端末の仕組みだけが描く(開いている端末の写しは、その場の正しい数。閉じた間の数はサーバへ問うた少し古い数
  *       なので、開いている方を先にする)。</li>
  *   <li>どの端末も閉じているときは、品ごとに決まった順で先の仕組みの答えを採る: AE2 → Refined Storage → QIO → Occultism
- *       ({@code ORDER_*}。仕組みごとに {@link #setClaim} で順の位置に名乗る登録の表)。先の仕組みが数か「+」を持つ品は、その
+ *       → RFTools Storage({@code ORDER_*}。仕組みごとに {@link #setClaim} で順の位置に名乗る登録の表)。先の仕組みが数か「+」を持つ品は、その
  *       仕組みが描き、持たない品だけを後の仕組みが描く。順は、自動クラフトの「+」を出せる仕組みを先に(AE2・Refined Storage
  *       は在庫が無くても「+」を出せる)、前からの順(AE2 → Refined Storage)はそのままにし、後から足す仕組みは足した順に
  *       後ろへ並べる。網どうしを橋渡しの Mod でつないでいると同じ品が両方に在るので、足さずに 1 つを採る。</li>
@@ -52,6 +52,7 @@ public final class StockClaims {
     public static final int ORDER_RS = 10;
     public static final int ORDER_QIO = 20;
     public static final int ORDER_OCCULTISM = 30;
+    public static final int ORDER_RFTOOLS = 40;
 
     /** その仕組みが今その品に数か印を描くか(描画の糸から呼ぶ)。 */
     @FunctionalInterface

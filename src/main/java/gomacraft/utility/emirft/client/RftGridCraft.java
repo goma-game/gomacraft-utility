@@ -70,6 +70,13 @@ public final class RftGridCraft {
                 GridCraftSupport.sayCtrlHeld(output);
                 return true;
             }
+            var level = Minecraft.getInstance().level;
+            if (level == null || !level.dimension().equals(scanner.getDimension())) {
+                // 別の次元のスキャナー(タブレットで開いた画面): RFTools の格子を埋める通信は、その人の居る次元の同じ位置を
+                // 引く(PacketSendRecipe#handle)ので届かず、「並べて作る」だけが前の格子のレシピで作ってしまう。だから断る
+                GridCraftSupport.say("gomacraft_utility.rft_grid_craft.other_dimension", output);
+                return true;
+            }
             fill(scanner, recipe, chosen, output);
             return true;
         }

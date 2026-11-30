@@ -37,12 +37,14 @@ import org.joml.Matrix4f;
  * 字の大きさ・印は Refined Storage の側({@code emirs.client.RsStockBadges})と同じ規則({@link BadgeLayout}・
  * {@link SlotAmounts})。
  *
- * <p>スキャナーの画面は全体の写しを持たないので、数はスキャナーの画面を開いている間だけ、サーバへ問い合わせた答え
- * ({@link RftRemoteStock}。数える倉庫の範囲は {@code emirft.net.RftServerStock} の冒頭)から引く。問いの口
- * ({@link EmiRftFeatures#STOCK_QUERY})が切れている・サーバに無いときは描かない。
+ * <p>スキャナーの画面は全体の写しを持たないので、数はいつもサーバへ問い合わせた答え({@link RftRemoteStock})から引く。
+ * どのスキャナーを数えるかはサーバが決める(画面を開いていればそのスキャナー、閉じていれば持っているタブレットの
+ * スキャナー —— {@code emirft.net.RftServerStock} の冒頭)。問いの口({@link EmiRftFeatures#STOCK_QUERY})が切れている・
+ * サーバに無いときは描かない。
  *
- * <p>ほかの仕組みと同じ所に描かない決まりは {@link StockClaims}(この側はスキャナーの画面を開いている間だけ描き、その間は
- * ほかの側が描かない)。⚠ EMI の「手持ち」には何も入れない。
+ * <p>ほかの仕組みと同じ所に描かない決まりは {@link StockClaims}: スキャナーの画面を開いている間はこの側だけが描き、閉じて
+ * いる間は閉じた間の順の最後({@link StockClaims#ORDER_RFTOOLS})で、先の仕組みが描かない品だけを描く。⚠ EMI の「手持ち」
+ * には何も入れない。
  */
 public final class RftStockBadges {
     private static final int CACHE_LIMIT = 16384;
@@ -71,6 +73,9 @@ public final class RftStockBadges {
         // ほかの側へ、スキャナーの画面を開いている間はそちらの閉じた間の数を描かないよう名乗る
         // (ほかの側の guard の中で呼ばれるので、こちらの例外でほかの機能を止めないよう、こちらの guard で包む)
         StockClaims.addOtherTerminal(() -> Features.guard(EmiRftFeatures.STOCK, () -> openMenu() != null, false));
+        // 閉じた間の順で後の仕組みへ、品ごとにスキャナーが描くかを名乗る(RFTools は最後 —— 持ち主の決定の順の後ろに足す)
+        StockClaims.setClaim(StockClaims.ORDER_RFTOOLS, (ingredient, now) -> Features.guard(EmiRftFeatures.STOCK,
+                () -> claims(ingredient, now), StockClaims.Answer.NONE));
     }
 
     private static void flushAfterFrame() {
@@ -103,9 +108,16 @@ public final class RftStockBadges {
             RftRemoteStock.clear();
             lastMenu = menu;
         }
-        if (menu == null || !Features.registry().isOn(EmiRftFeatures.STOCK_QUERY)) {
+        if (!Features.registry().isOn(EmiRftFeatures.STOCK_QUERY)) {
             return;
         }
+        // 画面を閉じている間は、持っているタブレットのスキャナーの数(サーバが決める)。ほかの仕組みの端末を開いている間は
+        // そちらだけが描く
+        boolean closed = menu == null;
+        if (closed && StockClaims.otherTerminalOpen()) {
+            return;
+        }
+        boolean askedAny = !closed;
         long now = System.currentTimeMillis();
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
@@ -132,8 +144,19 @@ public final class RftStockBadges {
                     if (key == null) {
                         continue;
                     }
+                    StockClaims.Answer claim = StockClaims.Answer.NONE;
+                    if (closed) {
+                        // 先の仕組み(AE2・Refined Storage・QIO など)が描く品は飛ばし、問いもしない。答えを待っている品は、
+                        // 数だけ引いておく(問う品に溜まる —— ほかの仕組みの側と同じ)
+                        claim = StockClaims.claimedBefore(StockClaims.ORDER_RFTOOLS, ingredient, now);
+                        if (claim == StockClaims.Answer.AE) {
+                            continue;
+                        }
+                        askedAny = true;
+                    }
                     StockIndex.Stock stock = RftRemoteStock.get(key, now);
-                    if (stock == null || (stock.stored() <= 0 && !stock.craftable())) {
+                    if (claim == StockClaims.Answer.WAIT || stock == null
+                            || (stock.stored() <= 0 && !stock.craftable())) {
                         continue;
                     }
                     if (buffer == null) {
@@ -170,8 +193,33 @@ public final class RftStockBadges {
                 pose.popPose();
             }
         }
-        prefetchNeighbours(space, stacks, startIndex, now);
-        drawn = true;
+        if (askedAny) {
+            prefetchNeighbours(space, stacks, startIndex, now);
+            drawn = true;
+        }
+    }
+
+    /**
+     * スキャナーが閉じた間にこの品に数か「+」を描くか(閉じた間の順の後の仕組みへ名乗る —— {@link StockClaims})。先の仕組みが
+     * 描く品は、後の仕組みが先の答えを先に見るので、ここでは問わない。スキャナーの画面を開いていれば、後の仕組みは
+     * {@link StockClaims#otherTerminalOpen} で描かない。
+     */
+    private static StockClaims.Answer claims(EmiIngredient ingredient, long now) {
+        if (openMenu() != null || !Features.registry().isOn(EmiRftFeatures.STOCK_QUERY)
+                || StockClaims.otherTerminalOpen() || !RftRemoteStock.serverAnswers()) {
+            // サーバに問い合わせの口が無ければ答えが来ないので、待たせない
+            return StockClaims.Answer.NONE;
+        }
+        RftStockPayloads.Key key = keyOf(ingredient);
+        if (key == null) {
+            return StockClaims.Answer.NONE;
+        }
+        StockIndex.Stock stock = RftRemoteStock.get(key, now);
+        if (stock != null && (stock.stored() > 0 || stock.craftable())) {
+            return StockClaims.Answer.AE;
+        }
+        return RftRemoteStock.answered(key, now) || RftRemoteStock.unreachable()
+                ? StockClaims.Answer.NONE : StockClaims.Answer.WAIT;
     }
 
     /** 前後のページの品を先読みに溜める(ほかの側と同じ)。 */
