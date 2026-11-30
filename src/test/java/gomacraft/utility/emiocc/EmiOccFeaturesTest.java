@@ -18,7 +18,13 @@ class EmiOccFeaturesTest {
     }
 
     private static String expect(String emiFeatures, String englishSearch) {
-        return "gomacraft_utility: features emi_occ_stock=" + emiFeatures + " emi_occ_quick_take=" + emiFeatures
+        return expect(emiFeatures, englishSearch, englishSearch);
+    }
+
+    /** {@code query} は閉じた間の問い合わせ(サーバでも動き、EMI に依らない)。 */
+    private static String expect(String emiFeatures, String englishSearch, String query) {
+        return "gomacraft_utility: features emi_occ_stock=" + emiFeatures + " occ_stock_query=" + query
+                + " emi_occ_quick_take=" + emiFeatures
                 + " emi_occ_grid_craft=" + emiFeatures + " emi_occ_craft_history=" + emiFeatures
                 + " occ_english_search=" + englishSearch;
     }
@@ -36,7 +42,8 @@ class EmiOccFeaturesTest {
 
     @Test
     void offOnTheDedicatedServer() {
-        assertEquals(expect("off(client only)", "off(client only)"),
+        // 閉じた間の問い合わせはサーバが答えるので、専用サーバでも on
+        assertEquals(expect("off(client only)", "off(client only)", "on"),
                 line(Map.of("occultism", "1.227.0", "emi", EMI), true));
     }
 
