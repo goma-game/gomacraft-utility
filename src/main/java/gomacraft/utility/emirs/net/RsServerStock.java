@@ -4,6 +4,7 @@ import com.refinedmods.refinedstorage.api.network.Network;
 import com.refinedmods.refinedstorage.api.network.autocrafting.AutocraftingNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.energy.EnergyNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
+import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.security.SecurityHelper;
@@ -13,11 +14,17 @@ import com.refinedmods.refinedstorage.common.api.support.slotreference.SlotRefer
 import com.refinedmods.refinedstorage.common.api.support.slotreference.SlotReferenceFactory;
 import com.refinedmods.refinedstorage.common.grid.WirelessGridItem;
 import com.refinedmods.refinedstorage.common.security.BuiltinPermission;
+import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emiae.net.CuriosStacks;
 import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.feature.FeatureRegistry;
+import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
+import gomacraft.utility.netlist.NetworkListSources;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.world.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +61,8 @@ public final class RsServerStock {
     /** 1 人あたりの問い合わせの間隔の下限(時刻で数える。AE2 の側と同じ理由)。 */
     static final long MIN_INTERVAL_MS = 1000;
     private static final Map<ServerPlayer, Long> LAST_MS = new WeakHashMap<>();
+    /** 網の在庫の一覧の channel(#93)。 */
+    static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("rs");
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
     private static final Set<String> LOGGED_TERMINALS = ConcurrentHashMap.newKeySet();
 
@@ -74,6 +83,9 @@ public final class RsServerStock {
                 // 受け手の失敗で、描く機能 emi_rs_stock を止めない
                 (reply, context) -> Features.guard(EmiRsFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emirs.client.RsRemoteStock.accept(reply)));
+        // 端末を開いていないときの「作れるもの」の一覧(#93)。同じ機能が答える(切ってあれば答えない)
+        NetworkListSources.register(registrar, EmiRsFeatures.STOCK_QUERY, LIST_CHANNEL, "Refined Storage",
+                RsServerStock::reachableNetworks, RsServerStock::contents);
     }
 
     private static void handle(RsStockPayloads.Query query, IPayloadContext context) {
@@ -120,8 +132,55 @@ public final class RsServerStock {
         return new RsStockPayloads.Reply(true, entries);
     }
 
-    /** その人が今、ワイヤレスの格子で開けるネットワーク(無ければ null)。 */
+    /** その人が今、ワイヤレスの格子で開けるネットワーク(無ければ null。在庫の数は、最初に見つかった 1 つで答える)。 */
     static Network reachableNetwork(ServerPlayer player) {
+        List<Network> networks = networks(player, true);
+        return networks.isEmpty() ? null : networks.get(0);
+    }
+
+    /**
+     * その人が持つワイヤレスの格子が今つながるネットワークを全部(「作れるもの」の一覧 —— #93。同じ網は呼び手が 1 回に
+     * まとめる)。
+     */
+    static List<Network> reachableNetworks(ServerPlayer player) {
+        return networks(player, false);
+    }
+
+    /** 網の中身(在庫が 1 以上の品。液体などは数えない)。「作れるもの」の一覧に使う。 */
+    static List<NetworkListChannel.Entry> contents(Network network) {
+        StorageNetworkComponent storage = network.getComponent(StorageNetworkComponent.class);
+        if (storage == null) {
+            return List.of();
+        }
+        var all = storage.getAll();
+        return NetworkListServer.copy(all, all.size(), RS_ROWS);
+    }
+
+    private static final NetworkListServer.RowReader<ResourceAmount> RS_ROWS = new NetworkListServer.RowReader<>() {
+        @Override
+        public Item item(ResourceAmount row) {
+            return row.resource() instanceof ItemResource item && row.amount() > 0 ? item.item() : null;
+        }
+
+        @Override
+        public DataComponentPatch components(ResourceAmount row) {
+            return ((ItemResource) row.resource()).components();
+        }
+
+        @Override
+        public long amount(ResourceAmount row) {
+            return row.amount();
+        }
+
+        @Override
+        public int keyHash(ResourceAmount row) {
+            // Refined Storage の鍵は控えを持たないので、ここで数える(品と成分から作る)
+            return row.resource().hashCode();
+        }
+    };
+
+    private static List<Network> networks(ServerPlayer player, boolean firstOnly) {
+        List<Network> out = new ArrayList<>();
         for (ItemStack stack : carried(player)) {
             if (!(stack.getItem() instanceof WirelessGridItem)) {
                 continue;
@@ -135,7 +194,10 @@ public final class RsServerStock {
                 Optional<Network> network = context.resolveNetwork();
                 if (network.isPresent() && powered(network.get())
                         && SecurityHelper.isAllowed(player, BuiltinPermission.OPEN, network.get())) {
-                    return network.get();
+                    out.add(network.get());
+                    if (firstOnly) {
+                        return out;
+                    }
                 }
             } catch (RuntimeException e) {
                 // その端末だけ飛ばす。ログは品の種類ごとに最初の 1 回だけ
@@ -146,7 +208,7 @@ public final class RsServerStock {
                 }
             }
         }
-        return null;
+        return out;
     }
 
     /** ネットワークに電力があるか(Refined Storage の格子の {@code isGridActive} と同じ見方)。 */

@@ -1,6 +1,7 @@
 package gomacraft.utility.settings;
 
 import gomacraft.utility.chatimage.ChatImageFeatures;
+import gomacraft.utility.emiae.CraftablesSettings;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.emiit.EmiItFeatures;
@@ -169,7 +170,8 @@ public final class SettingsLayout {
                                                 setting(QuickCraftSettings.GRID_ACTION),
                                                 feature(EmiAeFeatures.SIDEBAR_CRAFT)))),
                         feature(EmiAeFeatures.CRAFT_HISTORY),
-                        feature(EmiAeFeatures.CRAFTABLES))),
+                        feature(EmiAeFeatures.CRAFTABLES,
+                                setting(CraftablesSettings.WIRELESS)))),
                 new Tab(ARS_EMI, List.of(
                         feature(gomacraft.utility.emiars.EmiArsFeatures.STOCK),
                         feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE),

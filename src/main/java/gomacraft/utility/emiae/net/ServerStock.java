@@ -2,6 +2,7 @@ package gomacraft.utility.emiae.net;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
 import appeng.helpers.WirelessTerminalMenuHost;
@@ -11,6 +12,12 @@ import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.feature.FeatureRegistry;
+import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
+import gomacraft.utility.netlist.NetworkListSources;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.world.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +48,10 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * ⚠ 1 つの端末の判定で例外が出ても(アドオンの端末の作りの違いなど)、その端末だけを飛ばす。機能ごと止めると、
  * 全員の在庫数が再起動まで消えるため。
  *
+ * <p>同じ機能が、端末を開いていないときの「作れるもの」のための網の在庫の一覧も答える(#93。channel {@link #LIST_CHANNEL}。
+ * こちらは持っている端末がつながる網を全部探す —— {@link #reachableGrids}。重さと大きさの扱いは
+ * {@code netlist.NetworkListServer})。在庫の数は今までどおり、最初に見つかった 1 つの網で答える。
+ *
  * <p>重さ: 1 人あたり {@link #MIN_INTERVAL_MS} に 1 回まで、1 回に {@link StockPayloads#MAX_KEYS} 品まで。
  * 1 品は AE2 の集計({@code getCachedInventory})とパターンの表を 1 回ずつ引くだけ。
  * ⚠ ただし AE2 は、ネットワークに在庫の見張り(レベルエミッタなど)が無いと集計を毎 tick 捨て、引かれたときに
@@ -54,6 +65,8 @@ public final class ServerStock {
      */
     static final long MIN_INTERVAL_MS = 1000;
     private static final Map<ServerPlayer, Long> LAST_MS = new WeakHashMap<>();
+    /** 網の在庫の一覧の channel(#93)。 */
+    static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("ae");
 
     private ServerStock() {
     }
@@ -72,6 +85,9 @@ public final class ServerStock {
                 // 通信の受け手は通信の機能の守りで包む(受け手の失敗で、描く機能 emi_ae_stock を止めない)
                 (reply, context) -> Features.guard(EmiAeFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emiae.client.RemoteStock.accept(reply)));
+        // 端末を開いていないときの「作れるもの」の一覧(#93)。同じ機能が答える(切ってあれば答えない)
+        NetworkListSources.register(registrar, EmiAeFeatures.STOCK_QUERY, LIST_CHANNEL, "AE2",
+                ServerStock::reachableGrids, ServerStock::contents);
     }
 
     private static void handle(StockPayloads.Query query, IPayloadContext context) {
@@ -116,8 +132,22 @@ public final class ServerStock {
         return new StockPayloads.Reply(true, entries);
     }
 
-    /** その人が今、ワイヤレスの端末で開けるネットワーク(無ければ null)。 */
+    /** その人が今、ワイヤレスの端末で開けるネットワーク(無ければ null。在庫の数は、最初に見つかった 1 つで答える)。 */
     static IGrid reachableGrid(ServerPlayer player) {
+        List<IGrid> grids = grids(player, true);
+        return grids.isEmpty() ? null : grids.get(0);
+    }
+
+    /**
+     * その人が持つワイヤレスの端末が今つながるネットワークを全部(「作れるもの」の一覧 —— #93。同じ網は呼び手が 1 回に
+     * まとめる)。
+     */
+    public static List<IGrid> reachableGrids(ServerPlayer player) {
+        return grids(player, false);
+    }
+
+    private static List<IGrid> grids(ServerPlayer player, boolean firstOnly) {
+        List<IGrid> grids = new ArrayList<>();
         for (ItemStack stack : carried(player)) {
             if (!(stack.getItem() instanceof WirelessTerminalItem terminal)) {
                 continue;
@@ -129,7 +159,10 @@ public final class ServerStock {
                         && host.getLinkStatus().connected()) {
                     IGridNode node = host.getActionableNode();
                     if (node != null && node.getGrid() != null) {
-                        return node.getGrid();
+                        grids.add(node.getGrid());
+                        if (firstOnly) {
+                            return grids;
+                        }
                     }
                 }
             } catch (RuntimeException e) {
@@ -141,8 +174,44 @@ public final class ServerStock {
                 }
             }
         }
-        return null;
+        return grids;
     }
+
+    /** 網の中身(在庫が 1 以上のアイテム)。「作れるもの」の一覧に使う。主の糸で呼ぶ(AE2 の数え表は糸に安全でない)。 */
+    static List<NetworkListChannel.Entry> contents(IGrid grid) {
+        return entries(grid.getStorageService().getCachedInventory());
+    }
+
+    /**
+     * 数え表の写し(自己検査が重さを測るためにも呼ぶ)。印は AE2 の鍵が控えている {@code hashCode} を使う(品と成分から
+     * 作り、鍵を作るときに 1 回だけ数える)。
+     */
+    public static List<NetworkListChannel.Entry> entries(KeyCounter inventory) {
+        return NetworkListServer.copy(inventory, inventory.size(), AE_ROWS);
+    }
+
+    private static final NetworkListServer.RowReader<Object2LongMap.Entry<AEKey>> AE_ROWS =
+            new NetworkListServer.RowReader<>() {
+                @Override
+                public Item item(Object2LongMap.Entry<AEKey> row) {
+                    return row.getKey() instanceof AEItemKey key && row.getLongValue() > 0 ? key.getItem() : null;
+                }
+
+                @Override
+                public DataComponentPatch components(Object2LongMap.Entry<AEKey> row) {
+                    return ((AEItemKey) row.getKey()).getReadOnlyStack().getComponentsPatch();
+                }
+
+                @Override
+                public long amount(Object2LongMap.Entry<AEKey> row) {
+                    return row.getLongValue();
+                }
+
+                @Override
+                public int keyHash(Object2LongMap.Entry<AEKey> row) {
+                    return row.getKey().hashCode();
+                }
+            };
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
     private static final Set<String> LOGGED_TERMINALS = ConcurrentHashMap.newKeySet();

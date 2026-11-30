@@ -1,6 +1,7 @@
 package gomacraft.utility.selftest;
 
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.KeyCounter;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emiae.EmiAeFeatures;
@@ -8,11 +9,23 @@ import gomacraft.utility.emiae.net.ServerStock;
 import gomacraft.utility.emiae.net.StockPayloads;
 import gomacraft.utility.feature.FeatureState;
 import gomacraft.utility.feature.FeatureStatus;
+import gomacraft.utility.netlist.ListParts;
+import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
+import gomacraft.utility.netlist.NetworkListState;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -36,7 +49,7 @@ public final class EmiAeGameTests {
     @GameTest(template = "empty")
     public static void screenFeaturesAreOffOnTheServer(GameTestHelper helper) {
         for (String id : List.of(EmiAeFeatures.STOCK, EmiAeFeatures.CRAFT_CONFIRM, EmiAeFeatures.QUICK_CRAFT,
-                EmiAeFeatures.GRID_CRAFT, EmiAeFeatures.CRAFT_HISTORY)) {
+                EmiAeFeatures.GRID_CRAFT, EmiAeFeatures.CRAFT_HISTORY, EmiAeFeatures.CRAFTABLES)) {
             Optional<FeatureStatus> status = Features.registry().status(id);
             helper.assertTrue(status.isPresent() && status.get().state() == FeatureState.OFF
                     && "client only".equals(status.get().reason()), id + " は off(client only) のはず: " + status);
@@ -58,4 +71,100 @@ public final class EmiAeGameTests {
         helper.assertTrue(reply.entries().isEmpty(), "届かないのに数を答えた: " + reply);
         helper.succeed();
     }
+
+    @GameTest(template = "empty")
+    public static void networkListFindsNoNetworkWithoutATerminal(GameTestHelper helper) {
+        // 「作れるもの」の網の一覧(#93)も、在庫の数と同じ判定で網を探す。端末を持たない人には網が無い
+        var player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        helper.assertTrue(ServerStock.reachableGrids(player).isEmpty(), "端末を持たない人に網が見つかった");
+        helper.succeed();
+    }
+
+    /**
+     * 大きな網(品の上限いっぱい。成分の付いた品)の一覧の重さを測る。主の糸に残る分(AE2 の数え表の写し —
+     * {@code ServerStock#entries})と、別の糸の分(作り置き — {@code NetworkListServer#build})を分け、温めてから中央値を
+     * ログに書く(値は PR に写す。速さで落とすと CI が揺れるので、書き出した品の数で区画ごとの作り直しを確かめる)。
+     */
+    @GameTest(template = "empty", timeoutTicks = 1200)
+    public static void networkListSnapshotOfALargeNetwork(GameTestHelper helper) {
+        List<Item> items = BuiltInRegistries.ITEM.stream().filter(i -> i != Items.AIR).toList();
+        int total = NetworkListState.MAX_ENTRIES;
+        KeyCounter counter = new KeyCounter();
+        for (int i = 0; i < total; i++) {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("n", i);
+            ItemStack stack = new ItemStack(items.get(i % items.size()));
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            counter.add(AEItemKey.of(stack), 1 + i % 20);
+        }
+        var registries = helper.getLevel().registryAccess();
+        List<NetworkListChannel.Entry> entries = ServerStock.entries(counter);
+        // 品を 1 つ足す(1 つの区画だけが変わる)・全部の数を変える(全部の区画が変わる)
+        List<NetworkListChannel.Entry> oneMore = new ArrayList<>(entries);
+        oneMore.add(NetworkListChannel.Entry.of(items.get(0), DataComponentPatch.EMPTY, 3, 1));
+        oneMore.remove(0);
+        List<NetworkListChannel.Entry> allChanged = new ArrayList<>(entries.size());
+        for (NetworkListChannel.Entry e : entries) {
+            allChanged.add(new NetworkListChannel.Entry(e.item(), e.components(), e.amount() % 9 + 1, e.itemId(),
+                    e.keyHash()));
+        }
+        NetworkListServer.Snapshot first = NetworkListServer.build(entries, registries, null, 0);
+        long copy = median(() -> ServerStock.entries(counter));
+        long full = median(() -> NetworkListServer.build(entries, registries, null, 0));
+        long same = median(() -> NetworkListServer.build(entries, registries, first, 0));
+        long one = median(() -> NetworkListServer.build(oneMore, registries, first, 0));
+        long many = median(() -> NetworkListServer.build(allChanged, registries, first, 0));
+        NetworkListServer.Snapshot unchanged = NetworkListServer.build(entries, registries, first, 0);
+        NetworkListServer.Snapshot second = NetworkListServer.build(oneMore, registries, first, 0);
+        NetworkListServer.Snapshot every = NetworkListServer.build(allChanged, registries, first, 0);
+        LOGGER.info("gomacraft_utility selftest: network list of {} entries ({} kinds of item), median of 7 after warm-up:"
+                + " main thread copy {} us; worker: first {} us (encoded {}), unchanged {} us (encoded {}),"
+                + " one change {} us (encoded {}), all sections changed {} us (encoded {})",
+                total, items.size(), copy, full, first.encoded(), same, unchanged.encoded(), one, second.encoded(),
+                many, every.encoded());
+        helper.assertTrue(entries.size() == total, "写しの品の数が合わない: " + entries.size());
+        // 上限を越える網: 主の糸の写しも上限で打ち切る(品の番号の小さい品から、同じ番号の品はまとめて)
+        KeyCounter over = new KeyCounter();
+        over.addAll(counter);
+        for (int i = 0; i < 500; i++) {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("extra", i);
+            ItemStack stack = new ItemStack(items.get(i % items.size()));
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            over.add(AEItemKey.of(stack), 1);
+        }
+        long overCopy = median(() -> ServerStock.entries(over));
+        List<NetworkListChannel.Entry> cut = ServerStock.entries(over);
+        LOGGER.info("gomacraft_utility selftest: network list over the limit ({} rows): main thread copy {} us, kept {}",
+                over.size(), overCopy, cut.size());
+        helper.assertTrue(cut.size() <= total && cut.size() > total / 2, "上限で打ち切っていない: " + cut.size());
+        helper.assertFalse(first.truncated(), "上限ちょうどで打ち切った");
+        helper.assertTrue(first.encoded() == total, "1 回目は全部を書き出すはず: " + first.encoded());
+        helper.assertTrue(unchanged.encoded() == 0, "何も変わらないのに書き出した: " + unchanged.encoded());
+        helper.assertTrue(second.encoded() < total / 8,
+                "品が 1 つ変わっただけで多くの区画を書き出した: " + second.encoded());
+        int parts = 0;
+        for (var section : first.parts()) {
+            parts += section.size();
+        }
+        helper.assertTrue(parts >= ListParts.SECTIONS / 2, "区画に分かれていない: " + parts);
+        helper.succeed();
+    }
+
+    /** 3 回温めてから 7 回測った中央値(マイクロ秒)。 */
+    private static long median(Runnable run) {
+        for (int i = 0; i < 3; i++) {
+            run.run();
+        }
+        long[] times = new long[7];
+        for (int i = 0; i < times.length; i++) {
+            long t = System.nanoTime();
+            run.run();
+            times[i] = (System.nanoTime() - t) / 1000;
+        }
+        java.util.Arrays.sort(times);
+        return times[times.length / 2];
+    }
+
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
 }

@@ -34,8 +34,10 @@ public final class EmiAeFeatures {
      */
     public static final String CRAFT_HISTORY = "emi_ae_craft_history";
     /**
-     * AE2 のクラフト端末を開いている間、EMI の「作れるもの」の判定に、ネットワークの在庫を数える(#72)。自動クラフトできる
-     * 品は材料として数えない(在庫が 1 以上の品だけ)。
+     * AE2 のクラフト端末を開いている間、EMI の「作れるもの」の判定に、ネットワークの在庫を数える(#72)。端末を開いていない
+     * ときも、今つながるワイヤレスの端末(AE2・Refined Storage)を持っていれば、その網の在庫を数える(#93。設定
+     * {@link CraftablesSettings#WIRELESS}。網の一覧は {@link #STOCK_QUERY} と Refined Storage の側の同じ通信の機能が運ぶ)。
+     * 自動クラフトできる品は材料として数えない(在庫が 1 以上の品だけ)。
      */
     public static final String CRAFTABLES = "emi_ae_craftables";
     /**
