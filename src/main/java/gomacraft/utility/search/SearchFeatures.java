@@ -52,6 +52,21 @@ public final class SearchFeatures {
      * ({@code EmiScreenManager.search})と押す・キーの入口に当てるので、EMI の系列で切る。
      */
     public static final String EMI_SEARCH_HISTORY = "emi_search_history";
+    /**
+     * Refined Storage の格子・Integrated Terminals のストレージターミナル・Ars Nouveau の保管の書見台の検索の機能(#116)。
+     * AE2 の端末の 3 つ({@link #AE2_SEARCH_KEY}・{@link #AE2_SEARCH_SYNC_TOGGLE}・{@link #AE2_SEARCH_HISTORY})と同じ
+     * 振る舞いを、端末ごとに同じ 3 つの単位で持つ(同期の一時反転だけが端末の中に mixin を当てるので、それが当て損ねても
+     * F キーと履歴を残す。どれも AE2 に依らない —— 中身は {@code search.client} の {@code SearchTerminal} の実装)。
+     */
+    public static final String RS_SEARCH_KEY = "rs_search_key";
+    public static final String RS_SEARCH_SYNC_TOGGLE = "rs_search_sync_toggle";
+    public static final String RS_SEARCH_HISTORY = "rs_search_history";
+    public static final String IT_SEARCH_KEY = "it_search_key";
+    public static final String IT_SEARCH_SYNC_TOGGLE = "it_search_sync_toggle";
+    public static final String IT_SEARCH_HISTORY = "it_search_history";
+    public static final String ARS_SEARCH_KEY = "ars_search_key";
+    public static final String ARS_SEARCH_SYNC_TOGGLE = "ars_search_sync_toggle";
+    public static final String ARS_SEARCH_HISTORY = "ars_search_history";
     /** Nature's Compass の検索で、英語名でも当たるようにする。 */
     public static final String NATURESCOMPASS_SEARCH = "naturescompass_search";
     /** Explorer's Compass の検索で、英語名でも当たるようにする。 */
@@ -66,6 +81,11 @@ public final class SearchFeatures {
 
     /** AE2 の版の範囲。当て先が変わったときは、版ではなく mixin の当て損ね(FAILED)で気付く。 */
     static final String AE2_RANGE = "[19.2,20)";
+    /** 端末の Mod と EMI の版の範囲(端末の英語名の検索の機能と同じ。内部のクラスを読むので、系列が変われば切る)。 */
+    private static final Requirement RS = Requirement.of("refinedstorage", "[2.0,2.1)");
+    private static final Requirement IT = Requirement.of("integratedterminals", "[1.11,1.12)");
+    private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.14)");
+    private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
 
     private SearchFeatures() {
     }
@@ -93,6 +113,25 @@ public final class SearchFeatures {
                         context -> gomacraft.utility.search.client.Ae2SearchHistory.init(context)),
                 feature(EMI_SEARCH_HISTORY, List.of(Requirement.of("emi", "[1.1,1.2)")),
                         context -> gomacraft.utility.search.client.EmiSearchHistory.init(context)),
+                // F キーと同期の反転は EMI との間の操作なので EMI が要る。履歴は端末だけで出せる
+                feature(RS_SEARCH_KEY, List.of(RS, EMI),
+                        context -> gomacraft.utility.search.client.RsSearchTerminal.initKey(context)),
+                feature(RS_SEARCH_SYNC_TOGGLE, List.of(RS, EMI),
+                        context -> gomacraft.utility.search.client.RsSearchTerminal.initSync(context)),
+                feature(RS_SEARCH_HISTORY, List.of(RS),
+                        context -> gomacraft.utility.search.client.RsSearchTerminal.initHistory(context)),
+                feature(IT_SEARCH_KEY, List.of(IT, EMI),
+                        context -> gomacraft.utility.search.client.ItSearchTerminal.initKey(context)),
+                feature(IT_SEARCH_SYNC_TOGGLE, List.of(IT, EMI),
+                        context -> gomacraft.utility.search.client.ItSearchTerminal.initSync(context)),
+                feature(IT_SEARCH_HISTORY, List.of(IT),
+                        context -> gomacraft.utility.search.client.ItSearchTerminal.initHistory(context)),
+                feature(ARS_SEARCH_KEY, List.of(ARS, EMI),
+                        context -> gomacraft.utility.search.client.ArsSearchTerminal.initKey(context)),
+                feature(ARS_SEARCH_SYNC_TOGGLE, List.of(ARS, EMI),
+                        context -> gomacraft.utility.search.client.ArsSearchTerminal.initSync(context)),
+                feature(ARS_SEARCH_HISTORY, List.of(ARS),
+                        context -> gomacraft.utility.search.client.ArsSearchTerminal.initHistory(context)),
                 // コンパスと mcjtylib の版は Maven の形でないので、範囲を書かない(当て先が変われば FAILED で気付く)
                 feature(NATURESCOMPASS_SEARCH, List.of(Requirement.of("naturescompass")),
                         context -> {

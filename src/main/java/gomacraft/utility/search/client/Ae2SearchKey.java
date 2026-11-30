@@ -2,7 +2,6 @@ package gomacraft.utility.search.client;
 
 import appeng.client.gui.me.common.MEStorageScreen;
 import appeng.client.gui.widgets.AETextField;
-import com.mojang.blaze3d.platform.InputConstants;
 import gomacraft.utility.Features;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.ae2_search_key.MEStorageScreenKeyAccessor;
@@ -10,7 +9,6 @@ import gomacraft.utility.mixin.ae2_search_key.PatternAccessTermScreenKeyAccessor
 import gomacraft.utility.mixin.extendedae_terminal.GuiExPatternTerminalAccessor;
 import gomacraft.utility.search.SearchFeatures;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -18,7 +16,6 @@ import net.minecraft.client.renderer.Rect2i;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
@@ -44,11 +41,10 @@ import org.lwjgl.glfw.GLFW;
  * 送ったときは、続けて届くそのキーの文字を捨てる(どこかの入力欄に入らないように)。
  */
 public final class Ae2SearchKey {
-    public static final KeyMapping KEY = new KeyMapping("key.gomacraft_utility.ae2_fill_search",
-            KeyConflictContext.GUI, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F, "key.categories.gomacraft_utility");
+    /** 割り当ては端末で共通({@link SearchKeys})。 */
+    public static final KeyMapping KEY = SearchKeys.FILL;
     /** 既定は割り当てなし(F を EMI の検索欄の上で押せば写せる。別のキーで写したい人が割り当てる)。 */
-    public static final KeyMapping COPY_EMI = new KeyMapping("key.gomacraft_utility.ae2_copy_emi_search",
-            KeyConflictContext.GUI, InputConstants.UNKNOWN, "key.categories.gomacraft_utility");
+    public static final KeyMapping COPY_EMI = SearchKeys.COPY_EMI;
 
     private static Screen swallowCharFor;
     private static KeyMapping swallowKey;
@@ -58,38 +54,20 @@ public final class Ae2SearchKey {
 
     public static void init(FeatureContext context) {
         context.modBus().addListener(RegisterKeyMappingsEvent.class,
-                event -> Features.guard(SearchFeatures.AE2_SEARCH_KEY, () -> {
-                    event.register(KEY);
-                    event.register(COPY_EMI);
-                }));
+                event -> Features.guard(SearchFeatures.AE2_SEARCH_KEY, () -> SearchKeys.register(event)));
         NeoForge.EVENT_BUS.addListener(ScreenEvent.KeyPressed.Pre.class,
                 event -> Features.guard(SearchFeatures.AE2_SEARCH_KEY, () -> onKey(event)));
         NeoForge.EVENT_BUS.addListener(ScreenEvent.CharacterTyped.Pre.class,
                 event -> Features.guard(SearchFeatures.AE2_SEARCH_KEY, () -> onChar(event)));
     }
 
-    /**
-     * 割り当てのキーの一致。⚠ isActiveAndMatches は修飾キー「なし」の割り当てで修飾キーを押すと偽になる(Alt + F が
-     * 届かない)ので、キーそのものを比べる。割り当てに修飾キー(Ctrl など)が付いていれば、それが押されているときだけ。
-     */
     private static boolean pressed(KeyMapping mapping, ScreenEvent.KeyPressed.Pre event) {
-        if (mapping.isUnbound()
-                || !mapping.getKey().equals(InputConstants.getKey(event.getKeyCode(), event.getScanCode()))) {
-            return false;
-        }
-        KeyModifier modifier = mapping.getKeyModifier();
-        return matchesModifier(modifier, event.getModifiers(), modifier.isActive(KeyConflictContext.GUI));
+        return SearchKeys.pressed(mapping, event);
     }
 
-    /**
-     * 修飾キーの一致判定。修飾キー「なし」の割り当てでは、{@code @modId} 検索用の Alt と無修飾のみを許可し、
-     * Ctrl+F(EMI 検索欄フォーカス)・Shift+F・Super+F を横取りしない。
-     */
+    /** 修飾キーの一致判定({@link SearchKeys#matchesModifier})。 */
     static boolean matchesModifier(KeyModifier binding, int pressedModifiers, boolean bindingActive) {
-        if (binding == KeyModifier.NONE) {
-            return (pressedModifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_SUPER)) == 0;
-        }
-        return bindingActive;
+        return SearchKeys.matchesModifier(binding, pressedModifiers, bindingActive);
     }
 
     private static void onKey(ScreenEvent.KeyPressed.Pre event) {
@@ -190,10 +168,8 @@ public final class Ae2SearchKey {
         }
     }
 
-    /** 割り当てたキーの文字(F なら 'f')。文字の無いキーなら 0。 */
     private static char keyChar(KeyMapping key) {
-        String name = key.getKey().getDisplayName().getString();
-        return name.length() == 1 ? name.charAt(0) : 0;
+        return SearchKeys.keyChar(key);
     }
 
     /**
@@ -229,10 +205,6 @@ public final class Ae2SearchKey {
     }
 
     static double[] mouse() {
-        Minecraft minecraft = Minecraft.getInstance();
-        var window = minecraft.getWindow();
-        double x = minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth();
-        double y = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
-        return new double[] {x, y};
+        return SearchKeys.mouse();
     }
 }
