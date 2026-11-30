@@ -96,7 +96,11 @@ public final class RftQuickTake {
         long now = System.currentTimeMillis();
         if (!queryable(mc) || RftRemoteStock.unreachable()) {
             // 在庫を問えない(在庫数・問いの口の機能を切ってある・サーバにこの Mod が無い・サーバがスキャナーに届かないと
-            // 答えた): 在るかを分けられないので、取り出しだけを頼む(無ければサーバは何もしない)
+            // 答えた): 在るかを分けられないので、取り出しだけを頼む(無ければサーバは何もしない)。出口の欄は先に見る
+            if (outputBusy(menu, wanted)) {
+                say("gomacraft_utility.rft_quick_take.output_busy", stack);
+                return true;
+            }
             request(scanner, key, false);
             return true;
         }
