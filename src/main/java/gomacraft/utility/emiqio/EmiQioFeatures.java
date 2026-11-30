@@ -29,6 +29,8 @@ public final class EmiQioFeatures {
      * 作るところまで)。RS・IT・Ars の側({@code emi_*_grid_craft})と同じ動き。
      */
     public static final String GRID_CRAFT = "emi_qio_grid_craft";
+    /** QIO の画面の検索で、品の英語名でも引けるようにする(表示の言語が英語でないとき。EMI に依らない)。 */
+    public static final String ENGLISH_SEARCH = "qio_english_search";
 
     /**
      * Mekanism の版(mod の版。jar の名前の {@code 1.21.1-} は付かない)は 10.7 の系列(QIO の画面の側の field と Mekanism 自身の
@@ -36,6 +38,8 @@ public final class EmiQioFeatures {
      */
     static final List<Requirement> QIO_AND_EMI =
             List.of(Requirement.of("mekanism", "[10.7,10.8)"), Requirement.of("emi", "[1.1,1.2)"));
+    /** 上の Mekanism だけ(EMI に依らない機能)。 */
+    static final List<Requirement> QIO = List.of(Requirement.of("mekanism", "[10.7,10.8)"));
 
     private EmiQioFeatures() {
     }
@@ -43,14 +47,20 @@ public final class EmiQioFeatures {
     public static List<Feature> all() {
         // ⚠ init はラムダの中で呼ぶ(メソッド参照にすると、一覧を作る時点で画面のクラスを引く)
         return List.of(
-                feature(STOCK, context -> gomacraft.utility.emiqio.client.QioStockBadges.init()),
-                feature(QUICK_TAKE, context -> gomacraft.utility.emiqio.client.QioQuickTake.init(context.modBus())),
-                feature(GRID_CRAFT, context -> gomacraft.utility.emiqio.client.QioGridCraft.init()),
-                feature(CRAFT_HISTORY, context -> gomacraft.utility.emiqio.client.QioCraftHistory.init()));
+                feature(STOCK, QIO_AND_EMI, context -> gomacraft.utility.emiqio.client.QioStockBadges.init()),
+                feature(QUICK_TAKE, QIO_AND_EMI,
+                        context -> gomacraft.utility.emiqio.client.QioQuickTake.init(context.modBus())),
+                feature(GRID_CRAFT, QIO_AND_EMI, context -> gomacraft.utility.emiqio.client.QioGridCraft.init()),
+                feature(CRAFT_HISTORY, QIO_AND_EMI, context -> gomacraft.utility.emiqio.client.QioCraftHistory.init()),
+                // 検索は EMI に依らない(QIO の画面の検索欄)
+                feature(ENGLISH_SEARCH, QIO, context -> {
+                    gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH);
+                    gomacraft.utility.emiqio.client.QioEnglishSearch.init();
+                }));
     }
 
     /** どれも画面の機能(専用サーバでは off)。 */
-    private static Feature feature(String id, Consumer<FeatureContext> init) {
+    private static Feature feature(String id, List<Requirement> requirements, Consumer<FeatureContext> init) {
         return new Feature() {
             @Override
             public void init(FeatureContext context) {
@@ -64,7 +74,7 @@ public final class EmiQioFeatures {
 
             @Override
             public List<Requirement> requirements() {
-                return QIO_AND_EMI;
+                return requirements;
             }
 
             @Override
