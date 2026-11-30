@@ -1,0 +1,67 @@
+package gomacraft.utility.emiqio;
+
+import gomacraft.utility.feature.Feature;
+import gomacraft.utility.feature.FeatureContext;
+import gomacraft.utility.feature.Requirement;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * EMI と Mekanism の QIO(QIO ダッシュボード・携帯の QIO)の機能(#121)。AE2 の側({@code emiae.EmiAeFeatures})・Ars Nouveau の
+ * 側({@code emiars.EmiArsFeatures})と同じ形で、ほかの仕組みのクラスには依らない(どれも無いパックでも動く)。
+ *
+ * <p>⚠ ほかの側と同じく、QIO の中身を EMI の「手持ち」へ流さない。在庫の数は、描画のときに開いている QIO の画面の写しから
+ * 読むだけにする。QIO には自動クラフトが無いので、「クラフト可」の印と、数を決めて作る操作は無い。格子へ材料を並べるのは
+ * Mekanism 自身の EMI の転送(レシピの「+」)が元から持つので、この Mod では重ねない(#119 の調べと持ち主の決定)。
+ */
+public final class EmiQioFeatures {
+    /** EMI の一覧に、開いている QIO の画面が見せている在庫数を出す(画面を開いている間だけ)。 */
+    public static final String STOCK = "emi_qio_stock";
+    /** QIO の画面を開いたまま、EMI の一覧の品を Alt + クリックで QIO から取り出す。 */
+    public static final String QUICK_TAKE = "emi_qio_quick_take";
+    /** QIO の画面の作業台の窓の出力の欄から取ったとき、そのレシピを EMI のクラフト履歴に足す。 */
+    public static final String CRAFT_HISTORY = "emi_qio_craft_history";
+
+    /**
+     * Mekanism の版(mod の版。jar の名前の {@code 1.21.1-} は付かない)は 10.7 の系列(QIO の画面の側の field と Mekanism 自身の
+     * 通信を使うので、系列が変われば切る)と、EMI の 1.1 の系列。
+     */
+    static final List<Requirement> QIO_AND_EMI =
+            List.of(Requirement.of("mekanism", "[10.7,10.8)"), Requirement.of("emi", "[1.1,1.2)"));
+
+    private EmiQioFeatures() {
+    }
+
+    public static List<Feature> all() {
+        // ⚠ init はラムダの中で呼ぶ(メソッド参照にすると、一覧を作る時点で画面のクラスを引く)
+        return List.of(
+                feature(STOCK, context -> gomacraft.utility.emiqio.client.QioStockBadges.init()),
+                feature(QUICK_TAKE, context -> gomacraft.utility.emiqio.client.QioQuickTake.init(context.modBus())),
+                feature(CRAFT_HISTORY, context -> gomacraft.utility.emiqio.client.QioCraftHistory.init()));
+    }
+
+    /** どれも画面の機能(専用サーバでは off)。 */
+    private static Feature feature(String id, Consumer<FeatureContext> init) {
+        return new Feature() {
+            @Override
+            public void init(FeatureContext context) {
+                init.accept(context);
+            }
+
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public List<Requirement> requirements() {
+                return QIO_AND_EMI;
+            }
+
+            @Override
+            public boolean clientOnly() {
+                return true;
+            }
+        };
+    }
+}

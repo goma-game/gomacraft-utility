@@ -42,7 +42,7 @@ import java.util.Set;
  * <p>ここに置き忘れた機能・項目は、{@link #OTHER} のタブに並ぶ(画面から消えない)。
  */
 public final class SettingsLayout {
-    /** ストレージの Mod(AE2・RS・IT・Ars)と EMI をつなぐ機能。Mod ごとの見出しの下に、今の親子のまま並べる。 */
+    /** ストレージの Mod(AE2・RS・IT・Ars・Mekanism の QIO)と EMI をつなぐ機能。Mod ごとの見出しの下に、今の親子のまま並べる。 */
     public static final String STORAGE_EMI = "storage_emi";
     public static final String SEARCH = "search";
     /** 共有と表示: スクショ・チャットの画像・文字。 */
@@ -173,7 +173,11 @@ public final class SettingsLayout {
                                 feature(gomacraft.utility.emiars.EmiArsFeatures.QUICK_TAKE,
                                         feature(gomacraft.utility.emiars.EmiArsFeatures.GRID_CRAFT,
                                                 setting(gomacraft.utility.emiars.ArsGridCraftSettings.GRID_ACTION))),
-                                feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY)))),
+                                feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY)),
+                        group("qio", List.of(),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.STOCK),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY)))),
                 new Tab(SEARCH, List.of(
                         group("english_name", List.of(),
                                 feature(SearchFeatures.AE2_ENGLISH_SEARCH),

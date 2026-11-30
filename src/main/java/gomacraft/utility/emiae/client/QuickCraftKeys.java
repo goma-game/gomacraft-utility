@@ -9,7 +9,8 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * EMI の一覧から取り出す・作る操作のキー(AE2 の {@code emi_ae_quick_craft}・Refined Storage の {@code emi_rs_quick_craft}・
- * Integrated Terminals の {@code emi_it_quick_craft} で共有する —— #89)。どの Mod のクラスにも依らない。
+ * Integrated Terminals の {@code emi_it_quick_craft}・Ars Nouveau の {@code emi_ars_quick_take}・Mekanism の QIO の
+ * {@code emi_qio_quick_take} で共有する —— #89)。どの Mod のクラスにも依らない。
  *
  * <p>共有するのは、同じ操作に 2 つのキーがあると、操作の設定に「重なり」の印が出て、割り当て直しも 2 回要るため。どれが
  * 動くかは、開いている端末で決まる(AE2 の端末なら AE2、Refined Storage の格子なら Refined Storage、Integrated Terminals の端末なら Integrated Terminals)。キーの名前は前のまま

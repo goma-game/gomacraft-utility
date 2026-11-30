@@ -138,6 +138,7 @@ dependencies {
     testRuntimeOnly "maven.modrinth:mcjtylib:${mcjtylib_version}"
     // 段 3(動作まわり)mekagun_server: 型(SoundEventRegistryObject・IEnergyContainer)だけを使う。
     // MekaWeapons は CurseForge のプロジェクト 929829。自己検査で専用サーバの例外を再現・確かめる
+    // emi_qio_*(#121): QIO の画面の写し・作業台の窓の欄・取り出しの通信の型を使う(当て先の試験も、この jar で見る)
     compileOnly "mekanism:Mekanism:${mekanism_version}"
     selftestCompileOnly "mekanism:Mekanism:${mekanism_version}"
     localRuntime "mekanism:Mekanism:${mekanism_version}"
