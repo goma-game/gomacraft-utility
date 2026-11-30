@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
 
 /**
- * EMI が「作れるもの」のために作る手持ちを、AE2 のクラフト端末を開いている間だけ、ネットワークの在庫を足したものに
- * 差し替える(理由と間引きは {@link NetworkCraftables})。
+ * EMI が「作れるもの」のために作る手持ちを、AE2 のクラフト端末を開いている間と、今つながるワイヤレスの端末を持っている
+ * 間だけ、ネットワークの在庫を足したものに差し替える(理由と間引きは {@link NetworkCraftables})。
  *
  * <p>当てるのは {@code updateCraftables} の中の {@code EmiPlayerInventory.of} の呼び出しだけ(ほかの呼び手 ——
  * レシピの画面の詰めるボタンなど —— は元のまま)。⚠ 元の処理({@code original.call})を guard の中に入れない。

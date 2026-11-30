@@ -1,0 +1,183 @@
+package gomacraft.utility.netlist;
+
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.function.Function;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * サーバの側: 端末を開いていない人の「作れるもの」のために、その人の端末が今つながる網の在庫の一覧を送る(#93)。
+ * 仕組み(AE2・Refined Storage)ごとに 1 つ持ち、網の見つけ方と中身の読み方だけを仕組みの側から受け取る。
+ *
+ * <p>重さ:
+ * <ul>
+ *   <li>1 人あたり {@link #MIN_INTERVAL_MS} に 1 回まで(早い問いは黙って捨てる。画面は {@link NetworkListState#QUERY_INTERVAL_MS}
+ *       おきに、EMI の画面を開いている間だけ問う)。在庫の数の問い合わせとは別に数える(片方の問いで、もう片方を捨てない)。
+ *       網を見つけるのに端末ごとに接続を調べる(在庫の数の問い合わせと同じ判定と、その重さ —— {@code ServerStock} の注記)
+ *       ので、下限を長めに取る。</li>
+ *   <li>網の中身は、網ごとに {@link #SNAPSHOT_MS} の間は作り置きを使い回す(同じ網を見る人が何人いても、集計を引いて一覧を
+ *       作るのは 1 回)。AE2 は集計を引いたときに作り直すことがあり、そのときの重さは端末を開いている人の 1 tick 分と同じ
+ *       程度({@code ServerStock} の注記)。</li>
+ *   <li>中身の変わらない網は送り直さない(画面が添えた印と比べる)。数は {@link NetworkLists#CAP} で頭打ちにしてから印を
+ *       作るので、在庫の数が頭打ちの線の上で動いても、送り直さない。</li>
+ * </ul>
+ *
+ * @param <N> 網(AE2 の {@code IGrid}、Refined Storage の {@code Network})。同じ網は同じ実体で渡す
+ */
+public final class NetworkListServer<N> {
+    /** 1 人あたりの問いの間隔の下限(時刻で数える)。 */
+    public static final long MIN_INTERVAL_MS = 4000;
+    /** 網の中身の作り置きを使い回す時間。 */
+    public static final long SNAPSHOT_MS = 1000;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("gomacraft_utility");
+
+    private record Snapshot(long at, long hash, List<List<NetworkListChannel.Entry>> parts) {
+    }
+
+    private final NetworkListChannel channel;
+    private final String name;
+    private final Map<ServerPlayer, Long> lastMs = new WeakHashMap<>();
+    /** 網 → 番号(網の実体で引く。網が消えれば外れる)。 */
+    private final Map<N, Integer> ids = Collections.synchronizedMap(new WeakHashMap<>());
+    private final Map<N, Snapshot> snapshots = Collections.synchronizedMap(new WeakHashMap<>());
+    private int nextId = 1;
+    private boolean loggedTruncation;
+
+    /** @param name ログに出す仕組みの名前 */
+    public NetworkListServer(NetworkListChannel channel, String name) {
+        this.channel = channel;
+        this.name = name;
+    }
+
+    /** 間隔の下限を見て、通すなら時刻を記す。 */
+    boolean allow(ServerPlayer player, long now) {
+        synchronized (lastMs) {
+            Long last = lastMs.get(player);
+            if (last != null && now - last < MIN_INTERVAL_MS && now >= last) {
+                return false;
+            }
+            lastMs.put(player, now);
+            return true;
+        }
+    }
+
+    /**
+     * 問いに答える(主の糸で呼ぶ)。
+     *
+     * @param networks その人の端末が今つながる網(仕組みの側が、端末の Mod 自身の判定で見つける)
+     * @param contents 網の中身(在庫が 1 以上の品。数は頭打ちにしなくてよい)
+     */
+    public void handle(ServerPlayer player, NetworkListChannel.Query query, Function<ServerPlayer, List<N>> networks,
+            Function<N, Iterable<NetworkListChannel.Entry>> contents) {
+        long now = System.currentTimeMillis();
+        if (!allow(player, now)) {
+            return;
+        }
+        if (!player.connection.hasChannel(channel.part) || !player.connection.hasChannel(channel.done)) {
+            return;
+        }
+        Map<Integer, Long> held = new HashMap<>();
+        for (NetworkListState.Held h : query.held()) {
+            held.put(h.network(), h.hash());
+        }
+        List<NetworkListState.Held> current = new ArrayList<>();
+        for (N network : distinct(networks.apply(player))) {
+            if (current.size() >= NetworkListState.MAX_NETWORKS) {
+                break;
+            }
+            int id = id(network);
+            Snapshot snapshot = snapshot(network, now, contents, player.registryAccess());
+            current.add(new NetworkListState.Held(id, snapshot.hash()));
+            Long have = held.get(id);
+            if (have != null && have == snapshot.hash()) {
+                continue;
+            }
+            List<List<NetworkListChannel.Entry>> parts = snapshot.parts();
+            if (parts.isEmpty()) {
+                // 空の網も「受け取りがそろった」と分かるように 1 つ送る
+                PacketDistributor.sendToPlayer(player,
+                        new NetworkListChannel.Part(channel.part, id, snapshot.hash(), true, List.of()));
+            }
+            for (int i = 0; i < parts.size(); i++) {
+                PacketDistributor.sendToPlayer(player,
+                        new NetworkListChannel.Part(channel.part, id, snapshot.hash(), i == 0, parts.get(i)));
+            }
+        }
+        PacketDistributor.sendToPlayer(player, new NetworkListChannel.Done(channel.done, current));
+    }
+
+    /** 同じ網(同じ実体)は 1 回だけ(別の端末が同じ網へつながる)。 */
+    static <N> List<N> distinct(List<N> networks) {
+        Set<N> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<N> out = new ArrayList<>(networks.size());
+        for (N n : networks) {
+            if (n != null && seen.add(n)) {
+                out.add(n);
+            }
+        }
+        return out;
+    }
+
+    private int id(N network) {
+        synchronized (ids) {
+            Integer id = ids.get(network);
+            if (id == null) {
+                id = nextId++;
+                ids.put(network, id);
+            }
+            return id;
+        }
+    }
+
+    private Snapshot snapshot(N network, long now, Function<N, Iterable<NetworkListChannel.Entry>> contents,
+            RegistryAccess registries) {
+        Snapshot s = snapshots.get(network);
+        if (s != null && now - s.at() < SNAPSHOT_MS && now >= s.at()) {
+            return s;
+        }
+        List<NetworkListChannel.Entry> entries = new ArrayList<>();
+        for (NetworkListChannel.Entry e : contents.apply(network)) {
+            if (e.amount() > 0) {
+                entries.add(e.amount() > NetworkLists.CAP
+                        ? new NetworkListChannel.Entry(e.item(), e.components(), (int) NetworkLists.CAP) : e);
+            }
+        }
+        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+        ListParts.Split<NetworkListChannel.Entry> split;
+        try {
+            split = ListParts.split(entries, e -> {
+                buf.clear();
+                NetworkListChannel.Entry.CODEC.encode(buf, e);
+                return buf.writerIndex();
+            });
+        } finally {
+            buf.release();
+        }
+        if (split.truncated() && !loggedTruncation) {
+            loggedTruncation = true;
+            LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を数えない(以後は書かない)",
+                    name, NetworkListState.MAX_ENTRIES);
+        }
+        List<NetworkListChannel.Entry> sent = new ArrayList<>();
+        split.parts().forEach(sent::addAll);
+        long hash = ListParts.hash(sent, e -> ((long) BuiltInRegistries.ITEM.getId(e.item()) << 32)
+                ^ e.components().hashCode() * 31L ^ e.amount());
+        Snapshot made = new Snapshot(now, hash, split.parts());
+        snapshots.put(network, made);
+        return made;
+    }
+}

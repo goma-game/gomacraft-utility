@@ -36,7 +36,7 @@ public final class EmiAeGameTests {
     @GameTest(template = "empty")
     public static void screenFeaturesAreOffOnTheServer(GameTestHelper helper) {
         for (String id : List.of(EmiAeFeatures.STOCK, EmiAeFeatures.CRAFT_CONFIRM, EmiAeFeatures.QUICK_CRAFT,
-                EmiAeFeatures.GRID_CRAFT, EmiAeFeatures.CRAFT_HISTORY)) {
+                EmiAeFeatures.GRID_CRAFT, EmiAeFeatures.CRAFT_HISTORY, EmiAeFeatures.CRAFTABLES)) {
             Optional<FeatureStatus> status = Features.registry().status(id);
             helper.assertTrue(status.isPresent() && status.get().state() == FeatureState.OFF
                     && "client only".equals(status.get().reason()), id + " は off(client only) のはず: " + status);
@@ -56,6 +56,14 @@ public final class EmiAeGameTests {
         StockPayloads.Reply reply = ServerStock.answer(player, List.of(AEItemKey.of(Items.DIAMOND)));
         helper.assertFalse(reply.reachable(), "端末を持たない人に届くと答えた: " + reply);
         helper.assertTrue(reply.entries().isEmpty(), "届かないのに数を答えた: " + reply);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void networkListFindsNoNetworkWithoutATerminal(GameTestHelper helper) {
+        // 「作れるもの」の網の一覧(#93)も、在庫の数と同じ判定で網を探す。端末を持たない人には網が無い
+        var player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        helper.assertTrue(ServerStock.reachableGrids(player).isEmpty(), "端末を持たない人に網が見つかった");
         helper.succeed();
     }
 }

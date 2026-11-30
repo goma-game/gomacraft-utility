@@ -95,6 +95,8 @@
   "gomacraft_utility.feature.emi_ae_craft_history.tooltip": "AE2 のクラフトターミナルでアイテムを作ったときや、EMI のアイテムを Alt+クリックしてグリッドに材料を並べたときに、そのレシピを EMI のクラフト履歴に追加します。",
   "gomacraft_utility.feature.emi_ae_craftables": "ネットワークの在庫で「作れるもの」",
   "gomacraft_utility.feature.emi_ae_craftables.tooltip": "AE2 のクラフトターミナルを開いている間、EMI の「作れるもの」がネットワークの在庫も数えます。自動クラフトでしか作れないアイテムは材料として数えません。",
+  "gomacraft_utility.settings.emi_ae_craftables.wireless": "無線ターミナルでも数える",
+  "gomacraft_utility.settings.emi_ae_craftables.wireless.tooltip": "ターミナルを開いていなくても、無線ターミナル(AE2・Refined Storage)が接続中のネットワークの在庫を数えます。各ストレージの「ターミナル外でも在庫を表示」「グリッド外でも在庫を表示」が入のときだけ効きます。",
   "gomacraft_utility.feature.emi_ae_sidebar_craft": "履歴などのレシピを優先",
   "gomacraft_utility.feature.emi_ae_sidebar_craft.tooltip": "クラフト履歴・作れるもの・お気に入りのレシピを Alt+クリックしてグリッドに材料を並べるとき、その項目のレシピを優先して使います。そのほかの動作は一覧での Alt+クリックと同じです。",
   "gomacraft_utility.feature.ae_stock_query": "ターミナル外でも在庫を表示",
