@@ -135,7 +135,8 @@ public final class SettingsLayout {
     public static List<Tab> declared() {
         List<String> histories = List.of(SearchFeatures.AE2_SEARCH_HISTORY, SearchFeatures.EMI_SEARCH_HISTORY,
                 SearchFeatures.COMPASS_SEARCH_HISTORY, SearchFeatures.RS_SEARCH_HISTORY,
-                SearchFeatures.IT_SEARCH_HISTORY, SearchFeatures.ARS_SEARCH_HISTORY, SearchFeatures.QIO_SEARCH_HISTORY);
+                SearchFeatures.IT_SEARCH_HISTORY, SearchFeatures.ARS_SEARCH_HISTORY, SearchFeatures.QIO_SEARCH_HISTORY,
+                SearchFeatures.OCC_SEARCH_HISTORY);
         return List.of(
                 new Tab(STORAGE_EMI, List.of(
                         group("ae2", List.of(),
@@ -177,7 +178,13 @@ public final class SettingsLayout {
                         group("qio", List.of(),
                                 feature(gomacraft.utility.emiqio.EmiQioFeatures.STOCK),
                                 feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE),
-                                feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY)))),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY)),
+                        group("occultism", List.of(),
+                                feature(gomacraft.utility.emiocc.EmiOccFeatures.STOCK),
+                                feature(gomacraft.utility.emiocc.EmiOccFeatures.QUICK_TAKE,
+                                        feature(gomacraft.utility.emiocc.EmiOccFeatures.GRID_CRAFT,
+                                                setting(gomacraft.utility.emiocc.OccGridCraftSettings.GRID_ACTION))),
+                                feature(gomacraft.utility.emiocc.EmiOccFeatures.CRAFT_HISTORY)))),
                 new Tab(SEARCH, List.of(
                         group("english_name", List.of(),
                                 feature(SearchFeatures.AE2_ENGLISH_SEARCH),
@@ -186,6 +193,7 @@ public final class SettingsLayout {
                                 feature(EmiItFeatures.ENGLISH_SEARCH),
                                 feature(gomacraft.utility.emiars.EmiArsFeatures.ENGLISH_SEARCH),
                                 feature(gomacraft.utility.emiqio.EmiQioFeatures.ENGLISH_SEARCH),
+                                feature(gomacraft.utility.emiocc.EmiOccFeatures.ENGLISH_SEARCH),
                                 feature(SearchFeatures.NATURESCOMPASS_SEARCH,
                                         setting(CompassFilterSettings.NATURES)),
                                 feature(SearchFeatures.EXPLORERSCOMPASS_SEARCH,
@@ -198,6 +206,7 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.IT_SEARCH_HISTORY),
                                 feature(SearchFeatures.ARS_SEARCH_HISTORY),
                                 feature(SearchFeatures.QIO_SEARCH_HISTORY),
+                                feature(SearchFeatures.OCC_SEARCH_HISTORY),
                                 group("history_rows", histories,
                                         setting(SearchHistorySettings.COLLAPSED_ROWS),
                                         setting(SearchHistorySettings.VISIBLE_ROWS),
@@ -207,11 +216,13 @@ public final class SettingsLayout {
                         feature(SearchFeatures.IT_SEARCH_KEY),
                         feature(SearchFeatures.ARS_SEARCH_KEY),
                         feature(SearchFeatures.QIO_SEARCH_KEY),
+                        feature(SearchFeatures.OCC_SEARCH_KEY),
                         feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.RS_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.IT_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.ARS_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.QIO_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.OCC_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.AE2_PATTERN_MOD_SEARCH),
                         feature(SearchFeatures.EXTENDEDAE_TERMINAL))),
                 new Tab(SHARE, List.of(
