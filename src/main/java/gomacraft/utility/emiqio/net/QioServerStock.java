@@ -44,9 +44,9 @@ import org.slf4j.LoggerFactory;
  * サーバの側: QIO の画面を閉じている人の、携帯の QIO の在庫数の問い合わせに答える(#121)。Refined Storage の側
  * ({@code emirs.net.RsServerStock})と同じ形。
  *
- * <p>答えるのは、その人が<b>持ち物(持ち替えの手を含む)か Curios の欄</b>に持つ携帯の QIO が、開いたら見せる周波数だけ
- * (AE2・Refined Storage の無線の端末と同じ見方に揃えた —— 持ち主の決定。Curios の欄は mekanismcurios の {@code qio} の欄)。周波数の引き方は Mekanism が携帯の QIO を開くときと
- * 同じにし、⚠ 読むだけにする(Mekanism 10.7.19 の jar で確かめた):
+ * <p>答えるのは、その人が<b>持ち物(持ち替えの手を含む)か Curios の欄(全部)</b>に持つ携帯の QIO が、開いたら見せる周波数
+ * だけ(AE2・Refined Storage の無線の端末と同じ見方に揃えた —— 持ち主の決定。mekanismcurios は {@code qio} の欄に入れる)。
+ * 周波数の引き方は Mekanism が携帯の QIO を開くときと同じにし、⚠ 読むだけにする(Mekanism 10.7.19 の jar で確かめた):
  *
  * <ol>
  *   <li>品の持ち主の確かめ({@code IItemSecurityUtils#canAccess}。開くときの {@code canAccessOrDisplayError} と同じ判定)。</li>
@@ -131,14 +131,28 @@ public final class QioServerStock {
             if (entries.size() >= QioStockPayloads.MAX_KEYS) {
                 break;
             }
+            entries.add(new QioStockPayloads.Entry(key, stored(frequencies, key)));
+        }
+        return new QioStockPayloads.Reply(true, entries);
+    }
+
+    /** 1 品の数(届く周波数のうち一番多い数)。その品だけ読めない(成分が壊れているなど)ときは 0 で答え、ほかの品は答える。 */
+    private static long stored(List<QIOFrequency> frequencies, NetworkListChannel.ItemKey key) {
+        try {
             ItemStack stack = new ItemStack(key.item().builtInRegistryHolder(), 1, key.components());
             long stored = 0;
             for (QIOFrequency frequency : frequencies) {
                 stored = Math.max(stored, frequency.getStored(stack));
             }
-            entries.add(new QioStockPayloads.Entry(key, stored));
+            return stored;
+        } catch (RuntimeException e) {
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOGGER.warn("gomacraft_utility: QIO の在庫数を読めない品を 0 で答える(以後は書かない): {}",
+                        FeatureRegistry.describe(e));
+            }
+            return 0;
         }
-        return new QioStockPayloads.Reply(true, entries);
     }
 
     /** 周波数の中身(在庫が 1 以上の品)。「作れるもの」の一覧に使う(主の糸で写す)。 */
@@ -207,6 +221,10 @@ public final class QioServerStock {
             return null;
         }
         Frequency.FrequencyIdentity identity = aware.identity().get();
+        if (identity.securityMode() != SecurityMode.PUBLIC && identity.ownerUUID() == null) {
+            // 私用・信頼の周波数なのに持ち主の無い印: 引く帳が無い(引くと Mekanism が毎回 ERROR を書く)
+            return null;
+        }
         QIOFrequency frequency = FrequencyType.QIO.getManager(identity, identity.ownerUUID()).getFrequency(identity.key());
         if (frequency == null) {
             return null;
