@@ -252,8 +252,9 @@ public final class GridCraft {
 
     /**
      * 作れないと分かる形なら、知らせて true。1 回分を作るときは、カーソルが空で、1 回分が丸ごと入る持ち物の枠が在ること
-     * (カーソルへ作ってから置くので)。1 スタック分を作るときは、1 回分が持ち物に入ること(AE2 の Shift + クリックは、
-     * 1 回分が入らなければ作らない。枠をまたいで入れるので、空きの合計で見る)。
+     * (カーソルへ作ってから置くので)。1 スタック分を作るときは、1 スタックが丸ごと持ち物に入ること(設定の文の
+     * 「入りきらないときは作りません」。Integrated Terminals・Refined Storage・Ars Nouveau の側と揃える —— #108。AE2 の
+     * Shift + クリック自体は入らなくなった時点で止まる。枠をまたいで入れるので、空きの合計で見る)。
      */
     private static boolean refuseCraft(CraftingTermMenu menu, ItemStack output, Step step) {
         Minecraft mc = Minecraft.getInstance();
@@ -261,7 +262,8 @@ public final class GridCraft {
             say(mc, "gomacraft_utility.ae_grid_craft.cursor_busy", output);
             return true;
         }
-        boolean fits = step == Step.CRAFT_ONE ? inventorySlotFor(menu, output) != null : roomFor(menu, output);
+        boolean fits = step == Step.CRAFT_ONE ? inventorySlotFor(menu, output) != null
+                : roomFor(menu, output.copyWithCount(Math.max(output.getCount(), output.getMaxStackSize())));
         if (!fits) {
             say(mc, "gomacraft_utility.ae_grid_craft.no_room", output);
             return true;

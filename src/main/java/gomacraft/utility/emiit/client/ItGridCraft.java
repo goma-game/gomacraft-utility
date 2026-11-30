@@ -8,6 +8,7 @@ import dev.emi.emi.runtime.EmiSidebars;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiit.EmiItFeatures;
 import gomacraft.utility.emiit.ItQuickCraftSettings;
+import gomacraft.utility.gridcraft.GridPlan;
 import gomacraft.utility.gridcraft.client.GridCraftSupport;
 import gomacraft.utility.gridcraft.client.GridPool;
 import gomacraft.utility.settings.Settings;
@@ -112,7 +113,8 @@ public final class ItGridCraft {
         }
         GridPool pool = pool(menu, tabs.get().getRight(), common);
         for (EmiRecipe recipe : candidates) {
-            if (!pool.covers(recipe)) {
+            List<ItemStack> chosen = pool.plan(recipe);
+            if (chosen == null) {
                 continue;
             }
             ItemStack output = recipe.getOutputs().get(0).getItemStack();
@@ -122,7 +124,7 @@ public final class ItGridCraft {
                 GridCraftSupport.sayCtrlHeld(output);
                 return true;
             }
-            return fill(menu, common, recipe, output);
+            return fill(menu, common, recipe, chosen, output);
         }
         return false;
     }
@@ -134,21 +136,23 @@ public final class ItGridCraft {
 
     /** 材料のそろったレシピで格子を詰めて(または作れないと分かって断って)true。 */
     private static boolean fill(ContainerTerminalStorageBase<?> menu,
-            TerminalStorageTabIngredientComponentItemStackCraftingCommon common, EmiRecipe recipe, ItemStack output) {
+            TerminalStorageTabIngredientComponentItemStackCraftingCommon common, EmiRecipe recipe, List<ItemStack> chosen,
+            ItemStack output) {
         Minecraft mc = Minecraft.getInstance();
         boolean craft =
                 ItQuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(ItQuickCraftSettings.GRID_ACTION));
         // 並べて作るとき、作れないと分かる形は詰める前に断る(詰めてから断ると、材料が格子に残るだけになる)
-        if (craft && refuseCraft(menu, output)) {
+        if (craft && refuseCraft(menu, output, Screen.hasShiftDown())) {
             return true;
         }
-        // Integrated Terminals の TerminalStorageEmiRecipeHandler と同じ並び: 出来上がり(材料ではない)、次に材料
+        // Integrated Terminals の TerminalStorageEmiRecipeHandler と同じ並び: 出来上がり(材料ではない)、次に材料。
+        // 材料の枠には、数えたときに選んだ 1 品だけを置く(候補を全部渡すと、数えた割り当てとずれうる —— GridPlan)
         List<RecipeInputSlotEmiIngredient> slots = new ArrayList<>();
         for (EmiStack out : recipe.getOutputs()) {
             slots.add(new RecipeInputSlotEmiIngredient(out, false));
         }
-        for (EmiIngredient in : recipe.getInputs()) {
-            slots.add(new RecipeInputSlotEmiIngredient(in, true));
+        for (ItemStack in : chosen) {
+            slots.add(new RecipeInputSlotEmiIngredient(in.isEmpty() ? EmiStack.EMPTY : EmiStack.of(in), true));
         }
         RecipeTransferHelpers.transferRecipe(menu, slots, mc.player, common,
                 EmiIntegratedTerminalsConfig::getItemStackMatchCondition, false);
@@ -193,7 +197,7 @@ public final class ItGridCraft {
             return;
         }
         pending = null;
-        if (refuseCraft(p.menu(), result.getItem())) {
+        if (refuseCraft(p.menu(), result.getItem(), !p.craftOnce())) {
             return;
         }
         IntegratedTerminals._instance.getPacketHandler().sendToServer(
@@ -221,7 +225,7 @@ public final class ItGridCraft {
             }
         }
         network.addAll(common.getInventoryCrafting());
-        return new GridPool(GridPool.Order.SOURCE_FIRST, List.of(player, network));
+        return new GridPool(GridPlan.Order.SOURCE_FIRST, List.of(player, network));
     }
 
     private static boolean matches(ItemStack wanted, ItemStack stored) {
@@ -230,8 +234,9 @@ public final class ItGridCraft {
     }
 
     /** 持ち物に 1 回分が入らないなら、知らせて true(サーバも、1 回分が丸ごと入らなければ作らない)。 */
-    private static boolean refuseCraft(ContainerTerminalStorageBase<?> menu, ItemStack output) {
-        if (roomFor(menu, output)) {
+    private static boolean refuseCraft(ContainerTerminalStorageBase<?> menu, ItemStack output, boolean stack) {
+        // 1 スタック分を作るときは、1 スタックが丸ごと入ること(設定の文の「入りきらないときは作りません」。AE2・RS・Ars と同じ)
+        if (roomFor(menu, stack ? output.copyWithCount(Math.max(output.getCount(), output.getMaxStackSize())) : output)) {
             return false;
         }
         say(Minecraft.getInstance(), "gomacraft_utility.ae_grid_craft.no_room", output);

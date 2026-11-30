@@ -67,6 +67,11 @@ public final class GridCraftSupport {
                 && slot.mayPlace(stack);
     }
 
+    /** 出来上がりの品の 1 スタック分(数は最大のスタックの数。1 回分がそれより多ければ 1 回分)。 */
+    public static ItemStack oneStack(ItemStack output) {
+        return output.copyWithCount(Math.max(output.getCount(), output.getMaxStackSize()));
+    }
+
     /** 持ち物の枠の空きの合計に、{@code stack} が入るか。 */
     public static boolean roomFor(AbstractContainerMenu menu, ItemStack stack) {
         int room = 0;

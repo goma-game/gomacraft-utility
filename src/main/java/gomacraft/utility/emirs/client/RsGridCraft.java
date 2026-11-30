@@ -13,6 +13,7 @@ import dev.emi.emi.runtime.EmiSidebars;
 import gomacraft.utility.Features;
 import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.emirs.RsQuickCraftSettings;
+import gomacraft.utility.gridcraft.GridPlan;
 import gomacraft.utility.gridcraft.client.GridCraftSupport;
 import gomacraft.utility.gridcraft.client.GridPool;
 import gomacraft.utility.gridcraft.client.ResultClickCraft;
@@ -32,18 +33,22 @@ import net.neoforged.neoforge.common.NeoForge;
  * {@link RsQuickCraftSettings#GRID_ACTION} が「並べて作る」なら、作って持ち物へ入れるところまでする(既定は並べるだけ)。
  *
  * <ol>
- *   <li>材料の判定は {@link GridPool}。元は Refined Storage 自身がレシピ移しの判定に出す一覧
- *       ({@code AbstractCraftingGridContainerMenu#getAvailableListForRecipeTransfer}: 格子の写し・格子・手持ちを数込みで
- *       足したもの)。サーバ({@code RecipeMatrixContainer#transferRecipe}。Refined Storage 2.0 の jar で確かめた)は、格子を
- *       保管へ空けてから、枠ごとに候補を在る数の多い順に並べ、候補ごとに保管・次に手持ち(品と成分が同じもの)から 1 個取る
- *       ので、候補ごとに見る順({@link GridPool.Order#ALTERNATIVE_FIRST})で数える。</li>
- *   <li>運びは Refined Storage 自身のレシピ移しの通信({@code C2SPackets#sendCraftingGridRecipeTransfer}。枠の順に、候補の
- *       品の一覧)。詰めた時点で、そのレシピを EMI のクラフト履歴に足す(機能 {@code emi_rs_craft_history})。</li>
+ *   <li>材料の判定と枠ごとの品の選びは {@link GridPool}。元は Refined Storage 自身がレシピ移しの判定に出す一覧
+ *       ({@code AbstractCraftingGridContainerMenu#getAvailableListForRecipeTransfer}: 格子の写し・格子・手持ち(41 枠)を
+ *       数込みで足したもの)。サーバ({@code RecipeMatrixContainer#transferRecipe}。Refined Storage 2.0 の jar で確かめた)は、
+ *       格子を保管へ空けてから、枠ごとに候補を(保管 + 手持ちの)在る数の多い順に並べ替え、候補ごとに保管・次に手持ち
+ *       (品と成分が同じもの)から 1 個取る。並べ替えで数えた割り当てとずれないように、枠ごとに選んだ 1 品だけを送る
+ *       (候補が 1 つなら並べ替えは効かない)。</li>
+ *   <li>運びは Refined Storage 自身のレシピ移しの通信({@code C2SPackets#sendCraftingGridRecipeTransfer}。枠の順に、選んだ
+ *       品 1 つ)。詰めた時点で、そのレシピを EMI のクラフト履歴に足す(機能 {@code emi_rs_craft_history})。</li>
  *   <li>「並べて作る」のときだけ、出来上がりの欄に品が出たら {@link ResultClickCraft} で作る(Shift + クリックは Refined
  *       Storage が 1 スタックまで作る —— {@code CraftingGridResultSlot#onQuickCraft})。</li>
  * </ol>
  *
  * <p>Ctrl を押している間は並べない(AE2・Integrated Terminals の側と同じ扱い。知らせを出して止まる)。
+ *
+ * <p>既知の限界: サーバは格子の中身を保管(網が無ければ手持ち)へ空けられないと(保管や手持ちが満杯)、何も並べずに戻る
+ * ({@code transferRecipe} の頭)。そのときは何も起きず、「並べて作る」は待ちの期限切れの知らせで止まる。
  */
 public final class RsGridCraft {
     private static final ResultClickCraft CRAFT = new ResultClickCraft();
@@ -78,7 +83,8 @@ public final class RsGridCraft {
         }
         GridPool pool = pool(menu);
         for (EmiRecipe recipe : candidates) {
-            if (!pool.covers(recipe)) {
+            List<ItemStack> chosen = pool.plan(recipe);
+            if (chosen == null) {
                 continue;
             }
             ItemStack output = recipe.getOutputs().get(0).getItemStack();
@@ -86,7 +92,7 @@ public final class RsGridCraft {
                 GridCraftSupport.sayCtrlHeld(output);
                 return true;
             }
-            return fill(menu, recipe, output);
+            return fill(menu, recipe, chosen, output);
         }
         return false;
     }
@@ -106,25 +112,24 @@ public final class RsGridCraft {
                 source.add(item.toItemStack(), available.get(key));
             }
         }
-        return new GridPool(GridPool.Order.ALTERNATIVE_FIRST, List.of(source));
+        return new GridPool(GridPlan.Order.ALTERNATIVE_FIRST, List.of(source));
     }
 
-    private static boolean fill(AbstractCraftingGridContainerMenu menu, EmiRecipe recipe, ItemStack output) {
+    private static boolean fill(AbstractCraftingGridContainerMenu menu, EmiRecipe recipe, List<ItemStack> chosen,
+            ItemStack output) {
         boolean craft = RsQuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(RsQuickCraftSettings.GRID_ACTION));
         Slot result = resultSlot(menu);
-        if (craft && (result == null || CRAFT.refuse(menu, output))) {
+        if (craft && result == null) {
+            // 出来上がりの欄が見つからない(作業台の格子の形が変わった): 黙って止まらず、作れないと知らせる
+            GridCraftSupport.say("gomacraft_utility.rs_quick_craft.unavailable", output);
+            return true;
+        }
+        if (craft && CRAFT.refuse(menu, output)) {
             return true;
         }
         List<List<ItemResource>> slots = new ArrayList<>(9);
-        for (EmiIngredient ingredient : recipe.getInputs()) {
-            List<ItemResource> alternatives = new ArrayList<>();
-            for (EmiStack stack : ingredient.getEmiStacks()) {
-                ItemStack item = stack.getItemStack();
-                if (!item.isEmpty()) {
-                    alternatives.add(ItemResource.ofItemStack(item));
-                }
-            }
-            slots.add(alternatives);
+        for (ItemStack item : chosen) {
+            slots.add(item.isEmpty() ? List.of() : List.of(ItemResource.ofItemStack(item)));
         }
         C2SPackets.sendCraftingGridRecipeTransfer(slots);
         Features.guard(EmiRsFeatures.CRAFT_HISTORY, () -> EmiSidebars.craft(recipe));

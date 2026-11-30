@@ -133,8 +133,10 @@ public final class ResultClickCraft {
             GridCraftSupport.say("gomacraft_utility.ae_grid_craft.cursor_busy", output);
             return true;
         }
+        // 1 スタック分を作るときは、1 スタックが丸ごと入ること(設定の文の「入りきらないときは作りません」。Ars の書見台は
+        // 入らない分を書見台へ、それも入らなければ足元へ落とすので、端末に任せずここで断る)
         boolean fits = step == Step.CRAFT_ONE ? GridCraftSupport.inventorySlotFor(menu, output) != null
-                : GridCraftSupport.roomFor(menu, output);
+                : GridCraftSupport.roomFor(menu, GridCraftSupport.oneStack(output));
         if (!fits) {
             GridCraftSupport.say("gomacraft_utility.ae_grid_craft.no_room", output);
             return true;
