@@ -81,6 +81,10 @@ public final class SearchFeatures {
     public static final String OCC_SEARCH_KEY = "occ_search_key";
     public static final String OCC_SEARCH_SYNC_TOGGLE = "occ_search_sync_toggle";
     public static final String OCC_SEARCH_HISTORY = "occ_search_history";
+    /** Create の Stock Keeper の画面の検索の機能(#125。上の端末と同じ 3 つの単位)。 */
+    public static final String CREATE_SEARCH_KEY = "create_search_key";
+    public static final String CREATE_SEARCH_SYNC_TOGGLE = "create_search_sync_toggle";
+    public static final String CREATE_SEARCH_HISTORY = "create_search_history";
     /** Nature's Compass の検索で、英語名でも当たるようにする。 */
     public static final String NATURESCOMPASS_SEARCH = "naturescompass_search";
     /** Explorer's Compass の検索で、英語名でも当たるようにする。 */
@@ -104,6 +108,12 @@ public final class SearchFeatures {
     private static final Requirement QIO = Requirement.of("mekanism", "[10.7,10.8)");
     /** Occultism の版の範囲(EMI の側の機能と同じ。理由は {@code emiocc.EmiOccFeatures#OCCULTISM})。 */
     private static final Requirement OCC = Requirement.of("occultism", "[1.227.0,2)");
+    private static final Requirement CREATE = Requirement.of("create", "[6.0,6.1)");
+    /**
+     * JEI。Create の Stock Keeper の画面は検索の同期を JEI とだけ行い(JEI が無ければ何もしない)、EMI の検索欄へは EMI の JEI の
+     * 橋を通って届く。無ければ同期の反転は見かけだけになる。中のクラスは読まないので、版の範囲は書かない。
+     */
+    private static final Requirement JEI = Requirement.of("jei");
     /**
      * Refined Storage の公式の EMI 連携。格子は、EMI などの synchronizer が 1 つも登録されていないと、検索欄に同期の
      * listener を付けない(2.0.9 の {@code AbstractGridScreen#init})ので、無ければ同期の反転は見かけだけになる。
@@ -168,6 +178,12 @@ public final class SearchFeatures {
                         context -> gomacraft.utility.search.client.OccSearchTerminal.initSync(context)),
                 feature(OCC_SEARCH_HISTORY, List.of(OCC),
                         context -> gomacraft.utility.search.client.OccSearchTerminal.initHistory(context)),
+                feature(CREATE_SEARCH_KEY, List.of(CREATE, EMI),
+                        context -> gomacraft.utility.search.client.CreateSearchTerminal.initKey(context)),
+                feature(CREATE_SEARCH_SYNC_TOGGLE, List.of(CREATE, EMI, JEI),
+                        context -> gomacraft.utility.search.client.CreateSearchTerminal.initSync(context)),
+                feature(CREATE_SEARCH_HISTORY, List.of(CREATE),
+                        context -> gomacraft.utility.search.client.CreateSearchTerminal.initHistory(context)),
                 // コンパスと mcjtylib の版は Maven の形でないので、範囲を書かない(当て先が変われば FAILED で気付く)
                 feature(NATURESCOMPASS_SEARCH, List.of(Requirement.of("naturescompass")),
                         context -> {
