@@ -6,8 +6,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
  * AE2 の端末と同じ検索の機能(F キー・EMI との同期の一時反転・検索語の履歴 —— #116)を足す、AE2 でない端末の形。
- * Refined Storage の格子・Integrated Terminals のストレージターミナル・Ars Nouveau の保管の書見台が持つ
- * ({@link RsSearchTerminal}・{@link ItSearchTerminal}・{@link ArsSearchTerminal})。
+ * Refined Storage の格子・Integrated Terminals のストレージターミナル・Ars Nouveau の保管の書見台・Mekanism の QIO の画面が
+ * 持つ({@link RsSearchTerminal}・{@link ItSearchTerminal}・{@link ArsSearchTerminal}・{@link QioSearchTerminal})。
  *
  * <p>機能は端末ごとに 3 つに分ける(AE2 の 3 つと同じ単位。同期の反転だけが mixin を持つので、それが当て損ねても
  * F キーと履歴を残す)。

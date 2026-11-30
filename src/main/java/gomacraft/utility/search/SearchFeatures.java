@@ -67,6 +67,13 @@ public final class SearchFeatures {
     public static final String ARS_SEARCH_KEY = "ars_search_key";
     public static final String ARS_SEARCH_SYNC_TOGGLE = "ars_search_sync_toggle";
     public static final String ARS_SEARCH_HISTORY = "ars_search_history";
+    /**
+     * Mekanism の QIO の画面(QIO ダッシュボード・携帯の QIO)の検索の機能(#121)。上の 3 つと同じ単位。QIO の画面には
+     * 「EMI と同期する」設定が無いので、同期の一時反転は「同期しない」を元の値として、反転した間だけ QIO の検索語を EMI へ写す。
+     */
+    public static final String QIO_SEARCH_KEY = "qio_search_key";
+    public static final String QIO_SEARCH_SYNC_TOGGLE = "qio_search_sync_toggle";
+    public static final String QIO_SEARCH_HISTORY = "qio_search_history";
     /** Nature's Compass の検索で、英語名でも当たるようにする。 */
     public static final String NATURESCOMPASS_SEARCH = "naturescompass_search";
     /** Explorer's Compass の検索で、英語名でも当たるようにする。 */
@@ -86,6 +93,8 @@ public final class SearchFeatures {
     private static final Requirement IT = Requirement.of("integratedterminals", "[1.11,1.12)");
     private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.14)");
     private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
+    /** Mekanism(mod の版。QIO の画面の欄と一覧の部品を読むので、系列が変われば切る)。 */
+    private static final Requirement QIO = Requirement.of("mekanism", "[10.7,10.8)");
     /**
      * Refined Storage の公式の EMI 連携。格子は、EMI などの synchronizer が 1 つも登録されていないと、検索欄に同期の
      * listener を付けない(2.0.9 の {@code AbstractGridScreen#init})ので、無ければ同期の反転は見かけだけになる。
@@ -138,6 +147,12 @@ public final class SearchFeatures {
                         context -> gomacraft.utility.search.client.ArsSearchTerminal.initSync(context)),
                 feature(ARS_SEARCH_HISTORY, List.of(ARS),
                         context -> gomacraft.utility.search.client.ArsSearchTerminal.initHistory(context)),
+                feature(QIO_SEARCH_KEY, List.of(QIO, EMI),
+                        context -> gomacraft.utility.search.client.QioSearchTerminal.initKey(context)),
+                feature(QIO_SEARCH_SYNC_TOGGLE, List.of(QIO, EMI),
+                        context -> gomacraft.utility.search.client.QioSearchTerminal.initSync(context)),
+                feature(QIO_SEARCH_HISTORY, List.of(QIO),
+                        context -> gomacraft.utility.search.client.QioSearchTerminal.initHistory(context)),
                 // コンパスと mcjtylib の版は Maven の形でないので、範囲を書かない(当て先が変われば FAILED で気付く)
                 feature(NATURESCOMPASS_SEARCH, List.of(Requirement.of("naturescompass")),
                         context -> {
