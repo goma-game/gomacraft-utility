@@ -5,6 +5,7 @@ import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.search.SearchFeatures;
 import java.lang.reflect.Field;
 import java.util.Optional;
+import mekanism.client.gui.GuiMekanism;
 import mekanism.client.gui.element.scroll.GuiSlotScroll;
 import mekanism.client.gui.element.text.GuiTextField;
 import mekanism.client.gui.qio.GuiQIOItemViewer;
@@ -28,7 +29,8 @@ import net.neoforged.neoforge.common.NeoForge;
  *       accessor は欄の型の一致を求める)、2 つの欄を reflection で読む(欄の名前と型は {@code QioSearchFieldsTest} が
  *       組み立ての版の jar で見る)。</li>
  *   <li>一覧は Mekanism の部品 {@link GuiSlotScroll}(画面の部品に入っている)。マウスの下の品は、Mekanism が EMI などへ
- *       答える口 {@code getIngredient}(画面の座標)で引く。</li>
+ *       答える口 {@code getIngredient}(画面の座標)で引く。Mekanism の窓(作業台の窓など)が一覧・検索欄に重なっている
+ *       ところでは、窓の下の品・欄を拾わない({@link #covered}・{@code isMouseOverCheckWindows})。</li>
  *   <li>QIO の画面には「EMI と同期する」設定が無い。同期の一時反転は、元の値を「同期しない」として、反転した間だけ、
  *       QIO の検索語が変わるたびに EMI の検索欄へ写す(Ars Nouveau の書見台の同期と同じ向き。逆向きは無い)。</li>
  *   <li>入力中かは欄の focus(Mekanism の「検索欄に自動で focus を置く」設定が入なら、欄の外を押すまで入力中)。</li>
@@ -58,6 +60,15 @@ public final class QioSearchTerminal implements SearchTerminal {
         TerminalSearchSyncToggle.init(INSTANCE);
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class,
                 event -> Features.guard(SearchFeatures.QIO_SEARCH_SYNC_TOGGLE, () -> copyToEmi(event.getScreen())));
+        // 閉じた画面を持ち続けない
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.Closing.class,
+                event -> Features.guard(SearchFeatures.QIO_SEARCH_SYNC_TOGGLE, QioSearchTerminal::forgetSync));
+        Features.registry().onActiveChange(SearchFeatures.QIO_SEARCH_SYNC_TOGGLE, active -> forgetSync());
+    }
+
+    private static void forgetSync() {
+        syncScreen = null;
+        syncSeen = null;
     }
 
     public static void initHistory(FeatureContext context) throws Exception {
@@ -139,7 +150,8 @@ public final class QioSearchTerminal implements SearchTerminal {
         }
         double[] mouse = SearchKeys.mouse();
         for (GuiEventListener child : screen.children()) {
-            if (child instanceof GuiSlotScroll scroll && scroll.isMouseOver(mouse[0], mouse[1])) {
+            // 一覧の上に Mekanism の窓(作業台の窓など)が重なっていれば、窓の下の品は拾わない
+            if (child instanceof GuiSlotScroll scroll && scroll.isMouseOverCheckWindows(mouse[0], mouse[1])) {
                 // 一覧の空いた枠の上なら何もしない(EMI の一覧の品の問い合わせへ落とさない)
                 Optional<?> ingredient = scroll.getIngredient(mouse[0], mouse[1]);
                 String text = ingredient.orElse(null) instanceof ItemStack stack && !stack.isEmpty()
@@ -148,6 +160,12 @@ public final class QioSearchTerminal implements SearchTerminal {
             }
         }
         return null;
+    }
+
+    /** Mekanism の画面の窓(作業台の窓など)が、その位置に重なっているか。 */
+    @Override
+    public boolean covered(Screen screen, double mouseX, double mouseY) {
+        return screen instanceof GuiMekanism<?> mekanism && mekanism.getWindowHovering(mouseX, mouseY) != null;
     }
 
     @Override

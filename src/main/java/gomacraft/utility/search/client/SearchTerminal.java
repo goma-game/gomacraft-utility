@@ -33,6 +33,14 @@ interface SearchTerminal {
         return field.isFocused();
     }
 
+    /**
+     * その位置が、端末の画面の上に重なった窓(Mekanism の画面の窓など)に覆われているか。覆われていれば、検索欄・一覧の上と
+     * しては扱わない(窓の下の品や欄を拾わない)。ふつうの端末は窓を持たない。
+     */
+    default boolean covered(Screen screen, double mouseX, double mouseY) {
+        return false;
+    }
+
     /** 検索欄に語を入れて、端末の一覧を絞り直す。 */
     void apply(Screen screen, EditBox field, String text);
 
