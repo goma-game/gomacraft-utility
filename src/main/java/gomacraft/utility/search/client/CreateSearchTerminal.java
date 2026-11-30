@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.ModList;
 
 /**
  * Create の Stock Keeper の画面(在庫の要求の画面 {@code StockKeeperRequestScreen})の検索の機能(#125。#116 の形。
@@ -16,7 +17,9 @@ import net.minecraft.world.item.ItemStack;
  *
  * <ul>
  *   <li>検索欄は public の {@code searchBox}。値を入れただけでは一覧が絞られないので、画面の「次の tick で絞り直す」印
- *       ({@code refreshSearchNextTick}・{@code moveToTopNextTick})も立てる(Create が打った文字を扱うときと同じ形)。</li>
+ *       ({@code refreshSearchNextTick}・{@code moveToTopNextTick})も立てる。Create は打った文字・右クリックの消去のたびに
+ *       検索語を同期の先へ写す({@code syncJEI(false)})ので、同期が「両向き」か「Stock Keeper から」なら(反転の後の値で
+ *       見る)、ここでも EMI の検索欄へ写す(Occultism の端末と同じ形)。</li>
  *   <li>「EMI と同期」は Create そのものの設定(検索欄の左の同期のボタン。Create のクライアントの設定
  *       {@code syncRecipeViewerSearch}。両向き・JEI から・Stock Keeper から・切の 4 つ)。Create はこれを JEI の検索欄との間で
  *       行うが、EMI は JEI の画面の部品(検索欄・一覧)を自分のものに差し替える(EMI の JEI の橋)ので、JEI が積まれていれば
@@ -81,6 +84,12 @@ public final class CreateSearchTerminal implements SearchTerminal {
         if (screen instanceof StockKeeperRequestScreen stockKeeper) {
             stockKeeper.refreshSearchNextTick = true;
             stockKeeper.moveToTopNextTick = true;
+        }
+        // Create は打ったときだけ同期の先へ写すので、同期が Stock Keeper から EMI への向きを含むならここで写す
+        // (履歴の機能は EMI が無くても動くので、EMI の部品は EMI が在るときだけ呼ぶ)
+        if (ModList.get().isLoaded("emi") && syncMode(AllConfigs.client().syncRecipeViewerSearch.get())
+                instanceof SearchSyncMode mode && mode.isBothOr(SearchSyncMode.SYNC_FROM_STOCK_KEEPER)) {
+            EmiBridge.setSearchText(text);
         }
     }
 

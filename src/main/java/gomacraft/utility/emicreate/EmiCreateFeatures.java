@@ -53,7 +53,7 @@ public final class EmiCreateFeatures {
                         context -> {
                             gomacraft.utility.search.client.EnglishNames.install(context, ENGLISH_SEARCH);
                             gomacraft.utility.Features.registry().onActiveChange(ENGLISH_SEARCH,
-                                    active -> gomacraft.utility.emiars.client.ArsEnglishSearch.clear());
+                                    active -> gomacraft.utility.emicreate.client.CreateEnglishSearch.clear());
                         }));
     }
 

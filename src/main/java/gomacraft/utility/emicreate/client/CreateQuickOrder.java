@@ -36,7 +36,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  *       重ねると AltGr の配列で誤るので持たない)。</li>
  *   <li>足した後の数は在庫の数まで(在庫より多くは足さない)。</li>
  *   <li>注文の欄に並べられる品の種類は Create の画面の列の数まで。埋まっていれば知らせて止める。</li>
- *   <li>在庫に無い品・在庫の写しがまだ届いていないときは、知らせて止める(EMI には渡さない)。</li>
+ *   <li>在庫に無い品・在庫の写しがまだ届いていないとき・在庫の数まで注文に入っているときは、それぞれ別の文で知らせて
+ *       止める(EMI には渡さない)。</li>
  *   <li>クリップボードの一覧で開いた画面(注文の欄を Create が一覧から作り直す)では足さない。</li>
  * </ul>
  * 注文の欄の数を減らす・消すのは、Create の画面のまま(注文の欄の品の右クリックなど)。
@@ -94,7 +95,12 @@ public final class CreateQuickOrder {
             return true;
         }
         InventorySummary summary = CreateStockBadges.openSummary();
-        int stock = summary == null ? 0 : CreateStockBadges.countOf(summary, wanted);
+        if (summary == null) {
+            // 画面を開いた直後で、在庫の写しがまだ届いていない(「在庫に無い」とは言えない)
+            notice(mc, Component.translatable("gomacraft_utility.create_order.loading"));
+            return true;
+        }
+        int stock = CreateStockBadges.countOf(summary, wanted);
         if (stock <= 0) {
             notice(mc, Component.translatable("gomacraft_utility.create_order.not_stored", stack.getName()));
             return true;
@@ -125,7 +131,13 @@ public final class CreateQuickOrder {
             playUiSound(mc, SoundEvents.BAMBOO_WOOD_STEP, 0.75f, 0.8f);
         }
         int current = existing.count;
-        existing.count = current + Math.max(0, Math.min(transfer, stock - current));
+        int added = Math.max(0, Math.min(transfer, stock - current));
+        if (added == 0) {
+            // 在庫の数まで注文に入っている(黙って何もしないと、効いていないように見える)
+            notice(mc, Component.translatable("gomacraft_utility.create_order.all_ordered", wanted.getHoverName()));
+            return;
+        }
+        existing.count = current + added;
     }
 
     /** Create の画面の {@code playUiSound} と同じ鳴らし方。 */

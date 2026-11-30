@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestScreen;
 import gomacraft.utility.Features;
-import gomacraft.utility.emiars.client.ArsEnglishSearch;
+import gomacraft.utility.emicreate.client.CreateEnglishSearch;
 import gomacraft.utility.emicreate.EmiCreateFeatures;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.Group;
  * <p>⚠ 同じメソッドの中の {@code Component#getString} は 2 つある: 1 つ目(ordinal 0)は分類の見出しの名前(画面に出る)、
  * 2 つ目(ordinal 1)が品の名前の検索。見出しに英語名を混ぜないよう、2 つ目だけに当てる。
  * ⚠ {@code refreshSearchResults} は在庫の更新が届くたびにも走る。検索欄が空のときは名前の検索に入らないので英語名を
- * 作らず、作った英語名は品の訳のキーごとに覚えて使い回す(Ars Nouveau の書見台と同じ覚え場所 {@link ArsEnglishSearch})。
+ * 作らず、作った英語名は品の訳のキーごとに覚えて使い回す({@link CreateEnglishSearch})。
  */
 @Mixin(StockKeeperRequestScreen.class)
 public abstract class StockKeeperRequestScreenEnglishMixin {
@@ -45,7 +45,7 @@ public abstract class StockKeeperRequestScreenEnglishMixin {
             if (field == null || field.getValue().isBlank()) {
                 return null;
             }
-            return ArsEnglishSearch.english(name, shown);
+            return CreateEnglishSearch.english(name, shown);
         }, null);
         return english == null ? shown : shown + "\n" + english;
     }
