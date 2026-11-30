@@ -112,7 +112,7 @@ public final class ItQuickCraft {
         }
         ItStockBadges.Target<?> target = ItStockBadges.targetOf(menu, stack);
         if (target == null) {
-            // 品・液体のタブが無い(端末がネットワークにつながっていない)ときは、Refined Storage の格子が無効の間と同じく
+            // その種類のタブが無効(つながっていない・その種類の保管もレシピも無い・写しがまだ届いていない)ときは、Refined Storage の格子が無効の間と同じく
             // 何もしない(操作は EMI へも渡さない)。品・液体でない枠は、端末の側の話ではないので EMI に任せる
             Object key = stack.getKey();
             return key instanceof Item || key instanceof Fluid;

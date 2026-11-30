@@ -18,8 +18,8 @@ import org.cyclops.integratedterminals.core.terminalstorage.query.IngredientQuer
  * <p>端末の名前の検索は、検索の語ごとに品の述語を作り({@code IngredientComponentTerminalStorageHandlerItemStack
  * #getInstanceFilterPredicate}。既定の形は表示名を小文字にして {@code IngredientQueryMatchers#containsQuery} で比べる)、
  * 写しの全部の品に当てる。ここでは、その述語が外れた品にだけ、同じ比べ方で英語名を当てる(元の述語が当たる品には何もしない)。
- * 英語名は、名前が引数の無い訳のキーだけの品(ふつうの品の名前)は訳のキーごとに覚え、英語の索引が差し替わったら捨てる。
- * 名前を付け替えた品・引数のある名前は覚えずに毎回作る(覚えの上限に届いたら、古いものから捨てる)。⚠ 端末は写しへの差分を通信の糸で入れ、そのときに絞り込みを作り直すことがあるので、
+ * 英語名は、名前が引数の無い訳のキーだけの品(ふつうの品の名前)は訳のキーごとに覚え(上限に届いたら、入れた順に古いものから捨てる。使った順ではない)、英語の索引が差し替わったら捨てる。
+ * 名前を付け替えた品・引数のある名前は覚えずに毎回作る。⚠ 端末は写しへの差分を通信の糸で入れ、そのときに絞り込みを作り直すことがあるので、
  * 覚えの表は糸をまたいで読める形にする。足した比べは guard の中で走らせる(ここの例外で端末の検索を壊さない)。
  */
 public final class ItEnglishSearch {
