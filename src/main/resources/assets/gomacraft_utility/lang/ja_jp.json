@@ -270,7 +270,7 @@
   "gomacraft_utility.feature.emi_occ_craft_history.tooltip": "Occultism の倉庫の端末の作業台の完成品を取ったときに、そのレシピを EMI のクラフト履歴に追加します。",
   "gomacraft_utility.occ_quick_take.not_stored": "%s は倉庫にありません",
   "gomacraft_utility.feature.occ_english_search": "Occultism の倉庫",
-  "gomacraft_utility.feature.occ_english_search.tooltip": "Occultism の倉庫の端末の検索で、アイテムの英語名でも検索できるようにします。",
+  "gomacraft_utility.feature.occ_english_search.tooltip": "Occultism の倉庫の端末のアイテムの検索で、英語名でも検索できるようにします(機械の一覧は対象外)。",
   "gomacraft_utility.feature.occ_search_key": "F キーで検索(Occultism)",
   "gomacraft_utility.feature.occ_search_key.tooltip": "Occultism の倉庫の端末で、AE2 ターミナルと同じ F キーの操作を使えます。ターミナル内のアイテムで F を押すと名前を EMI の検索欄へ(Alt+F で @modid)、インベントリや EMI のアイテムではターミナルの検索欄へ入力します。入力中でない検索欄にカーソルを合わせて F を押すと、ターミナルと EMI 間で検索語をコピーします。",
   "gomacraft_utility.feature.occ_search_sync_toggle": "同期の一時切り替え(Occultism)",

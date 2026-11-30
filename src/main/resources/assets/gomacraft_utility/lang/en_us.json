@@ -270,7 +270,7 @@
   "gomacraft_utility.feature.emi_occ_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you take the output of an Occultism storage terminal's crafting grid.",
   "gomacraft_utility.occ_quick_take.not_stored": "%s is not in the storage",
   "gomacraft_utility.feature.occ_english_search": "Occultism storage",
-  "gomacraft_utility.feature.occ_english_search.tooltip": "Lets the Occultism storage terminal search also match English item names.",
+  "gomacraft_utility.feature.occ_english_search.tooltip": "Lets the Occultism storage terminal item search also match English item names (not the machine list).",
   "gomacraft_utility.feature.occ_search_key": "F-key search (Occultism)",
   "gomacraft_utility.feature.occ_search_key.tooltip": "Same as the AE2 terminal F key, in Occultism storage terminals: F on a terminal item sends its name to EMI (Alt + F for @modid); F on an inventory or EMI item sends it to the terminal search box. Hover an unfocused terminal or EMI search box and press F to copy the query to the other.",
   "gomacraft_utility.feature.occ_search_sync_toggle": "Sync flip (Occultism)",

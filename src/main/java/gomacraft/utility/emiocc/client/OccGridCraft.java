@@ -48,6 +48,10 @@ import net.neoforged.neoforge.common.NeoForge;
  * </ol>
  *
  * <p>Ctrl を押している間は並べない(ほかの側と同じ扱い。知らせを出して止まる)。
+ *
+ * <p>既知の限界: 格子の前の中身を倉庫へ空けるとき、倉庫が満杯で入らない分は持ち物へ、それも入らなければ足元へ落ちる
+ * ({@code StorageUtil#clearOpenCraftingMatrix})。その分は判定では倉庫に数えているので、材料がそろわず並べ切れないことが
+ * ある。
  */
 public final class OccGridCraft {
     private static final ResultClickCraft CRAFT = new ResultClickCraft();
@@ -101,8 +105,11 @@ public final class OccGridCraft {
     }
 
     private static GridPool pool(StorageControllerContainerBase menu) {
-        GridPool.Source player = new GridPool.Source(ItemStack::isSameItem)
-                .addAll(Minecraft.getInstance().player.getInventory());
+        // サーバが材料を取るのは持ち物の主の 36 枠だけ(PlayerMainInvWrapper。防具と左手の枠は見ない)
+        GridPool.Source player = new GridPool.Source(ItemStack::isSameItem);
+        for (ItemStack stack : Minecraft.getInstance().player.getInventory().items) {
+            player.add(stack, stack.getCount());
+        }
         GridPool.Source storage = new GridPool.Source(ItemStack::isSameItem);
         List<ItemStack> stacks = OccStockBadges.stacks(menu);
         if (stacks != null) {

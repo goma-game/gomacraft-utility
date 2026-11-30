@@ -84,8 +84,9 @@ public final class OccCraftHistory {
         return switch (clickType) {
             case PICKUP -> carried.isEmpty() || (ItemStack.isSameItemSameComponents(carried, output)
                     && carried.getCount() + output.getCount() <= carried.getMaxStackSize());
-            // Shift + クリックはサーバが作って持ち物へ入れる(入らない分は倉庫へ)
-            case QUICK_MOVE -> true;
+            // Shift + クリックは持ち物の主の欄へ入れる(craftShift。入る所が 1 つも無ければ作らない)
+            case QUICK_MOVE -> player.getInventory().getFreeSlot() >= 0
+                    || player.getInventory().getSlotWithRemainingSpace(output) >= 0;
             case THROW -> carried.isEmpty();
             case SWAP -> {
                 // 数字のキー(0〜8)と持ち替えの手(40)。先の欄が空のときだけ取る

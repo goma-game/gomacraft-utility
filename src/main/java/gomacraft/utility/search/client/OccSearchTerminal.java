@@ -1,5 +1,6 @@
 package gomacraft.utility.search.client;
 
+import com.klikli_dev.occultism.api.common.data.StorageControllerGuiMode;
 import com.klikli_dev.occultism.client.gui.storage.StorageControllerGuiBase;
 import com.klikli_dev.occultism.integration.jei.JeiSettings;
 import gomacraft.utility.Features;
@@ -122,7 +123,9 @@ public final class OccSearchTerminal implements SearchTerminal {
 
     @Override
     public String hoveredListText(AbstractContainerScreen<?> screen, boolean modId) {
-        if (!(screen instanceof StorageControllerGuiBase<?>) || !(screen instanceof StorageControllerGuiKeyAccessor key)) {
+        if (!(screen instanceof StorageControllerGuiBase<?> gui) || !(screen instanceof StorageControllerGuiKeyAccessor key)
+                || gui.guiMode != StorageControllerGuiMode.INVENTORY) {
+            // 機械の一覧(AUTOCRAFTING)を見ている間は、品の欄を描かないので、控えの品は古い
             return null;
         }
         ItemStack stack = key.gomacraftUtility$stackUnderMouse();

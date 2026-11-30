@@ -30,6 +30,9 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  * 端末の画面がそうするのと同じく、画面の側の写しの品の実物(サーバは品と付加のデータで比べる)。
  * 端末に無い品で、作業台のレシピの材料がそろうなら、端末の作業台の格子へ並べる({@link OccGridCraft})。それも無理なら
  * その旨を知らせて止める(EMI には渡さない)。数を決めて作る操作(中クリック)は扱わず、EMI に渡す。
+ *
+ * <p>既知の限界: 端末に在るかは品と付加のデータの完全一致で探す(EMI の品は付加のデータを持たないことが多いので、
+ * 名前を付けた品・中身を持つ品は、EMI の一覧からは取り出せず、格子へ並べる側か「無い」の知らせへ回る)。
  */
 public final class OccQuickTake {
     private OccQuickTake() {
