@@ -46,6 +46,6 @@ class SettingsLayoutTest {
         for (SettingsLayout.Node node : storage.nodes()) {
             heads.add(node instanceof SettingsLayout.GroupNode g ? g.id() : "(見出しでない) " + node.labelKey());
         }
-        assertEquals(List.of("ae2", "rs", "it", "ars", "qio", "occultism", "rftools"), heads);
+        assertEquals(List.of("ae2", "rs", "it", "ars", "qio", "occultism", "create", "rftools"), heads);
     }
 }

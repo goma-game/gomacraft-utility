@@ -42,7 +42,7 @@ import java.util.Set;
  * <p>ここに置き忘れた機能・項目は、{@link #OTHER} のタブに並ぶ(画面から消えない)。
  */
 public final class SettingsLayout {
-    /** ストレージの Mod(AE2・RS・IT・Ars・Mekanism の QIO)と EMI をつなぐ機能。Mod ごとの見出しの下に、今の親子のまま並べる。 */
+    /** ストレージの Mod(AE2・RS・IT・Ars・Mekanism の QIO・Create の Stock Keeper)と EMI をつなぐ機能。Mod ごとの見出しの下に、今の親子のまま並べる。 */
     public static final String STORAGE_EMI = "storage_emi";
     public static final String SEARCH = "search";
     /** 共有と表示: スクショ・チャットの画像・文字。 */
@@ -136,7 +136,8 @@ public final class SettingsLayout {
         List<String> histories = List.of(SearchFeatures.AE2_SEARCH_HISTORY, SearchFeatures.EMI_SEARCH_HISTORY,
                 SearchFeatures.COMPASS_SEARCH_HISTORY, SearchFeatures.RS_SEARCH_HISTORY,
                 SearchFeatures.IT_SEARCH_HISTORY, SearchFeatures.ARS_SEARCH_HISTORY, SearchFeatures.QIO_SEARCH_HISTORY,
-                SearchFeatures.OCC_SEARCH_HISTORY, SearchFeatures.RFT_SEARCH_HISTORY);
+                SearchFeatures.OCC_SEARCH_HISTORY, SearchFeatures.CREATE_SEARCH_HISTORY,
+                SearchFeatures.RFT_SEARCH_HISTORY);
         return List.of(
                 new Tab(STORAGE_EMI, List.of(
                         group("ae2", List.of(),
@@ -188,6 +189,9 @@ public final class SettingsLayout {
                                         feature(gomacraft.utility.emiocc.EmiOccFeatures.GRID_CRAFT,
                                                 setting(gomacraft.utility.emiocc.OccGridCraftSettings.GRID_ACTION))),
                                 feature(gomacraft.utility.emiocc.EmiOccFeatures.CRAFT_HISTORY)),
+                        group("create", List.of(),
+                                feature(gomacraft.utility.emicreate.EmiCreateFeatures.STOCK),
+                                feature(gomacraft.utility.emicreate.EmiCreateFeatures.ORDER)),
                         group("rftools", List.of(),
                                 feature(gomacraft.utility.emirft.EmiRftFeatures.STOCK,
                                         feature(gomacraft.utility.emirft.EmiRftFeatures.STOCK_QUERY)),
@@ -204,6 +208,7 @@ public final class SettingsLayout {
                                 feature(gomacraft.utility.emiars.EmiArsFeatures.ENGLISH_SEARCH),
                                 feature(gomacraft.utility.emiqio.EmiQioFeatures.ENGLISH_SEARCH),
                                 feature(gomacraft.utility.emiocc.EmiOccFeatures.ENGLISH_SEARCH),
+                                feature(gomacraft.utility.emicreate.EmiCreateFeatures.ENGLISH_SEARCH),
                                 feature(gomacraft.utility.emirft.EmiRftFeatures.ENGLISH_SEARCH),
                                 feature(SearchFeatures.NATURESCOMPASS_SEARCH,
                                         setting(CompassFilterSettings.NATURES)),
@@ -218,6 +223,7 @@ public final class SettingsLayout {
                                 feature(SearchFeatures.ARS_SEARCH_HISTORY),
                                 feature(SearchFeatures.QIO_SEARCH_HISTORY),
                                 feature(SearchFeatures.OCC_SEARCH_HISTORY),
+                                feature(SearchFeatures.CREATE_SEARCH_HISTORY),
                                 feature(SearchFeatures.RFT_SEARCH_HISTORY),
                                 group("history_rows", histories,
                                         setting(SearchHistorySettings.COLLAPSED_ROWS),
@@ -229,6 +235,7 @@ public final class SettingsLayout {
                         feature(SearchFeatures.ARS_SEARCH_KEY),
                         feature(SearchFeatures.QIO_SEARCH_KEY),
                         feature(SearchFeatures.OCC_SEARCH_KEY),
+                        feature(SearchFeatures.CREATE_SEARCH_KEY),
                         feature(SearchFeatures.RFT_SEARCH_KEY),
                         feature(SearchFeatures.AE2_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.RS_SEARCH_SYNC_TOGGLE),
@@ -236,6 +243,7 @@ public final class SettingsLayout {
                         feature(SearchFeatures.ARS_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.QIO_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.OCC_SEARCH_SYNC_TOGGLE),
+                        feature(SearchFeatures.CREATE_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.RFT_SEARCH_SYNC_TOGGLE),
                         feature(SearchFeatures.AE2_PATTERN_MOD_SEARCH),
                         feature(SearchFeatures.EXTENDEDAE_TERMINAL))),
