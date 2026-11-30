@@ -23,7 +23,7 @@ public final class EmiQioFeatures {
     public static final String CRAFT_HISTORY = "emi_qio_craft_history";
     /**
      * QIO の画面を閉じているときの在庫数の問い合わせ(サーバが答え、画面が問う)と、「作れるもの」の網の一覧(#93 の形)。
-     * サーバは Mekanism だけが要る。⚠ 答えるのは、その人が手か Curios の欄に持つ携帯の QIO が開いたら見せる周波数だけ。
+     * サーバは Mekanism だけが要る。⚠ 答えるのは、その人が持ち物か Curios の欄に持つ携帯の QIO が開いたら見せる周波数だけ。
      */
     public static final String STOCK_QUERY = "qio_stock_query";
 

@@ -58,7 +58,7 @@ public final class QioStockPayloads {
     }
 
     /**
-     * サーバ → 画面: 答え。{@code reachable} が偽なら、届く QIO が無い(携帯の QIO を手か Curios の欄に持っていない・周波数が
+     * サーバ → 画面: 答え。{@code reachable} が偽なら、届く QIO が無い(携帯の QIO を持ち物か Curios の欄に持っていない・周波数が
      * 無い・使えない)ので、画面は数を消す。
      */
     public record Reply(boolean reachable, List<Entry> entries) implements CustomPacketPayload {

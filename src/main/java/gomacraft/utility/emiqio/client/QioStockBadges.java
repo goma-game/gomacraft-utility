@@ -46,7 +46,7 @@ import org.joml.Matrix4f;
  * 増減は表を作り直す(写しが変わった印は {@code QIOItemViewerContainerStockMixin} が付ける。画面の大きさを変えると Mekanism は
  * 画面の写しを作り直すので、実体が替わっても作り直す)。品の比べ方は品と付加のデータ(Mekanism の {@code HashedItem} と同じ)。
  *
- * <p>QIO の画面を閉じている間は、手か Curios の欄に持つ携帯の QIO の周波数の数を、サーバへ問い合わせた答え
+ * <p>QIO の画面を閉じている間は、持ち物か Curios の欄に持つ携帯の QIO の周波数の数を、サーバへ問い合わせた答え
  * ({@link QioRemoteStock}。機能 {@code qio_stock_query})から引く。問い方・先読み・フレームの終わりに送る形は Refined Storage
  * の側と同じ。
  *

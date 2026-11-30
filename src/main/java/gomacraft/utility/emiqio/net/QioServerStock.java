@@ -27,7 +27,6 @@ import mekanism.common.lib.security.SecurityFrequency;
 import mekanism.common.registries.MekanismDataComponents;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
@@ -45,8 +44,8 @@ import org.slf4j.LoggerFactory;
  * サーバの側: QIO の画面を閉じている人の、携帯の QIO の在庫数の問い合わせに答える(#121)。Refined Storage の側
  * ({@code emirs.net.RsServerStock})と同じ形。
  *
- * <p>答えるのは、その人が<b>手(主の手・持ち替えの手)か Curios の欄</b>に持つ携帯の QIO が、開いたら見せる周波数だけ(携帯の
- * QIO を開ける場所。Curios の欄は mekanismcurios の {@code qio} の欄)。周波数の引き方は Mekanism が携帯の QIO を開くときと
+ * <p>答えるのは、その人が<b>持ち物(持ち替えの手を含む)か Curios の欄</b>に持つ携帯の QIO が、開いたら見せる周波数だけ
+ * (AE2・Refined Storage の無線の端末と同じ見方に揃えた —— 持ち主の決定。Curios の欄は mekanismcurios の {@code qio} の欄)。周波数の引き方は Mekanism が携帯の QIO を開くときと
  * 同じにし、⚠ 読むだけにする(Mekanism 10.7.19 の jar で確かめた):
  *
  * <ol>
@@ -173,7 +172,7 @@ public final class QioServerStock {
                 }
             };
 
-    /** その人が手か Curios の欄に持つ携帯の QIO が開いたら見せる周波数(同じ周波数は 1 回だけ)。 */
+    /** その人が持ち物か Curios の欄に持つ携帯の QIO が開いたら見せる周波数(同じ周波数は 1 回だけ)。 */
     static List<QIOFrequency> frequencies(ServerPlayer player) {
         Map<QIOFrequency, Boolean> seen = new IdentityHashMap<>();
         List<QIOFrequency> out = new ArrayList<>();
@@ -226,11 +225,12 @@ public final class QioServerStock {
         return frequency;
     }
 
-    /** 携帯の QIO を開ける場所: 主の手・持ち替えの手・Curios の欄。 */
+    /** 持ち物(持ち替えの手を含む)と Curios の欄(Refined Storage の側と同じ見方)。 */
     private static List<ItemStack> carried(ServerPlayer player) {
         List<ItemStack> stacks = new ArrayList<>();
-        stacks.add(player.getItemInHand(InteractionHand.MAIN_HAND));
-        stacks.add(player.getItemInHand(InteractionHand.OFF_HAND));
+        var inventory = player.getInventory();
+        stacks.addAll(inventory.items);
+        stacks.addAll(inventory.offhand);
         if (ModList.get().isLoaded("curios")) {
             stacks.addAll(CuriosStacks.of(player));
         }
