@@ -55,6 +55,18 @@ class NetworkListStateTest {
     }
 
     @Test
+    void ignoresTheTailOfAListWhoseHeadWasDropped() {
+        NetworkListState<String> s = new NetworkListState<>();
+        s.part(1, 11, true, map("a", 1));
+        s.clear();
+        // 頭を捨てた後に続きと締めが届いても、そろった一覧とは数えない(印が合うので送り直されなくなる)
+        s.part(1, 11, false, map("b", 2));
+        s.done(List.of(new Held(1, 11)), 0);
+        assertFalse(s.usable(0));
+        assertTrue(s.held().isEmpty(), "持っていないので、次の問いで送り直させる");
+    }
+
+    @Test
     void firstPartRestartsTheNetwork() {
         NetworkListState<String> s = new NetworkListState<>();
         s.part(1, 11, true, map("a", 1));

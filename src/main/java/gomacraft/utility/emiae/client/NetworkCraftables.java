@@ -251,16 +251,19 @@ public final class NetworkCraftables {
         if (!Settings.client().get(CraftablesSettings.WIRELESS)) {
             return fallBack(base);
         }
-        long now = System.currentTimeMillis();
-        // EMI の画面が開いている間だけここを通るので、問うのもその間だけ
-        Map<NetworkListChannel.ItemKey, Long> amounts = RemoteLists.counted(now);
         AbstractContainerScreen<?> screen = EmiApi.getHandledScreen();
-        if (amounts == null || screen == null) {
+        if (screen == null) {
             return fallBack(base);
         }
         List<EmiRecipeHandler<?>> handlers = List.copyOf(EmiRecipeFiller.getAllHandlers(screen));
         if (handlers.isEmpty()) {
-            // この画面では EMI も「作れるもの」を出さない
+            // この画面では EMI も「作れるもの」を出さない(サーバへも問わない)
+            return fallBack(base);
+        }
+        long now = System.currentTimeMillis();
+        // EMI の画面が開いている間だけここを通るので、問うのもその間だけ
+        Map<NetworkListChannel.ItemKey, Long> amounts = RemoteLists.counted(now);
+        if (amounts == null) {
             return fallBack(base);
         }
         if (base == null || !EmiReloadManager.isLoaded()) {
@@ -282,10 +285,18 @@ public final class NetworkCraftables {
         return current != null ? current : base;
     }
 
+    /**
+     * その画面の handler のどれかが扱うレシピか(別の糸で問う)。⚠ 他の Mod の handler が投げたら、扱わないと数える
+     * (投げ直すと機能ごと FAILED になり、端末を開いている間の分まで止まる)。
+     */
     private static boolean supported(List<EmiRecipeHandler<?>> handlers, EmiRecipe recipe) {
         for (EmiRecipeHandler<?> handler : handlers) {
-            if (handler.supportsRecipe(recipe)) {
-                return true;
+            try {
+                if (handler.supportsRecipe(recipe)) {
+                    return true;
+                }
+            } catch (RuntimeException e) {
+                // 次の handler へ
             }
         }
         return false;

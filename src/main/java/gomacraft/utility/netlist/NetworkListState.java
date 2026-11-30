@@ -83,12 +83,16 @@ public final class NetworkListState<K> {
     }
 
     /**
-     * 一覧の一部を受け取る。{@code first} で、その網の受け取りをやり直す。品の数が {@link #MAX_ENTRIES} を越えた分と、
-     * 網の数が {@link #MAX_NETWORKS} を越えた分は捨てる。
+     * 一覧の一部を受け取る。{@code first} で、その網の受け取りをやり直す。頭({@code first})を受け取っていない続きは
+     * 捨てる(途中で {@link #clear} した後の残りを、そろった一覧と取り違えない)。品の数が {@link #MAX_ENTRIES} を越えた
+     * 分と、網の数が {@link #MAX_NETWORKS} を越えた分は捨てる。
      */
     public void part(int network, long hash, boolean first, Map<K, Long> entries) {
         Network<K> p = pending.get(network);
-        if (first || p == null || p.hash() != hash) {
+        if (!first && (p == null || p.hash() != hash)) {
+            return;
+        }
+        if (first) {
             if (p == null && pending.size() >= MAX_NETWORKS) {
                 return;
             }

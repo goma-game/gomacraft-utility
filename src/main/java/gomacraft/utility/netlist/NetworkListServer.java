@@ -56,6 +56,7 @@ public final class NetworkListServer<N> {
     private final Map<N, Snapshot> snapshots = Collections.synchronizedMap(new WeakHashMap<>());
     private int nextId = 1;
     private boolean loggedTruncation;
+    private boolean loggedFailure;
 
     /** @param name ログに出す仕組みの名前 */
     public NetworkListServer(NetworkListChannel channel, String name) {
@@ -100,7 +101,18 @@ public final class NetworkListServer<N> {
                 break;
             }
             int id = id(network);
-            Snapshot snapshot = snapshot(network, now, contents, player.registryAccess());
+            Snapshot snapshot;
+            try {
+                snapshot = snapshot(network, now, contents, player.registryAccess());
+            } catch (RuntimeException e) {
+                // その網だけ飛ばす(アドオンの倉庫の作りの違いなど)。通信の機能ごと止めると、在庫の数まで消えるため
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("gomacraft_utility: {} の網の中身を読めないので、作れるものの判定に数えない(以後は書かない)",
+                            name, e);
+                }
+                continue;
+            }
             current.add(new NetworkListState.Held(id, snapshot.hash()));
             Long have = held.get(id);
             if (have != null && have == snapshot.hash()) {
@@ -161,7 +173,12 @@ public final class NetworkListServer<N> {
         try {
             split = ListParts.split(entries, e -> {
                 buf.clear();
-                NetworkListChannel.Entry.CODEC.encode(buf, e);
+                try {
+                    NetworkListChannel.Entry.CODEC.encode(buf, e);
+                } catch (RuntimeException ex) {
+                    // 書けない品(成分の作りの違うアドオンの品など)は送らない(大きすぎる品と同じ扱い)
+                    return Integer.MAX_VALUE;
+                }
                 return buf.writerIndex();
             });
         } finally {
