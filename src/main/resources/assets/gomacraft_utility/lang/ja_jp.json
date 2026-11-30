@@ -223,5 +223,13 @@
   "gomacraft_utility.chat_image.too_large": "画像が大きすぎて表示できません。",
   "gomacraft_utility.chat_image.failed": "画像を読み込めませんでした。",
   "gomacraft_utility.chat_image.open_browser": "ブラウザで開く",
-  "gomacraft_utility.chat_image.close": "閉じる"
+  "gomacraft_utility.chat_image.close": "閉じる",
+  "gomacraft_utility.settings.tab.qio_emi": "QIO・EMI",
+  "gomacraft_utility.feature.emi_qio_stock": "在庫の数",
+  "gomacraft_utility.feature.emi_qio_stock.tooltip": "Mekanism の QIO ダッシュボードか携帯の QIO を開いている間、その在庫の数を EMI に出します。",
+  "gomacraft_utility.feature.emi_qio_quick_take": "Alt + クリックで取り出す",
+  "gomacraft_utility.feature.emi_qio_quick_take.tooltip": "QIO の画面を開いている間、EMI の品を Alt + クリックすると、QIO から 1 スタック取り出します。",
+  "gomacraft_utility.feature.emi_qio_craft_history": "クラフト履歴に残す",
+  "gomacraft_utility.feature.emi_qio_craft_history.tooltip": "QIO の作業台の窓の出力を取ったとき、そのレシピを EMI のクラフト履歴に足します。",
+  "gomacraft_utility.qio_quick_take.not_stored": "%s は QIO に入っていません"
 }

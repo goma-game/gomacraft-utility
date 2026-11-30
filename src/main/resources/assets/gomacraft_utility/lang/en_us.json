@@ -223,5 +223,13 @@
   "gomacraft_utility.chat_image.too_large": "This image is too large to show.",
   "gomacraft_utility.chat_image.failed": "Could not load the image.",
   "gomacraft_utility.chat_image.open_browser": "Open in browser",
-  "gomacraft_utility.chat_image.close": "Close"
+  "gomacraft_utility.chat_image.close": "Close",
+  "gomacraft_utility.settings.tab.qio_emi": "QIO & EMI",
+  "gomacraft_utility.feature.emi_qio_stock": "Stock counts",
+  "gomacraft_utility.feature.emi_qio_stock.tooltip": "While a Mekanism QIO Dashboard or Portable QIO is open, shows its stock counts in EMI.",
+  "gomacraft_utility.feature.emi_qio_quick_take": "Alt + click to take",
+  "gomacraft_utility.feature.emi_qio_quick_take.tooltip": "While a QIO screen is open, Alt + click an EMI item to take a stack of it from the QIO.",
+  "gomacraft_utility.feature.emi_qio_craft_history": "Record crafting history",
+  "gomacraft_utility.feature.emi_qio_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you take the output of a QIO crafting window.",
+  "gomacraft_utility.qio_quick_take.not_stored": "%s is not in the QIO"
 }

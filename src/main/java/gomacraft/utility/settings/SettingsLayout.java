@@ -44,6 +44,7 @@ public final class SettingsLayout {
     public static final String ARS_EMI = "ars_emi";
     public static final String RS_EMI = "rs_emi";
     public static final String IT_EMI = "it_emi";
+    public static final String QIO_EMI = "qio_emi";
     public static final String SCREENSHOT = "screenshot";
     public static final String CHAT = "chat";
     public static final String TEXT = "text";
@@ -194,6 +195,10 @@ public final class SettingsLayout {
                                         feature(EmiItFeatures.GRID_CRAFT,
                                                 setting(ItQuickCraftSettings.GRID_ACTION)))),
                         feature(EmiItFeatures.CRAFT_HISTORY))),
+                new Tab(QIO_EMI, List.of(
+                        feature(gomacraft.utility.emiqio.EmiQioFeatures.STOCK),
+                        feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE),
+                        feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY))),
                 new Tab(SCREENSHOT, List.of(
                         feature(ScreenshotFeatures.SHARE,
                                 setting(ShareSettings.DEFAULT_TARGET),
