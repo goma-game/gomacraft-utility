@@ -8,11 +8,22 @@ import gomacraft.utility.emiae.net.ServerStock;
 import gomacraft.utility.emiae.net.StockPayloads;
 import gomacraft.utility.feature.FeatureState;
 import gomacraft.utility.feature.FeatureStatus;
+import gomacraft.utility.netlist.ListParts;
+import gomacraft.utility.netlist.NetworkListChannel;
+import gomacraft.utility.netlist.NetworkListServer;
+import gomacraft.utility.netlist.NetworkListState;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -66,4 +77,48 @@ public final class EmiAeGameTests {
         helper.assertTrue(ServerStock.reachableGrids(player).isEmpty(), "端末を持たない人に網が見つかった");
         helper.succeed();
     }
+
+    /**
+     * 大きな網(品の上限いっぱい)の一覧の作り置きの重さを測る(主の糸で走る)。1 回目は全部の品を書き出し、2 回目は品が 1 つ
+     * 変わっただけなので、その区画の品だけを書き出す。所要はログに書く(値は PR に写す。速さで落とすと CI が揺れるので、
+     * 書き出した品の数で区画ごとの作り直しを確かめる)。
+     */
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void networkListSnapshotOfALargeNetwork(GameTestHelper helper) {
+        List<Item> items = BuiltInRegistries.ITEM.stream().filter(i -> i != Items.AIR).toList();
+        int total = NetworkListState.MAX_ENTRIES;
+        List<NetworkListChannel.Entry> entries = new ArrayList<>(total);
+        for (int i = 0; i < total; i++) {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("n", i);
+            DataComponentPatch patch = DataComponentPatch.builder()
+                    .set(DataComponents.CUSTOM_DATA, CustomData.of(tag)).build();
+            entries.add(new NetworkListChannel.Entry(items.get(i % items.size()), patch, 1 + i % 20));
+        }
+        var registries = helper.getLevel().registryAccess();
+        long t0 = System.nanoTime();
+        NetworkListServer.Snapshot first = NetworkListServer.build(entries, registries, null, 0);
+        long t1 = System.nanoTime();
+        // 品を 1 つ足す(1 つの区画だけが変わる)
+        List<NetworkListChannel.Entry> changed = new ArrayList<>(entries.subList(1, total));
+        changed.add(new NetworkListChannel.Entry(items.get(0), DataComponentPatch.EMPTY, 3));
+        long t2 = System.nanoTime();
+        NetworkListServer.Snapshot second = NetworkListServer.build(changed, registries, first, 1);
+        long t3 = System.nanoTime();
+        LOGGER.info("gomacraft_utility selftest: network list snapshot of {} entries ({} kinds of item): full {} ms"
+                + " (encoded {}), one change {} ms (encoded {})", total, items.size(), (t1 - t0) / 1_000_000,
+                first.encoded(), (t3 - t2) / 1_000_000, second.encoded());
+        helper.assertFalse(first.truncated(), "上限ちょうどで打ち切った");
+        helper.assertTrue(first.encoded() == total, "1 回目は全部を書き出すはず: " + first.encoded());
+        helper.assertTrue(second.encoded() < total / 8,
+                "品が 1 つ変わっただけで多くの区画を書き出した: " + second.encoded());
+        int parts = 0;
+        for (var section : first.parts()) {
+            parts += section.size();
+        }
+        helper.assertTrue(parts >= ListParts.SECTIONS / 2, "区画に分かれていない: " + parts);
+        helper.succeed();
+    }
+
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
 }

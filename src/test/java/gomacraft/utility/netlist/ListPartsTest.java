@@ -19,41 +19,61 @@ class ListPartsTest {
     void splitsByByteBudget() {
         int size = 1000;
         int perPart = ListParts.PART_BUDGET_BYTES / size;
-        ListParts.Split<Integer> split = ListParts.split(sizes(perPart * 2 + 1, size), s -> s);
-        assertEquals(3, split.parts().size());
-        assertEquals(perPart, split.parts().get(0).size());
-        assertEquals(1, split.parts().get(2).size());
-        assertFalse(split.truncated());
-        for (List<Integer> part : split.parts()) {
+        List<List<Integer>> parts = ListParts.split(sizes(perPart * 2 + 1, size), s -> s);
+        assertEquals(3, parts.size());
+        assertEquals(perPart, parts.get(0).size());
+        assertEquals(1, parts.get(2).size());
+        for (List<Integer> part : parts) {
             assertTrue(part.stream().mapToInt(Integer::intValue).sum() <= ListParts.PART_BUDGET_BYTES);
         }
     }
 
     @Test
     void splitsByEntryCount() {
-        ListParts.Split<Integer> split = ListParts.split(sizes(ListParts.MAX_PART_ENTRIES + 1, 1), s -> s);
-        assertEquals(2, split.parts().size());
-        assertEquals(ListParts.MAX_PART_ENTRIES, split.parts().get(0).size());
+        List<List<Integer>> parts = ListParts.split(sizes(ListParts.MAX_PART_ENTRIES + 1, 1), s -> s);
+        assertEquals(2, parts.size());
+        assertEquals(ListParts.MAX_PART_ENTRIES, parts.get(0).size());
     }
 
     @Test
-    void skipsTooBigEntries() {
-        List<Integer> entries = List.of(10, ListParts.ENTRY_LIMIT_BYTES + 1, 20);
-        ListParts.Split<Integer> split = ListParts.split(entries, s -> s);
-        assertEquals(List.of(List.of(10, 20)), split.parts());
-        assertFalse(split.truncated(), "大きすぎる品を飛ばすのは打ち切りではない");
+    void skipsTooBigAndUnwritableEntries() {
+        List<Integer> entries = List.of(10, ListParts.ENTRY_LIMIT_BYTES + 1, Integer.MAX_VALUE, 20);
+        assertEquals(List.of(List.of(10, 20)), ListParts.split(entries, s -> s));
+    }
+
+    @Test
+    void emptySectionHasNoParts() {
+        assertTrue(ListParts.split(List.<Integer>of(), s -> s).isEmpty());
+    }
+
+    @Test
+    void sectionsAreHashedSeparately() {
+        // 品 = 区画の番号として使う(区画は品の番号で決まる)
+        List<Integer> before = new ArrayList<>(List.of(0, 1, 2, 65));
+        List<Integer> after = new ArrayList<>(before);
+        after.add(3);
+        ListParts.Sections<Integer> a = ListParts.sections(before, i -> i, i -> i);
+        ListParts.Sections<Integer> b = ListParts.sections(after, i -> i, i -> i);
+        assertEquals(List.of(1, 65), a.entries().get(1), "区画は番号の余りで決まる");
+        for (int s = 0; s < ListParts.SECTIONS; s++) {
+            if (s == 3) {
+                assertNotEquals(a.hashes()[s], b.hashes()[s], "品の現れた区画だけ印が変わる");
+            } else {
+                assertEquals(a.hashes()[s], b.hashes()[s]);
+            }
+        }
+        assertEquals(ListParts.EMPTY, a.hashes()[3], "品の無い区画");
+        for (long h : b.hashes()) {
+            assertNotEquals(ListParts.MISSING, h, "サーバの印は「持っていない」の値にならない");
+        }
+        assertFalse(b.truncated());
     }
 
     @Test
     void truncatesAtTheNetworkLimit() {
-        ListParts.Split<Integer> split = ListParts.split(sizes(NetworkListState.MAX_ENTRIES + 5, 1), s -> s);
-        assertTrue(split.truncated());
-        assertEquals(NetworkListState.MAX_ENTRIES, split.parts().stream().mapToInt(List::size).sum());
-    }
-
-    @Test
-    void emptyListHasNoParts() {
-        assertTrue(ListParts.split(List.<Integer>of(), s -> s).parts().isEmpty());
+        ListParts.Sections<Integer> s = ListParts.sections(sizes(NetworkListState.MAX_ENTRIES + 5, 1), i -> i, i -> i);
+        assertTrue(s.truncated());
+        assertEquals(NetworkListState.MAX_ENTRIES, s.entries().stream().mapToInt(List::size).sum());
     }
 
     @Test

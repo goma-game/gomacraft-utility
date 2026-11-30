@@ -18,8 +18,8 @@ import net.minecraft.world.item.Item;
  *
  * <ul>
  *   <li>{@link Query}(画面 → サーバ): 一覧を求める。今持っている網とその印を添える。</li>
- *   <li>{@link Part}(サーバ → 画面): 中身の変わった網の一覧の一部({@link ListParts} で分ける)。</li>
- *   <li>{@link Done}(サーバ → 画面): 締め。今つながる網と、その中身の印(空なら、つながる網が無い)。</li>
+ *   <li>{@link Part}(サーバ → 画面): 中身の変わった区画の一覧の一部({@link ListParts} で分ける)。</li>
+ *   <li>{@link Done}(サーバ → 画面): 締め。今つながる網と、その区画ごとの印(空なら、つながる網が無い)。</li>
  * </ul>
  *
  * <p>⚠ payload は全部 optional で登録し、送る前に相手の channel を確かめる(この Mod の無い相手もいる)。
@@ -40,7 +40,7 @@ public final class NetworkListChannel {
 
     private static final StreamCodec<RegistryFriendlyByteBuf, NetworkListState.Held> HELD = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, NetworkListState.Held::network,
-            ByteBufCodecs.VAR_LONG, NetworkListState.Held::hash,
+            ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(ListParts.SECTIONS)), NetworkListState.Held::sections,
             NetworkListState.Held::new);
     /** 網の数の上限の 2 倍まで読む(越えた分は {@link NetworkListState} が捨てる)。 */
     private static final StreamCodec<RegistryFriendlyByteBuf, List<NetworkListState.Held>> HELD_LIST =
@@ -49,7 +49,7 @@ public final class NetworkListChannel {
     public record Query(Type<Query> type, List<NetworkListState.Held> held) implements CustomPacketPayload {
     }
 
-    public record Part(Type<Part> type, int network, long hash, boolean first, List<Entry> entries)
+    public record Part(Type<Part> type, int network, int section, long hash, boolean first, List<Entry> entries)
             implements CustomPacketPayload {
     }
 
@@ -74,10 +74,11 @@ public final class NetworkListChannel {
         queryCodec = HELD_LIST.map(held -> new Query(query, held), Query::held);
         partCodec = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Part::network,
+                ByteBufCodecs.VAR_INT, Part::section,
                 ByteBufCodecs.VAR_LONG, Part::hash,
                 ByteBufCodecs.BOOL, Part::first,
                 Entry.CODEC.apply(ByteBufCodecs.list(ListParts.MAX_PART_ENTRIES)), Part::entries,
-                (network, hash, first, entries) -> new Part(part, network, hash, first, entries));
+                (network, section, hash, first, entries) -> new Part(part, network, section, hash, first, entries));
         doneCodec = HELD_LIST.map(networks -> new Done(done, networks), Done::networks);
     }
 }

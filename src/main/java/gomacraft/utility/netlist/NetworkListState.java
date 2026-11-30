@@ -1,7 +1,7 @@
 package gomacraft.utility.netlist;
 
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,9 +11,10 @@ import java.util.Map;
  * 画面の側: 1 つの仕組み(AE2 か Refined Storage)について、サーバから受け取ったネットワークごとの在庫の一覧(Minecraft に
  * 依らない。試験はここを見る)。
  *
- * <p>受け取り方: 画面が問う({@link #due} → {@link #sent})と、サーバは中身が変わった網の一覧を分けて送り
- * ({@link #part})、最後に「今つながる網と、その中身の印」を送る({@link #done})。{@code done} で、そろった網だけを
- * 入れ替える(途中までしか届かなかった網は使わない)。中身の変わらない網は、画面が持つ印をサーバが見て、送り直さない。
+ * <p>受け取り方: 画面が問う({@link #due} → {@link #sent})と、サーバは中身が変わった区画({@link ListParts#SECTIONS})の
+ * 一覧を分けて送り({@link #part})、最後に「今つながる網と、その区画ごとの印」を送る({@link #done})。{@code done} で、
+ * そろった区画だけを入れ替える(途中までしか届かなかった区画は使わず、持っていないと次の問いで名乗る)。中身の変わらない
+ * 区画は、画面が持つ印をサーバが見て、送り直さない。
  *
  * <p>捨てる条件:
  * <ul>
@@ -21,8 +22,8 @@ import java.util.Map;
  *   <li>網がつながらなくなった({@code done} に載らない): その網だけ。</li>
  *   <li>問いに返事が来ないまま {@link #REPLY_TIMEOUT_MS} を過ぎた(サーバの答える機能が止まった・間隔の下限で捨てられ
  *       続ける): 全部。</li>
- *   <li>最後の答えから {@link #MAX_AGE_MS} を過ぎた(EMI の画面を長く閉じていた): 使わない。画面を開き直すと、すぐ問い
- *       直す。</li>
+ *   <li>最後の答えから {@link #MAX_AGE_MS} を過ぎた(EMI の画面を長く閉じていた): 使わない(印は持ち続け、画面を開き直すと
+ *       すぐ問い直す。中身が同じなら送り直させない)。</li>
  *   <li>つながり直し・機能を切った: 呼び手が {@link #clear} を呼ぶ。</li>
  * </ul>
  *
@@ -35,20 +36,28 @@ public final class NetworkListState<K> {
     public static final long REPLY_TIMEOUT_MS = 11_000;
     /** 最後の答えからこれを過ぎた一覧は使わない。 */
     public static final long MAX_AGE_MS = 60_000;
-    /** 1 つの網で受け取る品の上限(サーバの上限と同じ。越えた分は捨てる)。 */
+    /** 1 つの網の品の上限(サーバの上限。画面は区画ごとにこれで抑える)。 */
     public static final int MAX_ENTRIES = 32_768;
     /** 受け取る網の数の上限(サーバの上限と同じ)。 */
     public static final int MAX_NETWORKS = 8;
 
-    /** 網の番号と、その中身の印。 */
-    public record Held(int network, long hash) {
+    /**
+     * 網の番号と、その区画ごとの印({@link ListParts#SECTIONS} 個。品の無い区画は {@link ListParts#EMPTY}、画面が持って
+     * いない区画は {@link ListParts#MISSING})。
+     */
+    public record Held(int network, List<Long> sections) {
     }
 
-    private record Network<K>(long hash, Map<K, Long> amounts) {
+    private record Section<K>(long hash, Map<K, Long> amounts) {
+    }
+
+    /** 1 つの網: 区画ごとの印と中身(品の無い区画・持っていない区画は中身が null)。 */
+    private record Network<K>(long[] hashes, List<Section<K>> sections) {
     }
 
     private final Map<Integer, Network<K>> networks = new LinkedHashMap<>();
-    private final Map<Integer, Network<K>> pending = new HashMap<>();
+    /** 受け取り中の区画(網の番号 × 区画の数 + 区画 → 中身)。 */
+    private final Map<Long, Section<K>> pending = new HashMap<>();
     private long lastSent = Long.MIN_VALUE / 2;
     private long lastDone = Long.MIN_VALUE / 2;
     /** 最後の答えの後に初めて問うた時刻(返事を待っていなければ null)。 */
@@ -73,31 +82,43 @@ public final class NetworkListState<K> {
         }
     }
 
-    /** 問いに添える、今持っている網とその印(中身の変わらない網を送り直させないため)。 */
+    /** 問いに添える、今持っている網と区画ごとの印(中身の変わらない区画を送り直させないため)。 */
     public List<Held> held() {
         List<Held> out = new ArrayList<>(networks.size());
         for (Map.Entry<Integer, Network<K>> e : networks.entrySet()) {
-            out.add(new Held(e.getKey(), e.getValue().hash()));
+            List<Long> hashes = new ArrayList<>(ListParts.SECTIONS);
+            for (long h : e.getValue().hashes()) {
+                hashes.add(h);
+            }
+            out.add(new Held(e.getKey(), hashes));
         }
         return out;
     }
 
+    private static long slot(int network, int section) {
+        return (long) network * ListParts.SECTIONS + section;
+    }
+
     /**
-     * 一覧の一部を受け取る。{@code first} で、その網の受け取りをやり直す。頭({@code first})を受け取っていない続きは
+     * 一覧の一部を受け取る。{@code first} で、その区画の受け取りをやり直す。頭({@code first})を受け取っていない続きは
      * 捨てる(途中で {@link #clear} した後の残りを、そろった一覧と取り違えない)。品の数が {@link #MAX_ENTRIES} を越えた
      * 分と、網の数が {@link #MAX_NETWORKS} を越えた分は捨てる。
      */
-    public void part(int network, long hash, boolean first, Map<K, Long> entries) {
-        Network<K> p = pending.get(network);
+    public void part(int network, int section, long hash, boolean first, Map<K, Long> entries) {
+        if (section < 0 || section >= ListParts.SECTIONS) {
+            return;
+        }
+        long slot = slot(network, section);
+        Section<K> p = pending.get(slot);
         if (!first && (p == null || p.hash() != hash)) {
             return;
         }
         if (first) {
-            if (p == null && pending.size() >= MAX_NETWORKS) {
+            if (p == null && pending.size() >= MAX_NETWORKS * ListParts.SECTIONS) {
                 return;
             }
-            p = new Network<>(hash, new HashMap<>());
-            pending.put(network, p);
+            p = new Section<>(hash, new HashMap<>());
+            pending.put(slot, p);
         }
         for (Map.Entry<K, Long> e : entries.entrySet()) {
             if (p.amounts().size() >= MAX_ENTRIES && !p.amounts().containsKey(e.getKey())) {
@@ -108,8 +129,9 @@ public final class NetworkListState<K> {
     }
 
     /**
-     * 答えの締め。{@code current} は今つながる網とその中身の印(空なら、つながる網が無い)。載った網のうち、
-     * 受け取りがそろった({@link #part} の印が合う)網と、前から同じ印で持っている網だけを残す。
+     * 答えの締め。{@code current} は今つながる網と区画ごとの印(空なら、つながる網が無い)。区画ごとに、受け取りがそろった
+     * ({@link #part} の印が合う)区画と、前から同じ印で持っている区画だけを残す。そろわなかった区画は持っていない
+     * ({@link ListParts#MISSING})と記し、次の問いで送り直させる。
      *
      * @return 数える中身が変わったか
      */
@@ -119,19 +141,36 @@ public final class NetworkListState<K> {
             if (next.size() >= MAX_NETWORKS) {
                 break;
             }
-            Network<K> p = pending.get(h.network());
-            Network<K> have = networks.get(h.network());
-            if (p != null && p.hash() == h.hash()) {
-                next.put(h.network(), p);
-            } else if (have != null && have.hash() == h.hash()) {
-                next.put(h.network(), have);
+            if (h.sections().size() != ListParts.SECTIONS) {
+                continue;
             }
-            // どちらでもない: 途中までしか届かなかった。次の問いで送り直させる(持っていないので印を添えない)
+            Network<K> have = networks.get(h.network());
+            long[] hashes = new long[ListParts.SECTIONS];
+            List<Section<K>> sections = new ArrayList<>(ListParts.SECTIONS);
+            for (int s = 0; s < ListParts.SECTIONS; s++) {
+                long hash = h.sections().get(s);
+                Section<K> p = pending.get(slot(h.network(), s));
+                Section<K> old = have == null ? null : have.sections().get(s);
+                if (hash == ListParts.EMPTY) {
+                    hashes[s] = ListParts.EMPTY;
+                    sections.add(null);
+                } else if (p != null && p.hash() == hash) {
+                    hashes[s] = hash;
+                    sections.add(p);
+                } else if (old != null && old.hash() == hash) {
+                    hashes[s] = hash;
+                    sections.add(old);
+                } else {
+                    hashes[s] = ListParts.MISSING;
+                    sections.add(null);
+                }
+            }
+            next.put(h.network(), new Network<>(hashes, sections));
         }
         pending.clear();
         lastDone = now;
         awaitingSince = null;
-        boolean changed = !sameNetworks(next);
+        boolean changed = !sameContents(next);
         networks.clear();
         networks.putAll(next);
         if (changed) {
@@ -140,12 +179,18 @@ public final class NetworkListState<K> {
         return changed;
     }
 
-    private boolean sameNetworks(Map<Integer, Network<K>> next) {
-        if (next.size() != networks.size()) {
+    private boolean sameContents(Map<Integer, Network<K>> next) {
+        if (!next.keySet().equals(networks.keySet())) {
             return false;
         }
         for (Map.Entry<Integer, Network<K>> e : next.entrySet()) {
-            if (networks.get(e.getKey()) != e.getValue()) {
+            Network<K> old = networks.get(e.getKey());
+            for (int s = 0; s < ListParts.SECTIONS; s++) {
+                if (old.sections().get(s) != e.getValue().sections().get(s)) {
+                    return false;
+                }
+            }
+            if (!Arrays.equals(old.hashes(), e.getValue().hashes())) {
                 return false;
             }
         }
@@ -167,11 +212,17 @@ public final class NetworkListState<K> {
         return !networks.isEmpty() && now - lastDone < MAX_AGE_MS && now >= lastDone;
     }
 
-    /** 数える網の中身(順は受け取った順)。 */
-    public Collection<Map<K, Long>> networks() {
+    /** 数える網の中身(網ごとに区画を合わせた表。順は受け取った順)。 */
+    public List<Map<K, Long>> networks() {
         List<Map<K, Long>> out = new ArrayList<>(networks.size());
         for (Network<K> n : networks.values()) {
-            out.add(n.amounts());
+            Map<K, Long> merged = new HashMap<>();
+            for (Section<K> s : n.sections()) {
+                if (s != null) {
+                    merged.putAll(s.amounts());
+                }
+            }
+            out.add(merged);
         }
         return out;
     }

@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -159,6 +160,11 @@ public final class NetworkCraftables {
     private static int generation;
     private static boolean computing;
     private static final AtomicReference<Result> READY = new AtomicReference<>();
+    /**
+     * 別の糸が仕事を持っているか(積んでから終わるまで)。⚠ {@link #computing} は {@link #reset} で戻るので、それだけを
+     * 見ると、捨てた答えの計算が走っている間に次を積み、列が伸びる。列には 1 本までしか積まない。
+     */
+    private static final AtomicBoolean WORKER_BUSY = new AtomicBoolean();
 
     private NetworkCraftables() {
     }
@@ -173,6 +179,7 @@ public final class NetworkCraftables {
         // 止めた・動かし直した: 作っておいたものを捨て、EMI に作り直させる(止めたなら元の手持ちで)
         Features.registry().onActiveChange(EmiAeFeatures.CRAFTABLES, active -> {
             reset();
+            RemoteLists.clear();
             EmiScreenManager.lastPlayerInventory = null;
         });
     }
@@ -235,7 +242,7 @@ public final class NetworkCraftables {
         long now = System.currentTimeMillis();
         publishReady(now);
         boolean baseChanged = lastBase == null || !base.isEqual(lastBase);
-        if (!computing && (baseChanged || now - checkedAt >= CHECK_INTERVAL_MS)) {
+        if (!computing && !WORKER_BUSY.get() && (baseChanged || now - checkedAt >= CHECK_INTERVAL_MS)) {
             checkedAt = now;
             Map<AEKey, Long> amounts = amounts(clientRepo);
             if (amounts != null) {
@@ -260,29 +267,86 @@ public final class NetworkCraftables {
             // この画面では EMI も「作れるもの」を出さない(サーバへも問わない)
             return fallBack(base);
         }
+        if (exposesNetwork(handlers.get(0))) {
+            // EMI の手持ちを作る handler が、もう網の中身を足している(二重に数えない)
+            return fallBack(base);
+        }
         long now = System.currentTimeMillis();
         // EMI の画面が開いている間だけここを通るので、問うのもその間だけ
         Map<NetworkListChannel.ItemKey, Long> amounts = RemoteLists.counted(now);
         if (amounts == null) {
             return fallBack(base);
         }
+        // ⚠ handler の実体では比べない。EMI は handler の登録の無い画面(作る欄だけを持つ画面)で、引くたびに新しい
+        // handler を作る(EMI 1.1.24 の CoercedRecipeHandler。equals を持たない)ので、実体で比べると毎回作り直しになる
+        RemoteSource remote = new RemoteSource(screen.getMenu(), handlerClasses(handlers));
         if (base == null || !EmiReloadManager.isLoaded()) {
-            return current != null && handlers.equals(source) ? current : base;
+            return current != null && remote.equals(source) ? current : base;
         }
-        if (!handlers.equals(source) || (current != null && currentManager != EmiApi.getRecipeManager())) {
-            // 判定の線が替わった(handler の違う画面へ移った)・数え方の元が替わった・EMI が読み直した
+        if (!remote.equals(source) || (current != null && currentManager != EmiApi.getRecipeManager())) {
+            // 判定の線が替わった(別の画面へ移った)・数え方の元が替わった・EMI が読み直した
             reset();
-            source = handlers;
+            source = remote;
         }
         publishReady(now);
         boolean baseChanged = lastBase == null || !base.isEqual(lastBase);
-        if (!computing && (baseChanged || amounts != lastRemote)) {
+        // 作れるレシピの組が同じで渡し直しを見送った後(lastAmounts が null)は、間隔が来たら数だけを渡し直す
+        boolean amountsDue = lastAmounts == null && now - publishedAt >= AMOUNT_REFRESH_MS;
+        if (!computing && !WORKER_BUSY.get() && (baseChanged || amounts != lastRemote || amountsDue)) {
             lastRemote = amounts;
             consider(base, baseChanged, now, amounts,
                     (key, amount) -> EmiStack.of(key.item(), key.components(), amount),
                     recipe -> supported(handlers, recipe));
         }
         return current != null ? current : base;
+    }
+
+    /** 網の一覧から数えるときの数え方の元: 画面のメニューと、その handler の種類。 */
+    private record RemoteSource(Object menu, List<Class<?>> handlerClasses) {
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof RemoteSource other && other.menu == menu && other.handlerClasses.equals(handlerClasses);
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(menu) * 31 + handlerClasses.hashCode();
+        }
+    }
+
+    private static List<Class<?>> handlerClasses(List<EmiRecipeHandler<?>> handlers) {
+        List<Class<?>> out = new ArrayList<>(handlers.size());
+        for (EmiRecipeHandler<?> h : handlers) {
+            out.add(h.getClass());
+        }
+        return out;
+    }
+
+    /**
+     * EMI の手持ちを作る handler(EMI は画面の最初の handler の {@code getInventory} で手持ちを作る)が、もう網の中身を
+     * 足しているか。
+     *
+     * <ul>
+     *   <li>AE2: {@code appeng.integration.modules.emi.AbstractRecipeHandler}(クラフト端末・パターンの端末)は、AE2 の設定
+     *       {@code exposeNetworkInventoryToEmi} が入のとき、網の中身を手持ちに足す(AE2 19.2.18 の jar で確かめた)。</li>
+     *   <li>Refined Storage: EMI の連携の Mod の {@code CraftingGridEmiRecipeHandler}(作業台の格子)は、設定に依らず
+     *       格子の網の中身を手持ちに足す(refinedstorage-emi-integration v1.0.0 の source で確かめた。パターンの格子の
+     *       handler は足さない)。</li>
+     * </ul>
+     *
+     * <p>どちらも包みの外から見えないクラスなので、名前で見る(当てる先の Mod を組み立てに入れずに済む)。
+     */
+    static boolean exposesNetwork(EmiRecipeHandler<?> handler) {
+        for (Class<?> c = handler.getClass(); c != null; c = c.getSuperclass()) {
+            String name = c.getName();
+            if (name.equals("appeng.integration.modules.emi.AbstractRecipeHandler")) {
+                return AEConfig.instance().isExposeNetworkInventoryToEmi();
+            }
+            if (name.equals("com.refinedmods.refinedstorage.emi.common.CraftingGridEmiRecipeHandler")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -357,6 +421,7 @@ public final class NetworkCraftables {
         // 実体は画面の糸で作る(constructor が画面を読む)。別の糸は空の表に足すだけ
         NetworkInventory inventory = new NetworkInventory();
         computing = true;
+        WORKER_BUSY.set(true);
         WORKER.execute(() -> {
             try {
                 for (EmiStack stack : baseStacks) {
@@ -371,6 +436,8 @@ public final class NetworkCraftables {
                 READY.set(new Result(gen, manager, inventory, craftableRecipes(manager, inventory, line), null));
             } catch (Throwable t) {
                 READY.set(new Result(gen, manager, null, null, t));
+            } finally {
+                WORKER_BUSY.set(false);
             }
         });
     }

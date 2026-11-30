@@ -50,7 +50,7 @@ public final class NetworkListSources {
         }));
         registrar.playToClient(channel.part, channel.partCodec,
                 (part, context) -> Features.guard(feature, () -> source.state().part(
-                        part.network(), part.hash(), part.first(), amounts(part.entries()))));
+                        part.network(), part.section(), part.hash(), part.first(), amounts(part.entries()))));
         registrar.playToClient(channel.done, channel.doneCodec,
                 (done, context) -> Features.guard(feature,
                         () -> source.state().done(done.networks(), System.currentTimeMillis())));

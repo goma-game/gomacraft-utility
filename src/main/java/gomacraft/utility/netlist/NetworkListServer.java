@@ -31,8 +31,9 @@ import org.slf4j.LoggerFactory;
  *   <li>網の中身は、網ごとに {@link #SNAPSHOT_MS} の間は作り置きを使い回す(同じ網を見る人が何人いても、集計を引いて一覧を
  *       作るのは 1 回)。AE2 は集計を引いたときに作り直すことがあり、そのときの重さは端末を開いている人の 1 tick 分と同じ
  *       程度({@code ServerStock} の注記)。</li>
- *   <li>中身の変わらない網は送り直さない(画面が添えた印と比べる)。数は {@link NetworkLists#CAP} で頭打ちにしてから印を
- *       作るので、在庫の数が頭打ちの線の上で動いても、送り直さない。</li>
+ *   <li>網は区画({@link ListParts#SECTIONS})に分けて印を作り、作り置きを作り直すときも、印の変わらない区画は前の分け方を
+ *       使い回す(送る大きさを測るための書き出しは、変わった区画の品だけ)。画面へも、画面が持つ印と違う区画だけを送る。
+ *       数は {@link NetworkLists#CAP} で頭打ちにしてから印を作るので、在庫の数が頭打ちの線の上で動いても送り直さない。</li>
  * </ul>
  *
  * @param <N> 網(AE2 の {@code IGrid}、Refined Storage の {@code Network})。同じ網は同じ実体で渡す
@@ -45,7 +46,13 @@ public final class NetworkListServer<N> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("gomacraft_utility");
 
-    private record Snapshot(long at, long hash, List<List<NetworkListChannel.Entry>> parts) {
+    /**
+     * 網の中身の作り置き。区画ごとの印と、送る分け方。
+     *
+     * @param encoded 作るときに送る大きさを測った(書き出した)品の数(測りの試験が読む)
+     */
+    public record Snapshot(long at, long[] hashes, List<List<List<NetworkListChannel.Entry>>> parts, boolean truncated,
+            int encoded) {
     }
 
     private final NetworkListChannel channel;
@@ -91,9 +98,9 @@ public final class NetworkListServer<N> {
         if (!player.connection.hasChannel(channel.part) || !player.connection.hasChannel(channel.done)) {
             return;
         }
-        Map<Integer, Long> held = new HashMap<>();
+        Map<Integer, List<Long>> held = new HashMap<>();
         for (NetworkListState.Held h : query.held()) {
-            held.put(h.network(), h.hash());
+            held.put(h.network(), h.sections());
         }
         List<NetworkListState.Held> current = new ArrayList<>();
         for (N network : distinct(networks.apply(player))) {
@@ -113,21 +120,27 @@ public final class NetworkListServer<N> {
                 }
                 continue;
             }
-            current.add(new NetworkListState.Held(id, snapshot.hash()));
-            Long have = held.get(id);
-            if (have != null && have == snapshot.hash()) {
-                continue;
+            List<Long> have = held.get(id);
+            List<Long> hashes = new ArrayList<>(ListParts.SECTIONS);
+            for (int s = 0; s < ListParts.SECTIONS; s++) {
+                long hash = snapshot.hashes()[s];
+                hashes.add(hash);
+                boolean same = have != null && have.size() == ListParts.SECTIONS && have.get(s) == hash;
+                if (same || hash == ListParts.EMPTY) {
+                    continue;
+                }
+                List<List<NetworkListChannel.Entry>> parts = snapshot.parts().get(s);
+                if (parts.isEmpty()) {
+                    // 品が全部送れない大きさだった区画も「受け取りがそろった」と分かるように 1 つ送る
+                    PacketDistributor.sendToPlayer(player,
+                            new NetworkListChannel.Part(channel.part, id, s, hash, true, List.of()));
+                }
+                for (int i = 0; i < parts.size(); i++) {
+                    PacketDistributor.sendToPlayer(player,
+                            new NetworkListChannel.Part(channel.part, id, s, hash, i == 0, parts.get(i)));
+                }
             }
-            List<List<NetworkListChannel.Entry>> parts = snapshot.parts();
-            if (parts.isEmpty()) {
-                // 空の網も「受け取りがそろった」と分かるように 1 つ送る
-                PacketDistributor.sendToPlayer(player,
-                        new NetworkListChannel.Part(channel.part, id, snapshot.hash(), true, List.of()));
-            }
-            for (int i = 0; i < parts.size(); i++) {
-                PacketDistributor.sendToPlayer(player,
-                        new NetworkListChannel.Part(channel.part, id, snapshot.hash(), i == 0, parts.get(i)));
-            }
+            current.add(new NetworkListState.Held(id, hashes));
         }
         PacketDistributor.sendToPlayer(player, new NetworkListChannel.Done(channel.done, current));
     }
@@ -161,40 +174,58 @@ public final class NetworkListServer<N> {
         if (s != null && now - s.at() < SNAPSHOT_MS && now >= s.at()) {
             return s;
         }
+        Snapshot made = build(contents.apply(network), registries, s, now);
+        if (made.truncated() && !loggedTruncation) {
+            loggedTruncation = true;
+            LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を数えない(以後は書かない)",
+                    name, NetworkListState.MAX_ENTRIES);
+        }
+        snapshots.put(network, made);
+        return made;
+    }
+
+    /**
+     * 網の中身から作り置きを作る(自己検査が重さを測るためにも呼ぶ)。{@code previous} と印の同じ区画は、前の分け方を
+     * 使い回す(書き出さない)。
+     */
+    public static Snapshot build(Iterable<NetworkListChannel.Entry> contents, RegistryAccess registries,
+            Snapshot previous, long now) {
         List<NetworkListChannel.Entry> entries = new ArrayList<>();
-        for (NetworkListChannel.Entry e : contents.apply(network)) {
+        for (NetworkListChannel.Entry e : contents) {
             if (e.amount() > 0) {
                 entries.add(e.amount() > NetworkLists.CAP
                         ? new NetworkListChannel.Entry(e.item(), e.components(), (int) NetworkLists.CAP) : e);
             }
         }
+        ListParts.Sections<NetworkListChannel.Entry> sections = ListParts.sections(entries,
+                e -> BuiltInRegistries.ITEM.getId(e.item()),
+                e -> ((long) BuiltInRegistries.ITEM.getId(e.item()) << 32) ^ e.components().hashCode() * 31L ^ e.amount());
+        List<List<List<NetworkListChannel.Entry>>> parts = new ArrayList<>(ListParts.SECTIONS);
+        int encoded = 0;
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
-        ListParts.Split<NetworkListChannel.Entry> split;
         try {
-            split = ListParts.split(entries, e -> {
-                buf.clear();
-                try {
-                    NetworkListChannel.Entry.CODEC.encode(buf, e);
-                } catch (RuntimeException ex) {
-                    // 書けない品(成分の作りの違うアドオンの品など)は送らない(大きすぎる品と同じ扱い)
-                    return Integer.MAX_VALUE;
+            for (int s = 0; s < ListParts.SECTIONS; s++) {
+                long hash = sections.hashes()[s];
+                if (previous != null && previous.hashes()[s] == hash) {
+                    parts.add(previous.parts().get(s));
+                    continue;
                 }
-                return buf.writerIndex();
-            });
+                List<NetworkListChannel.Entry> section = sections.entries().get(s);
+                encoded += section.size();
+                parts.add(ListParts.split(section, e -> {
+                    buf.clear();
+                    try {
+                        NetworkListChannel.Entry.CODEC.encode(buf, e);
+                    } catch (RuntimeException ex) {
+                        // 書けない品(成分の作りの違うアドオンの品など)は送らない(大きすぎる品と同じ扱い)
+                        return Integer.MAX_VALUE;
+                    }
+                    return buf.writerIndex();
+                }));
+            }
         } finally {
             buf.release();
         }
-        if (split.truncated() && !loggedTruncation) {
-            loggedTruncation = true;
-            LOGGER.warn("gomacraft_utility: {} の網の品が {} を越えたので、作れるものの判定には越えた分を数えない(以後は書かない)",
-                    name, NetworkListState.MAX_ENTRIES);
-        }
-        List<NetworkListChannel.Entry> sent = new ArrayList<>();
-        split.parts().forEach(sent::addAll);
-        long hash = ListParts.hash(sent, e -> ((long) BuiltInRegistries.ITEM.getId(e.item()) << 32)
-                ^ e.components().hashCode() * 31L ^ e.amount());
-        Snapshot made = new Snapshot(now, hash, split.parts());
-        snapshots.put(network, made);
-        return made;
+        return new Snapshot(now, sections.hashes(), parts, sections.truncated(), encoded);
     }
 }
