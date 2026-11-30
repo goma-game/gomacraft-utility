@@ -136,7 +136,8 @@ class SettingsLangTest {
             for (String key : List.of("gomacraft_utility.settings.group.status", "gomacraft_utility.settings.restart",
                     "gomacraft_utility.settings.undo", "gomacraft_utility.settings.reset",
                     "gomacraft_utility.settings.search", "gomacraft_utility.settings.unavailable",
-                    "gomacraft_utility.settings.failed", "gomacraft_utility.settings.suspended")) {
+                    "gomacraft_utility.settings.failed", "gomacraft_utility.settings.suspended",
+                    "gomacraft_utility.settings.changed")) {
                 if (!json.has(key)) {
                     problems.add(name + ": 画面の語の訳が無い: " + key);
                 }

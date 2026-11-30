@@ -35,9 +35,11 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.fml.loading.FMLPaths;
 import org.slf4j.Logger;
@@ -56,6 +58,12 @@ import org.slf4j.LoggerFactory;
  *       動かす({@link FeatureRegistry#setActive})。切っていた機能を入にしたときだけ起動し直しが要るので、そのときだけ
  *       知らせの画面に並べる。</li>
  *   <li>ツールチップは自分で折り返す({@link TextWrap}。Minecraft の折り返しは日本語の文を空白で折る)。</li>
+ *   <li>見え方(#115): 見出し(入り切りを持たないまとまり)は太字と右へ伸びる線で、操作を持つ行と分ける(どの見出しも
+ *       同じ形。検索の結果のタブの名前は、帯で塗ってさらに分ける)。既定の値から変えた項目は、名前を水色にし、行の左の
+ *       余白に縦の印を出す。名前の色は「壊れた(赤)> 効かない(灰)> 変えた(水色)」の順で決め、印は効かない行にも
+ *       暗い水色で残す(親を切って薄くなった子でも、変えたことは見える)。印は形なので、色が見分けにくいときも残る。
+ *       変えた項目は右クリックで既定に戻す(「既定に戻す」のボタンは見えている項目を全部戻すので、1 つだけ戻す手段
+ *       として足した。「完了」まで書かないのは同じ)。</li>
  * </ul>
  */
 public final class SettingsScreen extends Screen {
@@ -67,6 +75,11 @@ public final class SettingsScreen extends Screen {
     private static final int COLOR_FAILED = 0xFFFF5555;
     private static final int COLOR_HEADER = 0xFFFFE080;
     private static final int COLOR_GUIDE = 0xFF606060;
+    /** 検索の結果のタブの名前の帯。 */
+    private static final int COLOR_TAB_BAND = 0x40FFFFFF;
+    /** 既定から変えた項目の名前と印(赤・灰・見出しの黄と取り違えない水色)。印は効かない行では暗くする。 */
+    private static final int COLOR_CHANGED = 0xFF7FD0FF;
+    private static final int COLOR_CHANGED_DIM = 0xFF3F6880;
 
     private final Screen parent;
     private final ClientSettings settings = Settings.client();
@@ -225,13 +238,27 @@ public final class SettingsScreen extends Screen {
     /** 「既定に戻す」: いま並んでいる項目だけ(触れない機能は除く —— 並べるときに {@link #shown} へ集める)。 */
     private void resetVisible() {
         for (SettingsLayout.Node node : shown) {
-            switch (node) {
-                case SettingsLayout.FeatureNode f -> features.put(f.featureId(), catalog.get(f.featureId()).enabledByDefault());
-                case SettingsLayout.SettingNode s -> values.put(s.setting(), s.setting().defaultValue());
-                case SettingsLayout.GroupNode g -> {
-                }
+            reset(node);
+        }
+    }
+
+    private void reset(SettingsLayout.Node node) {
+        switch (node) {
+            case SettingsLayout.FeatureNode f -> features.put(f.featureId(), catalog.get(f.featureId()).enabledByDefault());
+            case SettingsLayout.SettingNode s -> values.put(s.setting(), s.setting().defaultValue());
+            case SettingsLayout.GroupNode g -> {
             }
         }
+    }
+
+    /** 画面の今の値が既定の値と違うか(開いたときの値とではなく、既定と比べる)。 */
+    private boolean changed(SettingsLayout.Node node) {
+        return switch (node) {
+            case SettingsLayout.FeatureNode f ->
+                    Boolean.TRUE.equals(features.get(f.featureId())) != catalog.get(f.featureId()).enabledByDefault();
+            case SettingsLayout.SettingNode s -> !Objects.equals(values.get(s.setting()), s.setting().defaultValue());
+            case SettingsLayout.GroupNode g -> false;
+        };
     }
 
     // ---- 並べる ----
@@ -251,7 +278,7 @@ public final class SettingsScreen extends Screen {
                     addStatus(found);
                 }
                 if (!found.isEmpty()) {
-                    rows.add(new HeaderRow(Component.translatable(tab.labelKey()), 0));
+                    rows.add(new HeaderRow(Component.translatable(tab.labelKey()), 0, true));
                     rows.addAll(found);
                 }
             } else if (tab.id().equals(currentTab)) {
@@ -296,7 +323,7 @@ public final class SettingsScreen extends Screen {
                             && (!(setting instanceof ClientSettings.Bool) || Boolean.TRUE.equals(values.get(setting)));
                 }
                 case SettingsLayout.GroupNode g -> {
-                    rows.add(new HeaderRow(Component.translatable(g.labelKey()), depth));
+                    rows.add(new HeaderRow(Component.translatable(g.labelKey()), depth, false));
                     List<String> anyOf = g.anyOf();
                     childEnabled = () -> parent.getAsBoolean() && (anyOf.isEmpty()
                             || anyOf.stream().anyMatch(id -> usable(id) && Boolean.TRUE.equals(features.get(id))));
@@ -322,7 +349,7 @@ public final class SettingsScreen extends Screen {
             found.add(new TextRow(Component.literal(text), 1, color));
         }
         if (!found.isEmpty()) {
-            rows.add(new HeaderRow(Component.translatable("gomacraft_utility.settings.group.status"), 0));
+            rows.add(new HeaderRow(Component.translatable("gomacraft_utility.settings.group.status"), 0, false));
             rows.addAll(found);
         }
     }
@@ -366,34 +393,43 @@ public final class SettingsScreen extends Screen {
 
     // ---- 操作 ----
 
-    private AbstractWidget featureButton(String id) {
-        return Button.builder(CommonComponents.optionStatus(Boolean.TRUE.equals(features.get(id))), b -> {
+    /** 右の操作と、今の値を操作の見た目へ写し直すもの(右クリックで既定に戻したとき —— 行を作り直さずに写す)。 */
+    private record Control(AbstractWidget widget, Runnable sync) {
+    }
+
+    private Control featureButton(String id) {
+        Button button = Button.builder(CommonComponents.optionStatus(Boolean.TRUE.equals(features.get(id))), b -> {
             boolean next = !Boolean.TRUE.equals(features.get(id));
             features.put(id, next);
             b.setMessage(CommonComponents.optionStatus(next));
         }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
+        return new Control(button,
+                () -> button.setMessage(CommonComponents.optionStatus(Boolean.TRUE.equals(features.get(id)))));
     }
 
-    @SuppressWarnings("unchecked")
-    private AbstractWidget settingControl(ClientSettings.Setting<?> setting) {
+    private Control settingControl(ClientSettings.Setting<?> setting) {
         if (setting instanceof ClientSettings.Bool b) {
-            return Button.builder(CommonComponents.optionStatus(Boolean.TRUE.equals(values.get(b))), button -> {
+            Button control = Button.builder(CommonComponents.optionStatus(Boolean.TRUE.equals(values.get(b))), button -> {
                 boolean next = !Boolean.TRUE.equals(values.get(b));
                 values.put(b, next);
                 button.setMessage(CommonComponents.optionStatus(next));
             }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
+            return new Control(control,
+                    () -> control.setMessage(CommonComponents.optionStatus(Boolean.TRUE.equals(values.get(b)))));
         }
         if (setting instanceof ClientSettings.Int i) {
-            return new IntSlider(i);
+            IntSlider slider = new IntSlider(i);
+            return new Control(slider, slider::sync);
         }
         ClientSettings.Choice c = (ClientSettings.Choice) setting;
-        return Button.builder(choiceLabel(c, (String) values.get(c)), button -> {
+        Button control = Button.builder(choiceLabel(c, (String) values.get(c)), button -> {
             List<String> choices = c.choices();
             int at = choices.indexOf((String) values.get(c));
             String next = choices.get((at + 1) % choices.size());
             values.put(c, next);
             button.setMessage(choiceLabel(c, next));
         }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
+        return new Control(control, () -> control.setMessage(choiceLabel(c, (String) values.get(c))));
     }
 
     private static Component choiceLabel(ClientSettings.Choice c, String value) {
@@ -413,6 +449,12 @@ public final class SettingsScreen extends Screen {
         private double toSlider(int v) {
             int span = setting.max() - setting.min();
             return span <= 0 ? 0 : (double) (v - setting.min()) / span;
+        }
+
+        /** 今の値へ写し直す。 */
+        void sync() {
+            this.value = toSlider((Integer) values.get(setting));
+            updateMessage();
         }
 
         private int current() {
@@ -576,6 +618,12 @@ public final class SettingsScreen extends Screen {
         public int getRowWidth() {
             return SettingsLayout.ROW_WIDTH;
         }
+
+        /** 右クリックも行へ渡す(既定に戻す)。既定は左だけ。 */
+        @Override
+        protected boolean isValidMouseClick(int button) {
+            return button == 0 || button == 1;
+        }
     }
 
     private abstract class Row extends ContainerObjectSelectionList.Entry<Row> {
@@ -602,20 +650,34 @@ public final class SettingsScreen extends Screen {
         }
     }
 
-    /** 見出し(まとまり・検索の結果のタブの名前)。 */
+    /**
+     * 見出し(まとまり・検索の結果のタブの名前)。太字と、右の端まで伸びる線で描く(操作を持つ行と分ける)。タブの名前は、
+     * 行を帯で塗って、まとまりの見出しとも分ける。
+     */
     private final class HeaderRow extends Row {
         private final Component text;
+        private final boolean tab;
 
-        HeaderRow(Component text, int depth) {
+        HeaderRow(Component text, int depth, boolean tab) {
             super(depth);
-            this.text = text;
+            this.text = text.copy().withStyle(ChatFormatting.BOLD);
+            this.tab = tab;
         }
 
         @Override
         public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX,
                 int mouseY, boolean hovering, float partialTick) {
+            if (tab) {
+                graphics.fill(left, top + 1, left + width, top + height - 1, COLOR_TAB_BAND);
+            }
             int x = drawGuide(graphics, top, left, height);
-            graphics.drawString(font, text, x, top + (height - 8) / 2, COLOR_HEADER);
+            int y = top + (height - 8) / 2;
+            graphics.drawString(font, text, x, y, tab ? COLOR_TEXT : COLOR_HEADER);
+            int lineStart = x + font.width(text) + 4;
+            int lineEnd = left + width - SettingsLayout.GAP;
+            if (!tab && lineStart < lineEnd) {
+                graphics.fill(lineStart, y + 4, lineEnd, y + 5, COLOR_GUIDE);
+            }
         }
 
         @Override
@@ -672,27 +734,39 @@ public final class SettingsScreen extends Screen {
         private final SettingsLayout.Node node;
         private final BooleanSupplier parent;
         private final AbstractWidget control;
+        private final Runnable sync;
         private final boolean usable;
         private final boolean failed;
         private final Component label;
 
-        ControlRow(SettingsLayout.Node node, int depth, BooleanSupplier parent, AbstractWidget control,
+        ControlRow(SettingsLayout.Node node, int depth, BooleanSupplier parent, Control control,
                 boolean usable, boolean failed) {
             super(depth);
             this.node = node;
             this.parent = parent;
-            this.control = control;
+            this.control = control.widget();
+            this.sync = control.sync();
             this.usable = usable;
             this.failed = failed;
             this.label = Component.translatable(node.labelKey());
+        }
+
+        /** 既定から変えたか(触れない機能は数えない —— 戻す手段が無い)。描くたびに今の値で問う。 */
+        private boolean changed() {
+            return usable && SettingsScreen.this.changed(node);
         }
 
         @Override
         public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX,
                 int mouseY, boolean hovering, float partialTick) {
             boolean enabled = usable && parent.getAsBoolean();
+            boolean changed = changed();
             int x = drawGuide(graphics, top, left, height);
-            int color = failed ? COLOR_FAILED : enabled ? COLOR_TEXT : COLOR_DIM;
+            if (changed) {
+                // 行の左の余白(字下げの前)に縦の印
+                graphics.fill(left + 1, top + 3, left + 3, top + height - 3, enabled ? COLOR_CHANGED : COLOR_CHANGED_DIM);
+            }
+            int color = failed ? COLOR_FAILED : !enabled ? COLOR_DIM : changed ? COLOR_CHANGED : COLOR_TEXT;
             graphics.drawString(font, label, x, top + (height - 8) / 2, color);
             control.active = enabled;
             control.setX(left + width - SettingsLayout.CONTROL_WIDTH - SettingsLayout.GAP);
@@ -714,7 +788,25 @@ public final class SettingsScreen extends Screen {
             } else if (node instanceof SettingsLayout.FeatureNode && !usable) {
                 append(text, I18n.get("gomacraft_utility.settings.unavailable"));
             }
+            if (changed()) {
+                append(text, I18n.get("gomacraft_utility.settings.changed"));
+            }
             return text.isEmpty() ? List.of() : wrap(text.toString());
+        }
+
+        /** 右クリック: 変えた項目を既定に戻す(「完了」まで書かないのは、ほかの操作と同じ)。 */
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (button == 1) {
+                if (!changed()) {
+                    return false;
+                }
+                reset(node);
+                sync.run();
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                return true;
+            }
+            return super.mouseClicked(mouseX, mouseY, button);
         }
 
         private void append(StringBuilder text, String line) {
