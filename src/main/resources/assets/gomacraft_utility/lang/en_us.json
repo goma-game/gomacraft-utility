@@ -267,7 +267,7 @@
   "gomacraft_utility.settings.emi_occ_grid_craft.action.fill": "Fill only",
   "gomacraft_utility.settings.emi_occ_grid_craft.action.craft": "Fill & craft",
   "gomacraft_utility.feature.emi_occ_craft_history": "Record crafting history",
-  "gomacraft_utility.feature.emi_occ_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you Shift + click the output of an Occultism storage terminal's crafting grid.",
+  "gomacraft_utility.feature.emi_occ_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you take the output of an Occultism storage terminal's crafting grid.",
   "gomacraft_utility.occ_quick_take.not_stored": "%s is not in the storage",
   "gomacraft_utility.feature.occ_english_search": "Occultism storage",
   "gomacraft_utility.feature.occ_english_search.tooltip": "Lets the Occultism storage terminal search also match English item names.",

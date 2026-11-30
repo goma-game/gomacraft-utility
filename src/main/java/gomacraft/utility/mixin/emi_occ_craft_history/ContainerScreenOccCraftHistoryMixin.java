@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 画面のクリックの頭で、Occultism の倉庫の端末の作業台の出力の欄の Shift + クリックなら、そのレシピを EMI のクラフト
+ * 画面のクリックの頭で、Occultism の倉庫の端末の作業台の出力の欄から取るクリックなら、そのレシピを EMI のクラフト
  * 履歴に足す(#124)。
  *
  * <p>⚠ 当て先はバニラの画面(端末の画面は {@code slotClicked} を書き直していない —— 1.227.0 の jar で確かめた)。見るだけで、
@@ -30,6 +30,6 @@ public abstract class ContainerScreenOccCraftHistoryMixin {
             return;
         }
         Features.guard(EmiOccFeatures.CRAFT_HISTORY, () -> OccCraftHistory.onSlotClicked(
-                ((AbstractContainerScreen<?>) (Object) this).getMenu(), slot, clickType));
+                ((AbstractContainerScreen<?>) (Object) this).getMenu(), slot, mouseButton, clickType));
     }
 }

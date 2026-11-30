@@ -267,7 +267,7 @@
   "gomacraft_utility.settings.emi_occ_grid_craft.action.fill": "並べるだけ",
   "gomacraft_utility.settings.emi_occ_grid_craft.action.craft": "並べて作る",
   "gomacraft_utility.feature.emi_occ_craft_history": "クラフト履歴に記録",
-  "gomacraft_utility.feature.emi_occ_craft_history.tooltip": "Occultism の倉庫の端末の作業台の完成品を Shift+クリックして作ったときに、そのレシピを EMI のクラフト履歴に追加します。",
+  "gomacraft_utility.feature.emi_occ_craft_history.tooltip": "Occultism の倉庫の端末の作業台の完成品を取ったときに、そのレシピを EMI のクラフト履歴に追加します。",
   "gomacraft_utility.occ_quick_take.not_stored": "%s は倉庫にありません",
   "gomacraft_utility.feature.occ_english_search": "Occultism の倉庫",
   "gomacraft_utility.feature.occ_english_search.tooltip": "Occultism の倉庫の端末の検索で、アイテムの英語名でも検索できるようにします。",

@@ -2,6 +2,7 @@ package gomacraft.utility.search.client;
 
 import com.klikli_dev.occultism.client.gui.storage.StorageControllerGuiBase;
 import com.klikli_dev.occultism.integration.jei.JeiSettings;
+import gomacraft.utility.Features;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.occ_search_history.StorageControllerGuiHistoryAccessor;
 import gomacraft.utility.mixin.occ_search_key.StorageControllerGuiKeyAccessor;
@@ -11,7 +12,10 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * Occultism の倉庫の端末({@code StorageControllerGuiBase}。ストレージ アクチュエーター・次元の倉庫の端末・携帯の端末)の
@@ -45,6 +49,26 @@ public final class OccSearchTerminal implements SearchTerminal {
 
     public static void initHistory(FeatureContext context) throws Exception {
         TerminalSearchHistory.init(INSTANCE);
+        // Occultism は画面のどのクリックでも、画面の出来事({@code ScreenEvent.MouseButtonPressed.Pre})で検索欄の focus を
+        // 外す(1.227.0 の StorageControllerGuiBase#onScreenMouseClickedPre。欄の上なら、その後の mouseClicked が付け
+        // 直す)。履歴のウィンドウは「欄で入力中」のときだけ出て、行のクリックも同じ出来事で受けるので、Occultism が先に
+        // 呼ばれると行を押せない。だからクリックの出来事のいちばん先で、押す前に欄が入力中だったかを控え、同じ出来事の
+        // 間は入力中と答える(いちばん後で控えを捨てる)
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ScreenEvent.MouseButtonPressed.Pre.class,
+                event -> Features.guard(SearchFeatures.OCC_SEARCH_HISTORY, () -> {
+                    EditBox field = INSTANCE.field(event.getScreen());
+                    focusedAtPress = field != null && field.isFocused() ? field : null;
+                }));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, ScreenEvent.MouseButtonPressed.Pre.class,
+                event -> focusedAtPress = null);
+    }
+
+    /** 今のクリックの出来事の前に入力中だった検索欄(クリックの出来事の間だけ。主の糸だけが触る)。 */
+    private static EditBox focusedAtPress;
+
+    @Override
+    public boolean typing(EditBox field) {
+        return field.isFocused() || field == focusedAtPress;
     }
 
     /** 端末が写すところで読む同期の設定(mixin が、設定の値をこれで読み替える)。反転していなければ設定のまま。 */
