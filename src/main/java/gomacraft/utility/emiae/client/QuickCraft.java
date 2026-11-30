@@ -19,7 +19,6 @@ import gomacraft.utility.Features;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.mixin.emi_ae_quick_craft.CraftAmountScreenAccessor;
-import gomacraft.utility.mixin.emi_ae_quick_craft.NumberEntryWidgetAccessor;
 import gomacraft.utility.search.client.SearchHistoryOverlay;
 import gomacraft.utility.settings.Settings;
 import net.minecraft.client.KeyMapping;
@@ -39,7 +38,7 @@ import net.neoforged.neoforge.common.NeoForge;
  *   <li><b>中クリック</b>({@link #AMOUNT_KEY}。AE2 のターミナルと同じ): 作れるアイテムなら、AE2 のクラフトの数の画面を開く
  *       (数を決めて確定すると計画の画面へ)。</li>
  *   <li><b>Alt + クリック</b>({@link #KEY}): アイテムの在庫があれば 1 スタックをインベントリへ。無くて作れるなら、数の画面を開き、
- *       1 個を入れて止める(入力欄に焦点があり、すぐ打ち替えられる。Enter で計画の画面へ進むのは AE2 のまま)。</li>
+ *       1 個を入れて止める(入力欄の文字は選ばれていて、そのまま打ち替えられる。Enter で計画の画面へ進むのは AE2 のまま)。</li>
  *   <li><b>Alt + Shift + クリック</b>: 作れるなら数の画面を開き、1 スタック分を入れて止める。作れなくて在庫があれば取り出す。</li>
  *   <li>Alt + クリック・Alt + Shift + クリックは、設定 {@link QuickCraftSettings#ALT_CLICK}(既定は入)が入のときだけ効く。</li>
  *   <li>設定 {@link QuickCraftSettings#SKIP_CONFIRM}(既定は切)を入にしたときだけ、数の画面も計画の画面も飛ばして
@@ -146,8 +145,8 @@ public final class QuickCraft {
         boolean stored = entry != null && entry.getStoredAmount() > 0;
         boolean craftable = entry != null && entry.isCraftable();
 
-        // 前の Alt + クリックの待ち(数の画面へ数を入れて確定する)を捨てる。残すと、この操作で開いた数の画面へ
-        // 前の数が入って確定してしまう
+        // 前の Alt + クリックの待ち(数の画面へ数を入れる)を捨てる。残すと、この操作で開いた数の画面へ
+        // 前の数が入ってしまう
         pending = null;
         // 作業台のレシピで作った 1 回分を持ち物へ移している途中は、次の操作を断る(待ちを捨てると品がカーソルに残る)。
         // それ以外の GridCraft の待ち(出来上がりの待ち)は捨てる(残すと、この操作の後で前の操作が作ってしまう)
@@ -212,7 +211,7 @@ public final class QuickCraft {
 
     /**
      * 依頼したアイテムの数の画面が開いたら、数を入れる。{@code autoStart} が偽なら、確定せずに数の画面で止まり
-     * (入力欄に焦点を置く。人が打ち替えて確定する)、真なら確定して「すぐ始める」で作り始める。
+     * (入力欄は AE2 が選ぶ。人が打ち替えて確定する)、真なら確定して「すぐ始める」で作り始める。
      */
     private static void tick() {
         Pending p = pending;
@@ -252,7 +251,6 @@ public final class QuickCraft {
             pending = null;
             NumberEntryWidget entry = access.gomacraftUtility$amountToCraft();
             entry.setLongValue(p.amount());
-            screen.setFocused(((NumberEntryWidgetAccessor) entry).gomacraftUtility$textField());
             return;
         }
         pending = null;

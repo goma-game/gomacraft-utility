@@ -28,7 +28,6 @@
     "it_english_search.ItemStackSearchEnglishMixin",
     "emi_ae_quick_craft.EmiScreenManagerMixin",
     "emi_ae_quick_craft.CraftAmountScreenAccessor",
-    "emi_ae_quick_craft.NumberEntryWidgetAccessor",
     "emi_ae_craft_history.AEBaseScreenCraftHistoryMixin",
     "emi_ae_craftables.EmiScreenManagerCraftablesMixin",
     "emi_search_history.EmiScreenManagerHistoryMixin",

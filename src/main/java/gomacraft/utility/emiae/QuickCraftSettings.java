@@ -18,7 +18,7 @@ public final class QuickCraftSettings {
 
     /**
      * Alt + クリックで作るとき、数の画面も計画の画面も飛ばして一気に作るか(既定は切)。切のときは、数の画面を開き、
-     * 1 個(Shift で 1 スタック)を入れて止める(入力欄に焦点があり、打ち替えて Enter で計画の画面へ進める)。
+     * 1 個(Shift で 1 スタック)を入れて止める(入力欄の文字は選ばれていて、そのまま打ち替えて Enter で計画の画面へ進める)。
      */
     public static final ClientSettings.Bool SKIP_CONFIRM =
             new ClientSettings.Bool(EmiAeFeatures.QUICK_CRAFT, "skip_confirm", false);

@@ -15,7 +15,7 @@
   "key.gomacraft_utility.ae_craft_amount": "AE・RS・IT: EMI から個数を指定してクラフト",
   "gomacraft_utility.ae_quick_craft.no_pattern": "%s のクラフトパターンがありません",
   "gomacraft_utility.settings.emi_ae_quick_craft.skip_confirm": "数・計画の画面をスキップ",
-  "gomacraft_utility.settings.emi_ae_quick_craft.skip_confirm.tooltip": "Alt+クリックでクラフトする際、数と計画の画面を出さずに即座に作成を開始します。切のときは、1 個(Shift で 1 スタック)を入れた数の画面が開きます。",
+  "gomacraft_utility.settings.emi_ae_quick_craft.skip_confirm.tooltip": "Alt+クリックでクラフトする際、数と計画の画面を出さずに即座に作成を開始します。切のときは、1 個(Shift で 1 スタック)を入れた数の画面が開きます(数の画面で Shift+Enter は AE2 の動きで、計画を出さずに始めます)。",
   "gomacraft_utility.settings.ae2_search_history.collapsed_rows": "通常時の表示件数",
   "gomacraft_utility.settings.ae2_search_history.collapsed_rows.tooltip": "EMI の検索欄が空のときに表示する履歴の件数です。AE2 ターミナルとコンパスでは 1 件のみ表示し、ホバーすると展開します。",
   "gomacraft_utility.settings.ae2_search_history.visible_rows": "展開時の表示件数",
