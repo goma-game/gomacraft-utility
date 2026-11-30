@@ -24,6 +24,14 @@ public final class EmiItFeatures {
      */
     public static final String QUICK_CRAFT = "emi_it_quick_craft";
 
+    /**
+     * {@link #QUICK_CRAFT} の続き(#106): 在庫もクラフトの候補も無い品の Alt + クリックで、作業台つきのタブの格子へ
+     * 作業台のレシピの材料を並べる(設定で作るところまで)。AE2 の側の {@code emi_ae_grid_craft} と同じ動き。EMI の欄
+     * (クラフト履歴・お気に入りなど)のレシピの項目は、先にその項目のレシピで試す(AE2 の側の {@code emi_ae_sidebar_craft}
+     * に当たる分も、ここで持つ)。
+     */
+    public static final String GRID_CRAFT = "emi_it_grid_craft";
+
     /** Integrated Terminals の作業台つきのタブの出力の欄を Shift + クリックしたときに、そのレシピを EMI のクラフト履歴に足す。 */
     public static final String CRAFT_HISTORY = "emi_it_craft_history";
 
@@ -43,6 +51,7 @@ public final class EmiItFeatures {
         return List.of(
                 feature(STOCK, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItStockBadges.init()),
                 feature(QUICK_CRAFT, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItQuickCraft.init(bus)),
+                feature(GRID_CRAFT, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItGridCraft.init()),
                 feature(CRAFT_HISTORY, IT_AND_EMI, true, bus -> gomacraft.utility.emiit.client.ItCraftHistory.init()),
                 // 検索は EMI に依らない(Integrated Terminals の端末の検索欄)
                 withContext(ENGLISH_SEARCH, IT, true, context -> {

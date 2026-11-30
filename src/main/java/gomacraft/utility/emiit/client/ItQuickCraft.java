@@ -43,6 +43,8 @@ import org.cyclops.integratedterminals.network.packet.TerminalStorageIngredientS
  *   <li><b>Alt + クリック</b>: 在庫があれば 1 スタックをインベントリへ(端末の Shift + クリックと同じ取り出し)。無くて作れるなら、
  *       1 回分の計画の画面を開く(足りない材料が見える。端末の中で作れる品を Shift + クリックしたときと同じ)。</li>
  *   <li><b>Alt + Shift + クリック</b>: 作れるなら数を決める画面を開く。作れなくて在庫があれば取り出す。</li>
+ *   <li>在庫もクラフトの候補も無く、作業台のレシピで材料がそろう品は {@link ItGridCraft}(作業台つきのタブの格子に並べる。
+ *       設定で作るところまで。#106)。</li>
  *   <li>Alt + クリックは設定 {@link ItQuickCraftSettings#ALT_CLICK} が入のときだけ。</li>
  * </ul>
  *
@@ -132,6 +134,8 @@ public final class ItQuickCraft {
             stored = tab.getRawUnfilteredIngredientsView(channel).getQuantity(target.prototype());
             option = craftingOption(tab, channel, matcher, target.prototype());
         }
+        // 前の操作の出来上がりの待ちを捨てる(残すと、この操作の後で前の操作が作ってしまう)
+        Features.guard(EmiItFeatures.GRID_CRAFT, ItGridCraft::cancelPending);
         if (gesture == Gesture.AMOUNT) {
             if (option != null) {
                 openAmount(mc, menu, tab, channel, option);
@@ -153,6 +157,11 @@ public final class ItQuickCraft {
             } else {
                 openPlan(mc, menu, tab, channel, option);
             }
+            return true;
+        }
+        // 在庫もクラフトの候補も無いが、作業台のレシピで材料がそろうなら、作業台つきのタブの格子に並べる(ItGridCraft)
+        if (stored <= 0 && component == IngredientComponent.ITEMSTACK
+                && Features.guard(EmiItFeatures.GRID_CRAFT, () -> ItGridCraft.tryStart(menu, hovered.getStack()), false)) {
             return true;
         }
         say(mc, stored > 0 ? "gomacraft_utility.it_quick_craft.not_an_item"

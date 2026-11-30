@@ -186,7 +186,9 @@ public final class SettingsLayout {
                 new Tab(IT_EMI, List.of(
                         feature(EmiItFeatures.STOCK),
                         feature(EmiItFeatures.QUICK_CRAFT,
-                                setting(ItQuickCraftSettings.ALT_CLICK)),
+                                setting(ItQuickCraftSettings.ALT_CLICK,
+                                        feature(EmiItFeatures.GRID_CRAFT,
+                                                setting(ItQuickCraftSettings.GRID_ACTION)))),
                         feature(EmiItFeatures.CRAFT_HISTORY))),
                 new Tab(SCREENSHOT, List.of(
                         feature(ScreenshotFeatures.SHARE,

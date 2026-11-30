@@ -14,10 +14,10 @@ class EmiItFeaturesTest {
                 FeatureConfig.parse(""), s -> { }, dedicatedServer).line();
     }
 
-    /** EMI が要る 3 つ(在庫・取り出し・履歴)と、EMI に依らない英語名の検索。 */
+    /** EMI が要る 4 つ(在庫・取り出し・格子に並べる・履歴)と、EMI に依らない英語名の検索。 */
     private static String expect(String withEmi, String search) {
         return "gomacraft_utility: features emi_it_stock=" + withEmi + " emi_it_quick_craft=" + withEmi
-                + " emi_it_craft_history=" + withEmi + " it_english_search=" + search;
+                + " emi_it_grid_craft=" + withEmi + " emi_it_craft_history=" + withEmi + " it_english_search=" + search;
     }
 
     @Test
