@@ -131,6 +131,7 @@
   "gomacraft_utility.settings.emi_ars_grid_craft.action.fill": "Fill only",
   "gomacraft_utility.settings.emi_ars_grid_craft.action.craft": "Fill & craft",
   "gomacraft_utility.grid_craft.ctrl_held": "Release Ctrl to fill the grid with the materials for %s",
+  "gomacraft_utility.grid_craft.no_output_slot": "%s cannot be crafted on this screen (its output slot was not found)",
   "gomacraft_utility.feature.emi_rs_craft_history": "Record crafting history",
   "gomacraft_utility.feature.emi_rs_craft_history.tooltip": "Adds the recipe to the EMI crafting history when you craft in a Refined Storage crafting grid.",
   "gomacraft_utility.feature.rs_english_search": "RS grid",

@@ -120,8 +120,8 @@ public final class RsGridCraft {
         boolean craft = RsQuickCraftSettings.GRID_ACTION_CRAFT.equals(Settings.client().get(RsQuickCraftSettings.GRID_ACTION));
         Slot result = resultSlot(menu);
         if (craft && result == null) {
-            // 出来上がりの欄が見つからない(作業台の格子の形が変わった): 黙って止まらず、作れないと知らせる
-            GridCraftSupport.say("gomacraft_utility.rs_quick_craft.unavailable", output);
+            // 出来上がりの欄が見つからない(作業台の格子の形が変わった): 黙って止まらず、この画面では作れないと知らせる(材料はそろっている)
+            GridCraftSupport.say("gomacraft_utility.grid_craft.no_output_slot", output);
             return true;
         }
         if (craft && CRAFT.refuse(menu, output)) {

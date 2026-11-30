@@ -131,6 +131,7 @@
   "gomacraft_utility.settings.emi_ars_grid_craft.action.fill": "並べるだけ",
   "gomacraft_utility.settings.emi_ars_grid_craft.action.craft": "並べて作る",
   "gomacraft_utility.grid_craft.ctrl_held": "Ctrl を離してから押すと、%s の材料をグリッドに並べます",
+  "gomacraft_utility.grid_craft.no_output_slot": "この画面では %s を作れません(完成品の欄が見つかりません)",
   "gomacraft_utility.feature.emi_rs_craft_history": "クラフト履歴に記録",
   "gomacraft_utility.feature.emi_rs_craft_history.tooltip": "Refined Storage のクラフトグリッドでアイテムを作ったときに、そのレシピを EMI のクラフト履歴に追加します。",
   "gomacraft_utility.feature.rs_english_search": "RS グリッド",
