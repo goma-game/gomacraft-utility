@@ -4,7 +4,7 @@ import gomacraft.utility.settings.ClientSettings;
 
 /**
  * EMI のアイテムを Refined Storage のネットワークから取り出す・作る機能({@link EmiRsFeatures#QUICK_CRAFT})の手元の設定
- * (#89)。AE2 の側({@code emiae.QuickCraftSettings})と同じ項目・同じ既定で、節だけを分ける。Minecraft に依らない。
+ * (#89)。AE2 の側({@code emiae.QuickCraftSettings})と節を分けた、同じ並びの項目(skip_confirm の意味は AE2 の側とは違う)。Minecraft に依らない。
  */
 public final class RsQuickCraftSettings {
     /** Alt + クリック・Alt + Shift + クリックを使うか(既定は入)。切のあいだは、その操作を EMI へそのまま通す。 */

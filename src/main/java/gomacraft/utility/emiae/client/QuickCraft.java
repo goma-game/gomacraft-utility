@@ -4,6 +4,7 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.me.crafting.CraftAmountScreen;
+import appeng.client.gui.widgets.NumberEntryWidget;
 import appeng.helpers.InventoryAction;
 import appeng.menu.me.common.GridInventoryEntry;
 import appeng.menu.me.common.IClientRepo;
@@ -17,6 +18,7 @@ import dev.emi.emi.runtime.EmiFavorite;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.emiae.QuickCraftSettings;
+import gomacraft.utility.mixin.emi_ae_quick_craft.CraftAmountScreenAccessor;
 import gomacraft.utility.search.client.SearchHistoryOverlay;
 import gomacraft.utility.settings.Settings;
 import net.minecraft.client.KeyMapping;
@@ -35,12 +37,12 @@ import net.neoforged.neoforge.common.NeoForge;
  * <ul>
  *   <li><b>中クリック</b>({@link #AMOUNT_KEY}。AE2 のターミナルと同じ): 作れるアイテムなら、AE2 のクラフトの数の画面を開く
  *       (数を決めて確定すると計画の画面へ)。</li>
- *   <li><b>Alt + クリック</b>({@link #KEY}): アイテムの在庫があれば 1 スタックをインベントリへ。無くて作れるなら、1 回分の数で
- *       計画の画面を開く(数の画面を飛ばす)。</li>
- *   <li><b>Alt + Shift + クリック</b>: 作れるなら 1 スタック分の数で計画の画面を開く。作れなくて在庫があれば取り出す。</li>
+ *   <li><b>Alt + クリック</b>({@link #KEY}): アイテムの在庫があれば 1 スタックをインベントリへ。無くて作れるなら、数の画面を開き、
+ *       1 個を入れて止める(入力欄の文字は選ばれていて、そのまま打ち替えられる。Enter で計画の画面へ進むのは AE2 のまま)。</li>
+ *   <li><b>Alt + Shift + クリック</b>: 作れるなら数の画面を開き、1 スタック分を入れて止める。作れなくて在庫があれば取り出す。</li>
  *   <li>Alt + クリック・Alt + Shift + クリックは、設定 {@link QuickCraftSettings#ALT_CLICK}(既定は入)が入のときだけ効く。</li>
- *   <li>設定 {@link QuickCraftSettings#SKIP_CONFIRM}(既定は切)を入にしたときだけ、計画の画面も飛ばして「すぐ始める」で作る
- *       (材料が足りなければ計画の画面が残る)。</li>
+ *   <li>設定 {@link QuickCraftSettings#SKIP_CONFIRM}(既定は切)を入にしたときだけ、数の画面も計画の画面も飛ばして
+ *       「すぐ始める」で作る(材料が足りなければ計画の画面が残る)。</li>
  *   <li>パターンが無く、作業台のレシピで材料が揃うアイテムは {@link GridCraft}(クラフト端末の枠に並べる。設定で作るところまで)。</li>
  *   <li>EMI の欄(クラフト履歴・作れるもの・お気に入り)のレシピの項目も、動きは同じ。{@link GridCraft} に並べるところだけ、
  *       先にその項目のレシピで試す(機能 {@code emi_ae_sidebar_craft})。</li>
@@ -62,7 +64,7 @@ public final class QuickCraft {
 
     /**
      * 依頼の待ち。{@code screen} は、依頼の後に最初に見た数の画面(その画面のアイテムが違えば、手で開いた別の画面なので諦める。
-     * 依頼の後に開いた画面だけを押す)。{@code autoStart} が偽なら、計画の画面で人が確定する。
+     * 依頼の後に開いた画面だけを押す)。{@code autoStart} が偽なら、数を入れて数の画面で止まる(人が確定する)。
      */
     private record Pending(AEKey key, int amount, boolean autoStart, long deadline, CraftAmountScreen screen) {
         Pending seen(CraftAmountScreen s) {
@@ -143,8 +145,8 @@ public final class QuickCraft {
         boolean stored = entry != null && entry.getStoredAmount() > 0;
         boolean craftable = entry != null && entry.isCraftable();
 
-        // 前の Alt + クリックの待ち(数の画面へ数を入れて確定する)を捨てる。残すと、この操作で開いた数の画面へ
-        // 前の数が入って確定してしまう
+        // 前の Alt + クリックの待ち(数の画面へ数を入れる)を捨てる。残すと、この操作で開いた数の画面へ
+        // 前の数が入ってしまう
         pending = null;
         // 作業台のレシピで作った 1 回分を持ち物へ移している途中は、次の操作を断る(待ちを捨てると品がカーソルに残る)。
         // それ以外の GridCraft の待ち(出来上がりの待ち)は捨てる(残すと、この操作の後で前の操作が作ってしまう)
@@ -208,8 +210,8 @@ public final class QuickCraft {
     }
 
     /**
-     * 依頼したアイテムの数の画面が開いたら、数を入れて確定する。{@code autoStart} が偽なら計画の画面で止まり(人が確定する)、
-     * 真なら「すぐ始める」で作り始める。
+     * 依頼したアイテムの数の画面が開いたら、数を入れる。{@code autoStart} が偽なら、確定せずに数の画面で止まり
+     * (入力欄は AE2 が選ぶ。人が打ち替えて確定する)、真なら確定して「すぐ始める」で作り始める。
      */
     private static void tick() {
         Pending p = pending;
@@ -236,10 +238,23 @@ public final class QuickCraft {
         if (what == null) {
             return;
         }
-        pending = null;
-        if (p.key().equals(what.what())) {
-            screen.getMenu().confirm(p.amount(), false, p.autoStart());
+        if (!p.key().equals(what.what())) {
+            pending = null;
+            return;
         }
+        if (!p.autoStart()) {
+            // AE2 は描画のときに初めの数を入れる(1 回だけ)。その前に入れると上書きされるので、入れ終わるまで待つ
+            CraftAmountScreenAccessor access = (CraftAmountScreenAccessor) screen;
+            if (!access.gomacraftUtility$amountInitialized()) {
+                return;
+            }
+            pending = null;
+            NumberEntryWidget entry = access.gomacraftUtility$amountToCraft();
+            entry.setLongValue(p.amount());
+            return;
+        }
+        pending = null;
+        screen.getMenu().confirm(p.amount(), false, true);
     }
 
     private static GridInventoryEntry find(IClientRepo repo, AEKey key) {
