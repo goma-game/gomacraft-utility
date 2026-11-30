@@ -254,5 +254,12 @@
   "gomacraft_utility.feature.emi_qio_quick_take.tooltip": "QIO の画面を開いている間、EMI のアイテムを Alt+クリックすると、QIO から 1 スタックを取り出します。",
   "gomacraft_utility.feature.emi_qio_craft_history": "クラフト履歴に記録",
   "gomacraft_utility.feature.emi_qio_craft_history.tooltip": "QIO のクラフトウィンドウの完成品を取ったときに、そのレシピを EMI のクラフト履歴に追加します。",
-  "gomacraft_utility.qio_quick_take.not_stored": "%s は QIO にありません"
+  "gomacraft_utility.qio_quick_take.not_stored": "%s は QIO にありません",
+  "gomacraft_utility.feature.emi_qio_grid_craft": "作業台グリッドでクラフト",
+  "gomacraft_utility.feature.emi_qio_grid_craft.tooltip": "QIO にないアイテムを Alt+クリックすると、選んでいる QIO のクラフトウィンドウに材料を並べます。作るところまで行うかは下の設定で選べます。",
+  "gomacraft_utility.settings.emi_qio_grid_craft.action": "Alt+クリックの動作",
+  "gomacraft_utility.settings.emi_qio_grid_craft.action.tooltip": "QIO にないアイテムを Alt+クリックしたときの動作です。「並べるだけ」はクラフトウィンドウに材料を 1 回分並べます(Shift を押しても 1 回分です)。「並べて作る」は 1 回分を、Alt+Shift+クリックなら完成品の Shift+クリックと同じ量を作ってインベントリに入れます。インベントリに入りきらないときは作りません。",
+  "gomacraft_utility.settings.emi_qio_grid_craft.action.fill": "並べるだけ",
+  "gomacraft_utility.settings.emi_qio_grid_craft.action.craft": "並べて作る",
+  "gomacraft_utility.qio_grid_craft.no_window": "%s の材料を並べるには、QIO のクラフトウィンドウを開いてください"
 }

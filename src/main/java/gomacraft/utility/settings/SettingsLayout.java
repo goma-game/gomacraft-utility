@@ -176,7 +176,9 @@ public final class SettingsLayout {
                                 feature(gomacraft.utility.emiars.EmiArsFeatures.CRAFT_HISTORY)),
                         group("qio", List.of(),
                                 feature(gomacraft.utility.emiqio.EmiQioFeatures.STOCK),
-                                feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE),
+                                feature(gomacraft.utility.emiqio.EmiQioFeatures.QUICK_TAKE,
+                                        feature(gomacraft.utility.emiqio.EmiQioFeatures.GRID_CRAFT,
+                                                setting(gomacraft.utility.emiqio.QioGridCraftSettings.GRID_ACTION))),
                                 feature(gomacraft.utility.emiqio.EmiQioFeatures.CRAFT_HISTORY)))),
                 new Tab(SEARCH, List.of(
                         group("english_name", List.of(),

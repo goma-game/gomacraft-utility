@@ -16,7 +16,7 @@ class EmiQioFeaturesTest {
 
     private static String expect(String state) {
         return "gomacraft_utility: features emi_qio_stock=" + state + " emi_qio_quick_take=" + state
-                + " emi_qio_craft_history=" + state;
+                + " emi_qio_grid_craft=" + state + " emi_qio_craft_history=" + state;
     }
 
     @Test

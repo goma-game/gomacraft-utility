@@ -11,8 +11,11 @@ import java.util.function.Consumer;
  * 側({@code emiars.EmiArsFeatures})と同じ形で、ほかの仕組みのクラスには依らない(どれも無いパックでも動く)。
  *
  * <p>⚠ ほかの側と同じく、QIO の中身を EMI の「手持ち」へ流さない。在庫の数は、描画のときに開いている QIO の画面の写しから
- * 読むだけにする。QIO には自動クラフトが無いので、「クラフト可」の印と、数を決めて作る操作は無い。格子へ材料を並べるのは
- * Mekanism 自身の EMI の転送(レシピの「+」)が元から持つので、この Mod では重ねない(#119 の調べと持ち主の決定)。
+ * 読むだけにする。QIO には自動クラフトが無いので、「クラフト可」の印と、数を決めて作る操作は無い。
+ *
+ * <p>QIO に無い品の Alt + クリックで、作業台の窓へ作業台のレシピの材料を並べる({@link #GRID_CRAFT})。並べる中身は
+ * Mekanism 自身の EMI の転送(レシピの「+」の {@code EmiQIOCraftingTransferHandler})に任せ、この Mod は呼ぶだけにする
+ * (RS・IT・Ars の端末と、操作の覚え方を揃える —— #121 の持ち主の決定)。
  */
 public final class EmiQioFeatures {
     /** EMI の一覧に、開いている QIO の画面が見せている在庫数を出す(画面を開いている間だけ)。 */
@@ -21,6 +24,11 @@ public final class EmiQioFeatures {
     public static final String QUICK_TAKE = "emi_qio_quick_take";
     /** QIO の画面の作業台の窓の出力の欄から取ったとき、そのレシピを EMI のクラフト履歴に足す。 */
     public static final String CRAFT_HISTORY = "emi_qio_craft_history";
+    /**
+     * {@link #QUICK_TAKE} の続き: QIO に無い品の Alt + クリックで、選んでいる作業台の窓へ作業台のレシピの材料を並べる(設定で
+     * 作るところまで)。RS・IT・Ars の側({@code emi_*_grid_craft})と同じ動き。
+     */
+    public static final String GRID_CRAFT = "emi_qio_grid_craft";
 
     /**
      * Mekanism の版(mod の版。jar の名前の {@code 1.21.1-} は付かない)は 10.7 の系列(QIO の画面の側の field と Mekanism 自身の
@@ -37,6 +45,7 @@ public final class EmiQioFeatures {
         return List.of(
                 feature(STOCK, context -> gomacraft.utility.emiqio.client.QioStockBadges.init()),
                 feature(QUICK_TAKE, context -> gomacraft.utility.emiqio.client.QioQuickTake.init(context.modBus())),
+                feature(GRID_CRAFT, context -> gomacraft.utility.emiqio.client.QioGridCraft.init()),
                 feature(CRAFT_HISTORY, context -> gomacraft.utility.emiqio.client.QioCraftHistory.init()));
     }
 
