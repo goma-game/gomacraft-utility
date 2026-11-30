@@ -1,6 +1,10 @@
 package gomacraft.utility.emirft.net;
 
 import gomacraft.utility.Features;
+import gomacraft.utility.GomacraftUtility;
+import gomacraft.utility.feature.FeatureRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import gomacraft.utility.emiae.QueryGate;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import gomacraft.utility.emirft.EmiRftFeatures;
@@ -83,6 +87,8 @@ public final class RftServerStock {
     static final long TABLE_TTL_MS = RemoteStockTiming.SEND_INTERVAL_MS;
     private static final QueryGate<ServerPlayer, RftStockPayloads.Key> GATE =
             new QueryGate<>(MIN_INTERVAL_MS, RftStockPayloads.MAX_KEYS);
+    private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
+    private static volatile boolean loggedFailure;
     /** 網の在庫の一覧の channel(#93 の形)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("rftools");
     /** スキャナー → 合計の表(弱い参照。壊したスキャナーを残さない)。 */
@@ -153,9 +159,19 @@ public final class RftServerStock {
         List<Table> tables = new ArrayList<>(scanners.size());
         List<Set<BlockPos>> allowed = new ArrayList<>(scanners.size());
         for (StorageScannerTileEntity scanner : scanners) {
-            Table table = table(scanner, now);
-            tables.add(table);
-            allowed.add(table.allowed(player));
+            // スキャナーごとに閉じ込める: 1 つが読めなくても(倉庫の Mod の例外など)、その分だけ飛ばしてほかは答える
+            // (問いの機能ごと FAILED にすると、専用サーバでは全員の数が消える)
+            try {
+                Table table = table(scanner, now);
+                Set<BlockPos> mayTouch = table.allowed(player);
+                tables.add(table);
+                allowed.add(mayTouch);
+            } catch (RuntimeException e) {
+                logOnce("スキャナーの在庫を読めないので、そのスキャナーを飛ばす", e);
+            }
+        }
+        if (tables.isEmpty()) {
+            return RftStockPayloads.Reply.unreachable();
         }
         List<RftStockPayloads.Entry> entries = new ArrayList<>(Math.min(keys.size(), RftStockPayloads.MAX_KEYS));
         for (RftStockPayloads.Key key : keys) {
@@ -203,18 +219,41 @@ public final class RftServerStock {
             }
             TabletData data = stack.getOrDefault(TabletModule.ITEM_TABLET_DATA.get(), TabletData.EMPTY);
             for (ItemStack module : data.stacks()) {
-                if (module == null || !(module.getItem() instanceof StorageControlModuleItem)
-                        || !ModuleTools.hasModuleTarget(module)) {
+                if (module == null || !(module.getItem() instanceof StorageControlModuleItem)) {
                     continue;
                 }
-                StorageScannerTileEntity scanner = resolve(player, ModuleTools.getDimensionFromModule(module),
-                        ModuleTools.getPositionFromModule(module));
-                if (scanner != null && seen.add(scanner)) {
-                    out.add(scanner);
+                try {
+                    if (!ModuleTools.hasModuleTarget(module)) {
+                        continue;
+                    }
+                    StorageScannerTileEntity scanner = resolve(player, ModuleTools.getDimensionFromModule(module),
+                            ModuleTools.getPositionFromModule(module));
+                    if (scanner != null && seen.add(scanner)) {
+                        out.add(scanner);
+                        if (out.size() >= MAX_SCANNERS) {
+                            return out;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    // そのモジュールだけ飛ばす
+                    logOnce("タブレットのモジュールの指すスキャナーを引けないので飛ばす", e);
                 }
             }
         }
         return out;
+    }
+
+    /**
+     * 1 人あたりに数えるタブレットのスキャナーの上限(1 回の答えで読む表の数を抑える。持ち物の先の方から数える)。ふつうは
+     * 1〜2 個で、上限を越えるのは、タブレットにモジュールを何枚も入れて何枚も持つときだけ。
+     */
+    static final int MAX_SCANNERS = 8;
+
+    private static void logOnce(String what, RuntimeException e) {
+        if (!loggedFailure) {
+            loggedFailure = true;
+            LOGGER.warn("gomacraft_utility: {}(以後は書かない): {}", what, FeatureRegistry.describe(e));
+        }
     }
 
     /** 持ち物(持ち替えの手を含む)と Curios の欄(ほかの仕組みの側と同じ見方)。 */
@@ -403,6 +442,11 @@ public final class RftServerStock {
          * (RFTools の取り出しの「全部」の枝はスキャナーの偽のプレイヤーで見るので、ここは RFTools より厳しめ)。
          */
         private boolean canAccess(ServerPlayer player, BlockPos pos) {
+            // 表は少し前に読んだものなので、その後に倉庫のチャンクが外れていれば触れない扱いにする(ブロックを引いて、
+            // 主の糸でチャンクを読み込ませない)
+            if (!level.isLoaded(pos)) {
+                return false;
+            }
             if (StorageScannerConfiguration.scannerNoRestrictions.get()) {
                 return true;
             }

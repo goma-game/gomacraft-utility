@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * 網の在庫の一覧を送る仕組み(AE2・Refined Storage・Mekanism の QIO・Occultism)の名簿。各仕組みの通信の機能(在庫の数の問い合わせと同じ機能 ——
+ * 網の在庫の一覧を送る仕組み(AE2・Refined Storage・Mekanism の QIO・Occultism・RFTools Storage)の名簿。各仕組みの通信の機能(在庫の数の問い合わせと同じ機能 ——
  * サーバで答えるのも、画面で問うのも、この機能が入のときだけ)が、通信の口を登録するときに名乗る。画面の側
  * ({@code netlist.client.RemoteLists})は、ここに並んだ仕組みを全部問い、{@link NetworkLists#counted} で数える。
  */
