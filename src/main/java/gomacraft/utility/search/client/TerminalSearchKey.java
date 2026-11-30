@@ -22,8 +22,10 @@ import org.lwjgl.glfw.GLFW;
  *   <li>EMI の検索欄の上で F(と、専用のキー。既定は割り当てなし)→ EMI の検索語を端末の検索欄へ。</li>
  * </ul>
  *
- * <p>文字を打っている最中(端末の検索欄・ほかの入力欄・EMI の検索欄に focus がある)は何もしない(端末が開いたときに
- * 検索欄へ focus を置く設定・作りなら、欄の外を押して focus を外すまで効かない —— AE2 の端末の自動の focus と同じ)。
+ * <p>文字を打っている最中(端末の検索欄が入力中・ほかの入力欄か EMI の検索欄に focus がある)は何もしない。端末の検索欄が
+ * 入力中かは端末に問う({@link SearchTerminal#typing})。ふつうは欄の focus なので、開いたときに検索欄へ focus を置く設定の
+ * 端末では、欄の外を押して focus を外すまで効かない(AE2 の端末の自動の focus と同じ)。Ars Nouveau の書見台は focus を
+ * 欄に置いたまま、打ち始めるまでは入力中としない。
  * 送ったときは、続けて届くそのキーの文字を捨てる(どこかの入力欄に入らないように)。
  */
 final class TerminalSearchKey {
@@ -69,7 +71,8 @@ final class TerminalSearchKey {
         }
         boolean alt = (event.getModifiers() & GLFW.GLFW_MOD_ALT) != 0;
         String text;
-        if (fill && !alt && field.isVisible() && field.isMouseOver(mouse[0], mouse[1])) {
+        if (fill && !alt && field.isVisible() && field.isMouseOver(mouse[0], mouse[1])
+                && !terminal.covered(screen, mouse[0], mouse[1])) {
             // F を端末の検索欄の上で押したら、欄の語を EMI の検索欄へ入れる(EMI の検索欄の上の F の逆)。欄が空・EMI の
             // 検索欄が出ていないときは何もしない(キーも止めない)
             text = field.getValue();
