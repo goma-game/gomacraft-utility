@@ -82,9 +82,8 @@ public final class ArsSearchTerminal implements SearchTerminal {
     }
 
     /**
-     * 書見台は開いたときに欄へ focus を置き、{@code active} を偽にする(打つまでは入力中でない)。欄の外を押しても、
-     * Alt などのキーでも focus は欄に戻るので、focus ではなく {@code active} で答える(5.13.5 の {@code init} と
-     * {@code keyPressed})。
+     * 書見台は開いたときに欄へ focus を置き、{@code active} を偽にする(打ち始めるまでは入力中でない —— 5.13.5 の
+     * {@code init} と {@code keyPressed})。focus だけでは入力中かを分けられないので、focus に加えて {@code active} で答える。
      */
     @Override
     public boolean typing(EditBox field) {

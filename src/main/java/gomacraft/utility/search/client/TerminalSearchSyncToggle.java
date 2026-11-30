@@ -70,7 +70,8 @@ final class TerminalSearchSyncToggle {
             return;
         }
         EditBox field = terminal.field(event.getScreen());
-        if (field == null || !field.isVisible() || !field.isMouseOver(event.getMouseX(), event.getMouseY())) {
+        if (field == null || !field.isVisible() || !field.isMouseOver(event.getMouseX(), event.getMouseY())
+                || terminal.covered(event.getScreen(), event.getMouseX(), event.getMouseY())) {
             lastClick = 0;
             return;
         }
