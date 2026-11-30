@@ -36,11 +36,11 @@ public final class NetworkListSources {
      * 通信の口を登録し、名簿に名乗る(サーバと画面の両方で、同じ形で呼ぶ)。登録は optional の registrar で行う。
      *
      * @param networks その人の端末が今つながる網(端末の Mod 自身の判定で)
-     * @param contents 網の中身
+     * @param contents 網の中身の写し(主の糸で呼ぶ。返した表は別の糸が読むので、呼び手は持ち続けない)
      */
     public static <N> void register(PayloadRegistrar registrar, String feature, NetworkListChannel channel,
             String name, Function<ServerPlayer, List<N>> networks,
-            Function<N, Iterable<NetworkListChannel.Entry>> contents) {
+            Function<N, List<NetworkListChannel.Entry>> contents) {
         NetworkListServer<N> server = new NetworkListServer<>(channel, name);
         Source source = new Source(feature, channel, new NetworkListState<>());
         registrar.playToServer(channel.query, channel.queryCodec, (query, context) -> Features.guard(feature, () -> {

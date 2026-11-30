@@ -84,7 +84,8 @@ import net.neoforged.neoforge.common.NeoForge;
  * カーソルの品を足すので、その中身は捨てて空の表にする)、別の糸は自分で作った品の写しだけを表へ足す。手持ちの欄の
  * 品(handler の答え。カーソルの品も入っている)は、画面の糸で写してから渡す(EMI の表は品の実体に数を足し込むので、
  * 写さないと元の手持ちの数まで書き換わる)。画面の handler は画面の糸で引き、別の糸では {@code supportsRecipe}
- * (レシピだけで決まり、画面を引数に取らない)だけを問う。
+ * (レシピだけで決まり、画面を引数に取らない)だけを前段の絞りとして問う。そろった答えは、画面の糸で EMI と同じ判定
+ * ({@code EmiPlayerInventory#getPredicate}。handler の {@code canCraft} を含む)で絞り直す({@link #byScreenLine})。
  */
 public final class NetworkCraftables {
     /** 端末の写しを読む間隔の下限。 */
@@ -350,7 +351,8 @@ public final class NetworkCraftables {
     }
 
     /**
-     * その画面の handler のどれかが扱うレシピか(別の糸で問う)。⚠ 他の Mod の handler が投げたら、扱わないと数える
+     * その画面の handler のどれかが扱うレシピか(別の糸で問う。前段の絞り。EMI と同じ判定への絞り直しは
+     * {@link #byScreenLine})。⚠ 他の Mod の handler が投げたら、扱わないと数える
      * (投げ直すと機能ごと FAILED になり、端末を開いている間の分まで止まる)。
      */
     private static boolean supported(List<EmiRecipeHandler<?>> handlers, EmiRecipe recipe) {
@@ -459,6 +461,31 @@ public final class NetworkCraftables {
         return recipes;
     }
 
+    /**
+     * 網の一覧から数えるとき: 別の糸が前段で絞った答えを、画面の糸で EMI と同じ判定で絞り直す。EMI 1.1.24 の
+     * {@code EmiPlayerInventory#getPredicate} は、画面の handler のうち最初に {@code supportsRecipe} が真になった handler の
+     * {@code canCraft}(作れるものの判定の文脈)を答えにする。handler によっては {@code supportsRecipe} が広く、
+     * {@code canCraft} で絞る(例: AE2 のパターンの端末の handler は、どのレシピも扱うが、作れるものの判定では偽)ので、
+     * 前段だけでは EMI と違う線になる。{@code canCraft} は画面を読むことがあるので、画面の糸で問う。
+     */
+    private static List<EmiRecipe> byScreenLine(Result r) {
+        Predicate<EmiRecipe> predicate = r.inventory().getPredicate();
+        if (predicate == null) {
+            return List.of();
+        }
+        List<EmiRecipe> out = new ArrayList<>(r.recipes().size());
+        for (EmiRecipe recipe : r.recipes()) {
+            try {
+                if (predicate.test(recipe)) {
+                    out.add(recipe);
+                }
+            } catch (RuntimeException e) {
+                // 他の Mod の handler が投げた: そのレシピは出さない(機能ごと止めない)
+            }
+        }
+        return out;
+    }
+
     /** 別の糸の答えがそろっていれば、EMI に渡す形にして、次から返す手持ちにする。 */
     private static void publishReady(long now) {
         Result r = READY.getAndSet(null);
@@ -477,7 +504,8 @@ public final class NetworkCraftables {
             lastBase = null;
             return;
         }
-        Set<EmiRecipe> recipes = new HashSet<>(r.recipes());
+        List<EmiRecipe> found = source instanceof RemoteSource ? byScreenLine(r) : r.recipes();
+        Set<EmiRecipe> recipes = new HashSet<>(found);
         if (current != null && recipes.equals(currentRecipes) && now - publishedAt < AMOUNT_REFRESH_MS) {
             // 作れるレシピの組が同じで、前に渡してから間もない: 今の手持ちのまま(EMI に作り直させない)。
             // 数の変化は、次の渡し直しの間隔が来たときに拾う
@@ -485,8 +513,8 @@ public final class NetworkCraftables {
             return;
         }
         // 並べ方は EMI の getCraftables と同じ(一覧の並び → 1 回で作れる数)
-        List<EmiFavorite.Craftable> sorted = new ArrayList<>(r.recipes().size());
-        for (EmiRecipe recipe : r.recipes()) {
+        List<EmiFavorite.Craftable> sorted = new ArrayList<>(found.size());
+        for (EmiRecipe recipe : found) {
             sorted.add(new EmiFavorite.Craftable(recipe));
         }
         sorted.sort(Comparator.<EmiFavorite.Craftable>comparingInt(c -> EmiStackList.getIndex(c.getStack()))

@@ -147,23 +147,30 @@ public final class NetworkListState<K> {
             Network<K> have = networks.get(h.network());
             long[] hashes = new long[ListParts.SECTIONS];
             List<Section<K>> sections = new ArrayList<>(ListParts.SECTIONS);
+            // 網全体でも品の上限を持つ(区画ごとの上限だけだと、区画の数の倍まで受けてしまう)
+            int total = 0;
             for (int s = 0; s < ListParts.SECTIONS; s++) {
                 long hash = h.sections().get(s);
                 Section<K> p = pending.get(slot(h.network(), s));
                 Section<K> old = have == null ? null : have.sections().get(s);
+                Section<K> use = null;
                 if (hash == ListParts.EMPTY) {
                     hashes[s] = ListParts.EMPTY;
-                    sections.add(null);
                 } else if (p != null && p.hash() == hash) {
-                    hashes[s] = hash;
-                    sections.add(p);
+                    use = p;
                 } else if (old != null && old.hash() == hash) {
-                    hashes[s] = hash;
-                    sections.add(old);
-                } else {
-                    hashes[s] = ListParts.MISSING;
-                    sections.add(null);
+                    use = old;
                 }
+                if (use != null && total + use.amounts().size() > MAX_ENTRIES) {
+                    use = null;
+                }
+                if (use != null) {
+                    hashes[s] = hash;
+                    total += use.amounts().size();
+                } else if (hash != ListParts.EMPTY) {
+                    hashes[s] = ListParts.MISSING;
+                }
+                sections.add(use);
             }
             next.put(h.network(), new Network<>(hashes, sections));
         }

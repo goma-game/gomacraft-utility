@@ -22,7 +22,6 @@ import gomacraft.utility.emirs.EmiRsFeatures;
 import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListSources;
-import gomacraft.utility.netlist.NetworkLists;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -145,7 +144,7 @@ public final class RsServerStock {
     }
 
     /** 網の中身(在庫が 1 以上の品。液体などは数えない)。「作れるもの」の一覧に使う。 */
-    static Iterable<NetworkListChannel.Entry> contents(Network network) {
+    static List<NetworkListChannel.Entry> contents(Network network) {
         StorageNetworkComponent storage = network.getComponent(StorageNetworkComponent.class);
         if (storage == null) {
             return List.of();
@@ -153,8 +152,8 @@ public final class RsServerStock {
         List<NetworkListChannel.Entry> out = new ArrayList<>();
         for (ResourceAmount amount : storage.getAll()) {
             if (amount.resource() instanceof ItemResource item && amount.amount() > 0) {
-                out.add(new NetworkListChannel.Entry(item.item(), item.components(),
-                        (int) Math.min(amount.amount(), NetworkLists.CAP)));
+                // 印は鍵の hashCode(Refined Storage の鍵は控えを持たないので、ここで数える。品と成分から作る)
+                out.add(NetworkListChannel.Entry.of(item.item(), item.components(), amount.amount(), item.hashCode()));
             }
         }
         return out;

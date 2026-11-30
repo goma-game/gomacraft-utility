@@ -1,6 +1,7 @@
 package gomacraft.utility.selftest;
 
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.KeyCounter;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emiae.EmiAeFeatures;
@@ -22,6 +23,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.fml.ModList;
@@ -79,37 +81,51 @@ public final class EmiAeGameTests {
     }
 
     /**
-     * 大きな網(品の上限いっぱい)の一覧の作り置きの重さを測る(主の糸で走る)。1 回目は全部の品を書き出し、2 回目は品が 1 つ
-     * 変わっただけなので、その区画の品だけを書き出す。所要はログに書く(値は PR に写す。速さで落とすと CI が揺れるので、
-     * 書き出した品の数で区画ごとの作り直しを確かめる)。
+     * 大きな網(品の上限いっぱい。成分の付いた品)の一覧の重さを測る。主の糸に残る分(AE2 の数え表の写し —
+     * {@code ServerStock#entries})と、別の糸の分(作り置き — {@code NetworkListServer#build})を分け、温めてから中央値を
+     * ログに書く(値は PR に写す。速さで落とすと CI が揺れるので、書き出した品の数で区画ごとの作り直しを確かめる)。
      */
-    @GameTest(template = "empty", timeoutTicks = 400)
+    @GameTest(template = "empty", timeoutTicks = 1200)
     public static void networkListSnapshotOfALargeNetwork(GameTestHelper helper) {
         List<Item> items = BuiltInRegistries.ITEM.stream().filter(i -> i != Items.AIR).toList();
         int total = NetworkListState.MAX_ENTRIES;
-        List<NetworkListChannel.Entry> entries = new ArrayList<>(total);
+        KeyCounter counter = new KeyCounter();
         for (int i = 0; i < total; i++) {
             CompoundTag tag = new CompoundTag();
             tag.putInt("n", i);
-            DataComponentPatch patch = DataComponentPatch.builder()
-                    .set(DataComponents.CUSTOM_DATA, CustomData.of(tag)).build();
-            entries.add(new NetworkListChannel.Entry(items.get(i % items.size()), patch, 1 + i % 20));
+            ItemStack stack = new ItemStack(items.get(i % items.size()));
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            counter.add(AEItemKey.of(stack), 1 + i % 20);
         }
         var registries = helper.getLevel().registryAccess();
-        long t0 = System.nanoTime();
+        List<NetworkListChannel.Entry> entries = ServerStock.entries(counter);
+        // 品を 1 つ足す(1 つの区画だけが変わる)・全部の数を変える(全部の区画が変わる)
+        List<NetworkListChannel.Entry> oneMore = new ArrayList<>(entries);
+        oneMore.add(NetworkListChannel.Entry.of(items.get(0), DataComponentPatch.EMPTY, 3, 1));
+        oneMore.remove(0);
+        List<NetworkListChannel.Entry> allChanged = new ArrayList<>(entries.size());
+        for (NetworkListChannel.Entry e : entries) {
+            allChanged.add(new NetworkListChannel.Entry(e.item(), e.components(), e.amount() % 9 + 1, e.itemId(),
+                    e.keyHash()));
+        }
         NetworkListServer.Snapshot first = NetworkListServer.build(entries, registries, null, 0);
-        long t1 = System.nanoTime();
-        // 品を 1 つ足す(1 つの区画だけが変わる)
-        List<NetworkListChannel.Entry> changed = new ArrayList<>(entries.subList(1, total));
-        changed.add(new NetworkListChannel.Entry(items.get(0), DataComponentPatch.EMPTY, 3));
-        long t2 = System.nanoTime();
-        NetworkListServer.Snapshot second = NetworkListServer.build(changed, registries, first, 1);
-        long t3 = System.nanoTime();
-        LOGGER.info("gomacraft_utility selftest: network list snapshot of {} entries ({} kinds of item): full {} ms"
-                + " (encoded {}), one change {} ms (encoded {})", total, items.size(), (t1 - t0) / 1_000_000,
-                first.encoded(), (t3 - t2) / 1_000_000, second.encoded());
+        long copy = median(() -> ServerStock.entries(counter));
+        long full = median(() -> NetworkListServer.build(entries, registries, null, 0));
+        long same = median(() -> NetworkListServer.build(entries, registries, first, 0));
+        long one = median(() -> NetworkListServer.build(oneMore, registries, first, 0));
+        long many = median(() -> NetworkListServer.build(allChanged, registries, first, 0));
+        NetworkListServer.Snapshot unchanged = NetworkListServer.build(entries, registries, first, 0);
+        NetworkListServer.Snapshot second = NetworkListServer.build(oneMore, registries, first, 0);
+        NetworkListServer.Snapshot every = NetworkListServer.build(allChanged, registries, first, 0);
+        LOGGER.info("gomacraft_utility selftest: network list of {} entries ({} kinds of item), median of 7 after warm-up:"
+                + " main thread copy {} us; worker: first {} us (encoded {}), unchanged {} us (encoded {}),"
+                + " one change {} us (encoded {}), all sections changed {} us (encoded {})",
+                total, items.size(), copy, full, first.encoded(), same, unchanged.encoded(), one, second.encoded(),
+                many, every.encoded());
+        helper.assertTrue(entries.size() == total, "写しの品の数が合わない: " + entries.size());
         helper.assertFalse(first.truncated(), "上限ちょうどで打ち切った");
         helper.assertTrue(first.encoded() == total, "1 回目は全部を書き出すはず: " + first.encoded());
+        helper.assertTrue(unchanged.encoded() == 0, "何も変わらないのに書き出した: " + unchanged.encoded());
         helper.assertTrue(second.encoded() < total / 8,
                 "品が 1 つ変わっただけで多くの区画を書き出した: " + second.encoded());
         int parts = 0;
@@ -118,6 +134,21 @@ public final class EmiAeGameTests {
         }
         helper.assertTrue(parts >= ListParts.SECTIONS / 2, "区画に分かれていない: " + parts);
         helper.succeed();
+    }
+
+    /** 3 回温めてから 7 回測った中央値(マイクロ秒)。 */
+    private static long median(Runnable run) {
+        for (int i = 0; i < 3; i++) {
+            run.run();
+        }
+        long[] times = new long[7];
+        for (int i = 0; i < times.length; i++) {
+            long t = System.nanoTime();
+            run.run();
+            times[i] = (System.nanoTime() - t) / 1000;
+        }
+        java.util.Arrays.sort(times);
+        return times[times.length / 2];
     }
 
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GomacraftUtility.MOD_ID);

@@ -14,7 +14,6 @@ import gomacraft.utility.emiae.EmiAeFeatures;
 import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListSources;
-import gomacraft.utility.netlist.NetworkLists;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -174,14 +173,21 @@ public final class ServerStock {
         return grids;
     }
 
-    /** 網の中身(在庫が 1 以上のアイテム)。「作れるもの」の一覧に使う。 */
-    static Iterable<NetworkListChannel.Entry> contents(IGrid grid) {
-        KeyCounter inventory = grid.getStorageService().getCachedInventory();
-        List<NetworkListChannel.Entry> out = new ArrayList<>();
+    /** 網の中身(在庫が 1 以上のアイテム)。「作れるもの」の一覧に使う。主の糸で呼ぶ(AE2 の数え表は糸に安全でない)。 */
+    static List<NetworkListChannel.Entry> contents(IGrid grid) {
+        return entries(grid.getStorageService().getCachedInventory());
+    }
+
+    /**
+     * 数え表の写し(自己検査が重さを測るためにも呼ぶ)。印は AE2 の鍵が控えている {@code hashCode} を使う(品と成分から
+     * 作り、鍵を作るときに 1 回だけ数える)。
+     */
+    public static List<NetworkListChannel.Entry> entries(KeyCounter inventory) {
+        List<NetworkListChannel.Entry> out = new ArrayList<>(inventory.size());
         for (var e : inventory) {
             if (e.getKey() instanceof AEItemKey item && e.getLongValue() > 0) {
-                out.add(new NetworkListChannel.Entry(item.getItem(), item.getReadOnlyStack().getComponentsPatch(),
-                        (int) Math.min(e.getLongValue(), NetworkLists.CAP)));
+                out.add(NetworkListChannel.Entry.of(item.getItem(), item.getReadOnlyStack().getComponentsPatch(),
+                        e.getLongValue(), item.hashCode()));
             }
         }
         return out;

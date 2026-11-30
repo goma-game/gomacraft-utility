@@ -188,6 +188,22 @@ class NetworkListStateTest {
     }
 
     @Test
+    void limitsEntriesOfTheWholeNetwork() {
+        NetworkListState<String> s = new NetworkListState<>();
+        int half = NetworkListState.MAX_ENTRIES / 2 + 1;
+        for (int sec = 0; sec < 2; sec++) {
+            Map<String, Long> m = new HashMap<>();
+            for (int i = 0; i < half; i++) {
+                m.put(sec + ":" + i, 1L);
+            }
+            s.part(1, sec, 10 + sec, true, m);
+        }
+        s.done(List.of(held(1, 0, 10, 1, 11)), 0);
+        assertEquals(half, s.networks().get(0).size(), "網全体の上限を越える区画は受け取らない");
+        assertEquals(ListParts.MISSING, s.held().get(0).sections().get(1));
+    }
+
+    @Test
     void clearForgetsEverything() {
         NetworkListState<String> s = received(1, 11, map("a", 1));
         s.clear();

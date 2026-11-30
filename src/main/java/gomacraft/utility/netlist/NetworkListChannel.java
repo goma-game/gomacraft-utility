@@ -25,13 +25,24 @@ import net.minecraft.world.item.Item;
  * <p>⚠ payload は全部 optional で登録し、送る前に相手の channel を確かめる(この Mod の無い相手もいる)。
  */
 public final class NetworkListChannel {
-    /** 1 品: 品・成分・数({@link NetworkLists#CAP} で頭打ち)。 */
-    public record Entry(Item item, DataComponentPatch components, int amount) {
+    /**
+     * 1 品: 品・成分・数({@link NetworkLists#CAP} で頭打ち)。送るのはこの 3 つだけ。
+     *
+     * @param itemId  品の番号(サーバの側だけ。区画を決める。読んだ側では 0)
+     * @param keyHash 品と成分の印(サーバの側だけ。仕組みの鍵が控えている値を使う。読んだ側では 0)
+     */
+    public record Entry(Item item, DataComponentPatch components, int amount, int itemId, int keyHash) {
         static final StreamCodec<RegistryFriendlyByteBuf, Entry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.registry(Registries.ITEM), Entry::item,
                 DataComponentPatch.STREAM_CODEC, Entry::components,
                 ByteBufCodecs.VAR_INT, Entry::amount,
-                Entry::new);
+                (item, components, amount) -> new Entry(item, components, amount, 0, 0));
+
+        /** サーバの側で作る(主の糸で。品の番号はここで 1 回だけ引く)。数は頭打ちにする。 */
+        public static Entry of(Item item, DataComponentPatch components, long amount, int keyHash) {
+            return new Entry(item, components, (int) Math.min(amount, NetworkLists.CAP),
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item), keyHash);
+        }
     }
 
     /** 画面の側の品の鍵(品と成分。数は持たない)。 */
