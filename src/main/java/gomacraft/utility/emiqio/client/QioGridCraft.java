@@ -31,7 +31,8 @@ import net.neoforged.neoforge.common.NeoForge;
  *       任せる。材料が足りるか({@code canCraft}。持ち物と QIO の写しで数える)を見て、足りるレシピで {@code craft} を呼ぶ。
  *       中で Mekanism 自身の通信 {@code PacketQIOFillCraftingWindow} を送る(Mekanism 10.7.19 の jar で確かめた)。この Mod は
  *       材料の割り当てを持たない(Mekanism の割り当てと、ずれないように)。</li>
- *   <li>並べる先は、サーバが選んでいる窓({@code getSelectedCraftingGrid})。作業台の窓を開いていなければ、知らせて止める。</li>
+ *   <li>並べる先は、画面の写しが選んでいる窓({@code getSelectedCraftingGrid}。画面で開いている作業台の窓)。開いていなければ、
+ *       QIO に無いことと、窓を開けば並べられることを知らせて止める。</li>
  *   <li>詰めた時点で、そのレシピを EMI のクラフト履歴に足す(機能 {@code emi_qio_craft_history})。</li>
  *   <li>「並べて作る」のときだけ、出来上がりの欄に品が出たら {@link ResultClickCraft} で作る。</li>
  * </ol>
@@ -76,16 +77,21 @@ public final class QioGridCraft {
             return false;
         }
         AbstractContainerScreen<QIOItemViewerContainer> screen = (AbstractContainerScreen<QIOItemViewerContainer>) raw;
-        List<EmiRecipe> candidates = GridCraftSupport.candidates(hovered, HANDLER::supportsRecipe);
+        List<EmiRecipe> candidates = GridCraftSupport.candidates(hovered, QioGridCraft::usable);
         if (candidates.isEmpty()) {
             return false;
         }
         byte window = menu.getSelectedCraftingGrid();
         VirtualInventoryContainerSlot result = window < 0 ? null : menu.getCraftingWindowSlot(window, OUTPUT_SLOT);
         if (result == null) {
-            // 作業台の窓を開いていない(並べる先が無く、Mekanism の転送も材料を数えない): 窓を開くよう知らせる
-            GridCraftSupport.say("gomacraft_utility.qio_grid_craft.no_window",
-                    candidates.get(0).getOutputs().get(0).getItemStack());
+            // 作業台の窓を開いていない(並べる先が無く、Mekanism の転送も材料を数えない)。Ctrl なら Ctrl の知らせを先に。
+            // そうでなければ、QIO に無いことと、窓を開けば並べられることの両方を知らせる
+            ItemStack first = candidates.get(0).getOutputs().get(0).getItemStack();
+            if (Screen.hasControlDown()) {
+                GridCraftSupport.sayCtrlHeld(first);
+            } else {
+                GridCraftSupport.say("gomacraft_utility.qio_grid_craft.no_window", first);
+            }
             return true;
         }
         EmiCraftContext<QIOItemViewerContainer> context = new EmiCraftContext<>(screen, HANDLER.getInventory(screen),
@@ -99,9 +105,18 @@ public final class QioGridCraft {
                 GridCraftSupport.sayCtrlHeld(output);
                 return true;
             }
-            return fill(menu, recipe, context, result, output);
+            if (fill(menu, recipe, context, result, output)) {
+                return true;
+            }
+            // Mekanism の転送が断った(材料の数えの行き違いなど): 次の候補へ
         }
         return false;
+    }
+
+    /** 並べる候補のレシピ(RS・Ars の側と同じ絞りに、Mekanism の転送が扱うかを足す。出力の無いレシピは外す)。 */
+    private static boolean usable(EmiRecipe recipe) {
+        return GridCraftSupport.isCraftingRecipe(recipe) && recipe.getInputs().size() <= 9
+                && !recipe.getOutputs().isEmpty() && HANDLER.supportsRecipe(recipe);
     }
 
     private static boolean fill(QIOItemViewerContainer menu, EmiRecipe recipe,

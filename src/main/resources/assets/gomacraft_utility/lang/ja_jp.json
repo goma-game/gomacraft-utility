@@ -261,7 +261,7 @@
   "gomacraft_utility.settings.emi_qio_grid_craft.action.tooltip": "QIO にないアイテムを Alt+クリックしたときの動作です。「並べるだけ」はクラフトウィンドウに材料を 1 回分並べます(Shift を押しても 1 回分です)。「並べて作る」は 1 回分を、Alt+Shift+クリックなら完成品の Shift+クリックと同じ量を作ってインベントリに入れます。インベントリに入りきらないときは作りません。",
   "gomacraft_utility.settings.emi_qio_grid_craft.action.fill": "並べるだけ",
   "gomacraft_utility.settings.emi_qio_grid_craft.action.craft": "並べて作る",
-  "gomacraft_utility.qio_grid_craft.no_window": "%s の材料を並べるには、QIO のクラフトウィンドウを開いてください",
+  "gomacraft_utility.qio_grid_craft.no_window": "%s は QIO にありません(クラフトウィンドウを開くと材料を並べられます)",
   "gomacraft_utility.settings.group.occultism": "Occultism",
   "gomacraft_utility.feature.emi_occ_stock": "在庫数表示",
   "gomacraft_utility.feature.emi_occ_stock.tooltip": "Occultism の倉庫の端末(ストレージアクチュエーター・次元倉庫の端末・ストレージリモート)を開いている間、EMI のアイテム一覧に、その在庫数を表示します。",
