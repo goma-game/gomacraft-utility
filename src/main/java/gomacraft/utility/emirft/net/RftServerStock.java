@@ -43,8 +43,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  *
  * <p>数えるのは、スキャナーが Alt + クリックの取り出し({@code StorageScannerTileEntity#requestStack} の「全部」の枝 ——
  * RFTools Storage 1.21-6.0.5 の jar で確かめた)で取り出せる倉庫だけ: 経路に入れた({@code isRoutable})、画面から出してよい
- * ({@code isOutputFromGui})、その人が触れる(RFTools の {@code canPlayerAccess} と同じ見方 —— 設定
- * {@code scannerNoRestrictions} が入か、その人がそのブロックを壊せるか)倉庫。品の比べ方も取り出しと同じ(品と付加の
+ * ({@code isOutputFromGui})、クラフト マネージャーでない、その人が触れる(RFTools の {@code canPlayerAccess} と同じ見方 ——
+ * 設定 {@code scannerNoRestrictions} が入か、その人がそのブロックを壊せるか)倉庫。チャンクが読み込まれていない倉庫は
+ * 読まない。品の比べ方も取り出しと同じ(品と付加の
  * データ)。「クラフト可」は、その中のクラフト マネージャーが作れる品({@code getCraftables}。スキャナーの画面の「作れる」の
  * 一覧と同じ出どころ)。
  *
@@ -189,7 +190,8 @@ public final class RftServerStock {
                 return table;
             }
             scanner.getAllInventories().forEach(pos -> {
-                if (!scanner.isRoutable(pos) || !scanner.isOutputFromGui(pos)) {
+                // 読み込まれていない倉庫は読まない(主の糸でチャンクを読み込ませない。取り出しても届かない)
+                if (!scanner.isRoutable(pos) || !scanner.isOutputFromGui(pos) || !level.isLoaded(pos)) {
                     return;
                 }
                 BlockEntity be = level.getBlockEntity(pos);
@@ -197,6 +199,8 @@ public final class RftServerStock {
                     return;
                 }
                 if (be instanceof CraftingManagerTileEntity manager) {
+                    // クラフト マネージャーは作れる品だけを持つ。中の枠は数えない(取り出しも、この倉庫を飛ばす ——
+                    // requestStack の絞り込み)
                     Set<RftStockPayloads.Key> made = new HashSet<>();
                     for (ItemStack stack : manager.getCraftables()) {
                         RftStockPayloads.Key key = RftStockPayloads.Key.of(stack);
@@ -205,6 +209,7 @@ public final class RftServerStock {
                         }
                     }
                     table.craftables.put(pos, made);
+                    return;
                 }
                 Map<RftStockPayloads.Key, Long> counts = new HashMap<>();
                 int size = InventoryTools.getInventorySize(be);

@@ -17,6 +17,7 @@ import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerTileEntity;
 import mcjty.rftoolsstorage.modules.scanner.network.PacketRequestItem;
 import mcjty.rftoolsstorage.setup.RFToolsStorageMessages;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
@@ -34,7 +35,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
  *       {@code StorageScannerTileEntity#requestStack}。画面の一覧は、選んだ倉庫が無いと取り出さないので、ここでは選びに
  *       依らない「全部」を使う)。品はスキャナーの出口の欄に出る(RFTools の設定 {@code requestStraightToInventory} が入なら、
  *       入るかぎり持ち物へ)。</li>
- *   <li>在庫に無くて、スキャナーのクラフト マネージャーが作れるなら、同じ通信の「作る」で頼む。</li>
+ *   <li>在庫に無くて、スキャナーのクラフト マネージャーが作れるなら、同じ通信の「作る」で頼む(1 個。Shift + Alt なら
+ *       1 スタック)。</li>
  *   <li>どちらでもなく、作業台のレシピがあるなら、スキャナーの作業台の格子へ並べる({@link RftGridCraft})。</li>
  * </ol>
  *
@@ -92,9 +94,9 @@ public final class RftQuickTake {
             return false;
         }
         long now = System.currentTimeMillis();
-        if (!queryable(mc)) {
-            // 在庫を問えない(在庫数・問いの口の機能を切ってある・サーバにこの Mod が無い): 在るかを分けられないので、取り出しだけを頼む
-            // (無ければサーバは何もしない)
+        if (!queryable(mc) || RftRemoteStock.unreachable()) {
+            // 在庫を問えない(在庫数・問いの口の機能を切ってある・サーバにこの Mod が無い・サーバがスキャナーに届かないと
+            // 答えた): 在るかを分けられないので、取り出しだけを頼む(無ければサーバは何もしない)
             request(scanner, key, false);
             return true;
         }
@@ -138,10 +140,15 @@ public final class RftQuickTake {
         return be instanceof StorageScannerTileEntity scanner ? scanner : null;
     }
 
-    /** スキャナーの画面の一覧の品を押したのと同じ通信(1 スタック。{@code GuiStorageScanner#requestItem} と同じ形)。 */
+    /**
+     * スキャナーの画面の一覧の品を押したのと同じ通信({@code GuiStorageScanner#requestItem} と同じ形)。取り出しは 1 スタック
+     * (数 -1。サーバが品の 1 スタックの数に読み替える)。作らせるのは 1 個、Shift + Alt なら 1 スタック(作る側も -1 を 1 スタック
+     * に読み替える —— {@code requestCraft})。
+     */
     private static void request(StorageScannerTileEntity scanner, RftStockPayloads.Key key, boolean craft) {
+        int amount = craft && !Screen.hasShiftDown() ? 1 : -1;
         RFToolsStorageMessages.sendToServer(PacketRequestItem.create(scanner.getDimension(),
-                scanner.getStorageScannerPos(), ALL, key.toStack(), -1, craft));
+                scanner.getStorageScannerPos(), ALL, key.toStack(), amount, craft));
     }
 
     /** スキャナーの出口の欄に別の品が在るか(サーバは何も言わずに取り出さない)。 */

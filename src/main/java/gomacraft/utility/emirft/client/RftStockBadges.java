@@ -99,10 +99,8 @@ public final class RftStockBadges {
         }
         StorageScannerContainer menu = openMenu();
         if (menu != lastMenu) {
-            // 開いた・閉じた・別のスキャナーへ替わった: 前の答えを捨てる
-            if (lastMenu != null) {
-                RftRemoteStock.clear();
-            }
+            // 開いた・閉じた・別のスキャナーへ替わった: 前の答えを捨てる(閉じた後に届いた「届かない」の答えも、ここで捨てる)
+            RftRemoteStock.clear();
             lastMenu = menu;
         }
         if (menu == null || !Features.registry().isOn(EmiRftFeatures.STOCK_QUERY)) {

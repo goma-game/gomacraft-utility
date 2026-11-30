@@ -46,14 +46,25 @@ public final class RftRemoteStock {
         }
     }
 
-    /** その品の答えを知っているか(Alt + クリックが、在庫に無いのか、まだ問うている途中なのかを分ける)。 */
+    /**
+     * その品の答えを知っているか(Alt + クリックが、在庫に無いのか、まだ問うている途中なのかを分ける)。サーバが届かないと
+     * 答えている間は偽(写しの {@code answered} は真を返すが、在庫に無いとは分からない)。
+     */
     static boolean answered(RftStockPayloads.Key key, long now) {
-        return key != null && !TOO_BIG.contains(key) && CACHE.answered(key, now);
+        return key != null && !unreachable && !TOO_BIG.contains(key) && CACHE.answered(key, now);
     }
+
+    /** サーバが最後に、届くスキャナーが無いと答えたか(次の届く答え・捨てるまで)。 */
+    static boolean unreachable() {
+        return unreachable;
+    }
+
+    private static volatile boolean unreachable;
 
     static void clear() {
         CACHE.clear();
         TOO_BIG.clear();
+        unreachable = false;
     }
 
     /** フレームの終わりに: 溜まった品を、間隔が来ていれば送る。サーバにこの Mod の口が無ければ何もしない。 */
@@ -106,8 +117,10 @@ public final class RftRemoteStock {
         long now = System.currentTimeMillis();
         if (!reply.reachable()) {
             CACHE.unreachable(now);
+            unreachable = true;
             return;
         }
+        unreachable = false;
         for (RftStockPayloads.Entry entry : reply.entries()) {
             if (entry.key() != null) {
                 CACHE.put(entry.key(), new StockIndex.Stock(entry.stored(), entry.craftable()), now);

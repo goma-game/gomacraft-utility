@@ -5,8 +5,6 @@ import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.search.SearchFeatures;
 import java.awt.Rectangle;
 import java.lang.reflect.Field;
-import java.util.Map;
-import java.util.WeakHashMap;
 import mcjty.lib.gui.Window;
 import mcjty.lib.gui.widgets.AbstractContainerWidget;
 import mcjty.lib.gui.widgets.BlockRender;
@@ -45,8 +43,12 @@ public final class RftSearchTerminal implements SearchTerminal {
     static final String SEARCH_FIELD = "searchField";
 
     private static Field searchField;
-    /** 画面 → 欄を渡す箱(画面を閉じれば消える)。 */
-    private static final Map<Screen, Box> BOXES = new WeakHashMap<>();
+    /**
+     * 今のスキャナーの画面と、その欄を渡す箱(1 組だけ。箱は mcjtylib の窓を、窓は画面を持つので、画面を鍵にした弱い表には
+     * 置けない —— 値から鍵へ届いて消えない)。スキャナーでない画面で問われたら捨てる。
+     */
+    private static Screen boxScreen;
+    private static Box box;
 
     /** 同期を反転している間に、最後に見たスキャナーの検索語(画面が替わったら捨てる)。 */
     private static Screen syncScreen;
@@ -112,19 +114,22 @@ public final class RftSearchTerminal implements SearchTerminal {
     @Override
     public EditBox field(Screen screen) {
         if (!(screen instanceof GuiStorageScanner gui)) {
+            boxScreen = null;
+            box = null;
             return null;
         }
         TextField text = textField(gui);
         if (text == null || gui.getWindow() == null) {
             return null;
         }
-        Box box = BOXES.get(screen);
-        if (box == null || box.text != text) {
-            box = new Box(gui.getWindow(), text);
-            BOXES.put(screen, box);
+        Box current = box;
+        if (current == null || boxScreen != screen || current.text != text) {
+            current = new Box(gui.getWindow(), text);
+            box = current;
+            boxScreen = screen;
         }
-        box.locate();
-        return box;
+        current.locate();
+        return current;
     }
 
     private static TextField textField(GuiStorageScanner gui) {

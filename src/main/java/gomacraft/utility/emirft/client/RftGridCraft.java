@@ -39,7 +39,9 @@ import net.minecraft.world.item.ItemStack;
  *       1.21-6.0.5 の jar で確かめた)。EMI の recipe handler はもう 1 つ登録しない(元から有る転送に重ねない)。</li>
  *   <li>枠ごとの見本の品は、材料の候補のうち、持ち物に在るか在庫数の答えに在るものを先に選ぶ(無ければ最初の候補)。</li>
  *   <li>「並べて作る」のときは、続けてスキャナーの作業台の「作る」ボタンと同じ命令({@code craftFromGrid})を送る(Alt で
- *       1 回分、Shift + Alt で 1 スタック分。材料が足りなければ RFTools が作らない)。並べた時点で、そのレシピを EMI の
+ *       1 回分、Shift + Alt で 1 スタック分。材料が足りなければ RFTools が作らない)。サーバはどちらの通信も届いた順に主の糸へ
+ *       回す({@code enqueueWork})ので、作るのは並べた後の格子のレシピ(作るレシピは、そのときの格子の枠から作る ——
+ *       {@code CraftingGrid#getActiveRecipe})。並べた時点で、そのレシピを EMI の
  *       クラフト履歴に足す(機能 {@code emi_rft_craft_history})。</li>
  * </ul>
  *
