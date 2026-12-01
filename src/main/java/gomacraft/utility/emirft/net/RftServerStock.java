@@ -117,8 +117,8 @@ public final class RftServerStock {
                 (reply, context) -> Features.guard(EmiRftFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emirft.client.RftRemoteStock.accept(reply)));
         // 端末を開いていないときの「作れるもの」の一覧(#93 の形)。持っているタブレットのスキャナーを網として名乗る
-        NetworkListSources.register(registrar, EmiRftFeatures.STOCK_QUERY, LIST_CHANNEL, "RFTools Storage",
-                RftServerStock::tabletScanners, RftServerStock::contents);
+        NetworkListSources.register(registrar, EmiRftFeatures.STOCK, EmiRftFeatures.STOCK_QUERY, LIST_CHANNEL,
+                "RFTools Storage", RftServerStock::tabletScanners, RftServerStock::contents);
     }
 
     private static void answerHeld() {

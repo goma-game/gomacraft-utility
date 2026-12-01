@@ -43,7 +43,9 @@ public final class RemoteLists {
         long key = 17;
         for (NetworkListSources.Source source : NetworkListSources.all()) {
             NetworkListState<NetworkListChannel.ItemKey> state = source.state();
-            if (!Features.registry().isOn(source.feature()) || !current.hasChannel(source.channel().query)) {
+            if (!Features.registry().isOn(source.parentFeature())
+                    || !Features.registry().isOn(source.feature())
+                    || !current.hasChannel(source.channel().query)) {
                 state.clear();
                 continue;
             }

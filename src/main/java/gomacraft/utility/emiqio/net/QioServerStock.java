@@ -103,8 +103,8 @@ public final class QioServerStock {
                 (reply, context) -> Features.guard(EmiQioFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emiqio.client.QioRemoteStock.accept(reply)));
         // 端末を開いていないときの「作れるもの」の一覧(#93 の形)。同じ機能が答える(切ってあれば答えない)
-        NetworkListSources.register(registrar, EmiQioFeatures.STOCK_QUERY, LIST_CHANNEL, "Mekanism QIO",
-                QioServerStock::frequencies, QioServerStock::contents);
+        NetworkListSources.register(registrar, EmiQioFeatures.STOCK, EmiQioFeatures.STOCK_QUERY, LIST_CHANNEL,
+                "Mekanism QIO", QioServerStock::frequencies, QioServerStock::contents);
     }
 
     private static void handle(QioStockPayloads.Query query, IPayloadContext context) {

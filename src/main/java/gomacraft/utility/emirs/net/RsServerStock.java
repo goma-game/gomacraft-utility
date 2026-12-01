@@ -103,8 +103,8 @@ public final class RsServerStock {
                 (reply, context) -> Features.guard(EmiRsFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emirs.client.RsRemoteStock.accept(reply)));
         // 端末を開いていないときの「作れるもの」の一覧(#93)。同じ機能が答える(切ってあれば答えない)
-        NetworkListSources.register(registrar, EmiRsFeatures.STOCK_QUERY, LIST_CHANNEL, "Refined Storage",
-                RsServerStock::reachableNetworks, RsServerStock::contents);
+        NetworkListSources.register(registrar, EmiRsFeatures.STOCK, EmiRsFeatures.STOCK_QUERY, LIST_CHANNEL,
+                "Refined Storage", RsServerStock::reachableNetworks, RsServerStock::contents);
     }
 
     private static void handle(RsStockPayloads.Query query, IPayloadContext context) {

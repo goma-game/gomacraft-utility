@@ -36,6 +36,21 @@ interface SearchTerminal {
     }
 
     /**
+     * 検索履歴のウィンドウを出す契機(ふつうは {@link #typing} と同じ)。Ars Nouveau の書見台は検索欄をクリックした直後も
+     * {@code active} が偽のままなので、欄をクリックで開いた履歴も出す。
+     */
+    default boolean historyFocused(EditBox field) {
+        return typing(field);
+    }
+
+    /** {@code frame} の座標範囲にマウスが乗っているか({@code AbstractWidget#isMouseOver} と違い {@code active} を見ない)。 */
+    static boolean contains(Rect2i frame, double mouseX, double mouseY) {
+        return frame != null
+                && mouseX >= frame.getX() && mouseX < frame.getX() + frame.getWidth()
+                && mouseY >= frame.getY() && mouseY < frame.getY() + frame.getHeight();
+    }
+
+    /**
      * その位置が、端末の画面の上に重なった窓(Mekanism の画面の窓など)に覆われているか。覆われていれば、検索欄・一覧の上と
      * しては扱わない(窓の下の品や欄を拾わない)。ふつうの端末は窓を持たない。
      */

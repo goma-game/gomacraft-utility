@@ -4,6 +4,7 @@ import gomacraft.utility.emiae.RemoteStockCache;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import gomacraft.utility.emiae.StockIndex;
 import gomacraft.utility.emiae.client.HeldItems;
+import gomacraft.utility.emirft.RftReplyGate;
 import gomacraft.utility.emirft.net.RftStockPayloads;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -27,6 +28,8 @@ public final class RftRemoteStock {
     /** 1 品の鍵の大きさの上限(これを越える品は、在庫数を出さない)。 */
     static final int KEY_LIMIT_BYTES = 4000;
     private static final Set<RftStockPayloads.Key> TOO_BIG = Collections.synchronizedSet(new HashSet<>());
+    private static final RftReplyGate REPLY_GATE = new RftReplyGate(
+            RemoteStockTiming.SERVER_MIN_INTERVAL_MS, RemoteStockTiming.REPLY_TIMEOUT_MS);
     private static ClientPacketListener connection;
 
     private RftRemoteStock() {
@@ -67,6 +70,7 @@ public final class RftRemoteStock {
         CACHE.clear();
         TOO_BIG.clear();
         unreachable = false;
+        REPLY_GATE.onClear();
     }
 
     /** サーバがこの Mod の問い合わせの口を持つか。 */
@@ -81,6 +85,7 @@ public final class RftRemoteStock {
         if (current != connection) {
             // 入り直した・別のサーバへ移った: 前の答えを捨てる
             clear();
+            REPLY_GATE.reset();
             connection = current;
         }
         if (current == null || !current.hasChannel(RftStockPayloads.Query.TYPE)) {
@@ -88,6 +93,9 @@ public final class RftRemoteStock {
         }
         // 端末を手に入れた・持ち替えたら、届かないの答えの後の待ちを解いて、すぐ問う(HeldItems)
         CACHE.held(HeldItems.signature(), now);
+        if (!REPLY_GATE.canSend(now)) {
+            return;
+        }
         List<RftStockPayloads.Key> keys = CACHE.takeDue(now);
         if (keys.isEmpty()) {
             return;
@@ -109,6 +117,7 @@ public final class RftRemoteStock {
         CACHE.putBack(later);
         if (!send.isEmpty()) {
             PacketDistributor.sendToServer(new RftStockPayloads.Query(send));
+            REPLY_GATE.onSend(now);
         }
     }
 
@@ -125,6 +134,9 @@ public final class RftRemoteStock {
     /** サーバの答え(NeoForge は既定で主の糸へ回してから呼ぶ)。 */
     public static void accept(RftStockPayloads.Reply reply) {
         long now = System.currentTimeMillis();
+        if (!REPLY_GATE.acceptReply(now)) {
+            return;
+        }
         if (!reply.reachable()) {
             CACHE.unreachable(now);
             unreachable = true;
