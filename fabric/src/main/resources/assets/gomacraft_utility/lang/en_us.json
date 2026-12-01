@@ -29,7 +29,7 @@
   "gomacraft_utility.screenshot.unreadable": "Could not read the screenshot, or it is too large to send.",
   "gomacraft_utility.screenshot.sending": "Sending the screenshot...",
   "gomacraft_utility.screenshot.result.accepted": "The server received the screenshot. It will appear on Discord shortly.",
-  "gomacraft_utility.screenshot.result.off": "This server does not accept screenshots.",
+  "gomacraft_utility.screenshot.result.off": "Posting screenshots is disabled on this server.",
   "gomacraft_utility.screenshot.result.busy": "The server is receiving other screenshots. Try again shortly.",
   "gomacraft_utility.screenshot.result.cooldown": "Wait a little before posting the next screenshot.",
   "gomacraft_utility.screenshot.result.too_large": "The screenshot is too large to post.",

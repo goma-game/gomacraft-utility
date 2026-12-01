@@ -46,4 +46,10 @@ public final class RsJeiHoverFix implements Feature {
     public boolean clientOnly() {
         return true;
     }
+
+    /** 遊ぶ人には見せない(持ち主の決定)。設定のファイルでは切れる。 */
+    @Override
+    public boolean shownInClientSettings() {
+        return false;
+    }
 }
