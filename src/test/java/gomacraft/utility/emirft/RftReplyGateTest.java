@@ -10,65 +10,91 @@ class RftReplyGateTest {
     private static final long TIMEOUT = 5000;
 
     @Test
-    void acceptsReplyForCurrentGeneration() {
+    void acceptsEveryReplyWithoutClear() {
         RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
-        assertFalse(gate.acceptReply(100), "送っていない返事は受けない");
-        assertTrue(gate.canSend(100));
-        gate.onSend(100);
-        assertTrue(gate.acceptReply(150));
-        assertFalse(gate.acceptReply(200), "2 重の返事は受けない");
-    }
-
-    @Test
-    void dropsStaleReplyAcrossCloseThenOpen() {
-        RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
-        // 閉画面(タブレット無し)で送信
-        gate.onSend(1000);
-        // 直後にスキャナーを開いてキャッシュを破棄
-        gate.onClear();
-        // サーバ下限が明けるまでは次を送らず待つ
-        assertFalse(gate.canSend(1200));
-        // 先着した閉画面の「届かない」返事は捨て、以後は新しい送信を許可する
-        assertFalse(gate.acceptReply(1250));
-        assertTrue(gate.canSend(1250));
-        // 開画面で送り直し、その返事は受ける
+        // サーバが重く、答えが 1.3 秒を越えて遅れて、2 本の問いが宙に浮く
+        assertTrue(gate.canSend(0));
+        gate.onSend(0);
+        assertTrue(gate.canSend(1300));
         gate.onSend(1300);
-        assertTrue(gate.acceptReply(1350));
+        // 切替が無ければ、続けて届いた 2 本とも受ける(2 本目を捨てると、その品は期限まで待たされる)
+        assertTrue(gate.acceptReply(2700), "1 本目の答えを受ける");
+        assertTrue(gate.acceptReply(2800), "2 本目の答えも受ける");
+        // 頼んでいない答え(期限を過ぎてから届いたなど)も、切替が無ければ受ける(直す前と同じ)
+        assertTrue(gate.acceptReply(2900));
     }
 
     @Test
-    void dropsStaleReplyAcrossOpenThenCloseWithoutResending() {
+    void dropsBothRepliesInFlightAtClear() {
         RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
-        // 開画面で送信
-        gate.onSend(2000);
-        // 閉じて clear(タブレット未所持なので以降送信されない)
+        gate.onSend(0);
+        gate.onSend(1300);
+        // 2 本が宙にあるまま画面を開閉した
         gate.onClear();
-        // 開画面時の在庫データ返事が遅延到着しても破棄する
-        assertFalse(gate.acceptReply(2100));
+        // 1 本目の古い答えを捨てる。2 本目がまだなので、新しい問いは送らない(送ると、古い答えと区別できない)
+        assertFalse(gate.acceptReply(2000), "切替の前の 1 本目の答えは捨てる");
+        assertFalse(gate.canSend(2400), "切替の前の問いが残る間は送らない");
+        // 2 本目の古い答えも捨てる
+        assertFalse(gate.acceptReply(2500), "切替の前の 2 本目の答えも捨てる");
+        // 切替の前の問いが片付いたので送れる。その答えは受ける
+        assertTrue(gate.canSend(2500));
+        gate.onSend(2500);
+        assertTrue(gate.acceptReply(2600), "切替の後の問いの答えは受ける");
     }
 
     @Test
-    void recoversAfterStaleReplyTimeout() {
+    void mergedStaleRepliesHoldUntilTimeoutThenAcceptFresh() {
+        RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
+        gate.onSend(0);
+        gate.onSend(1300);
+        gate.onClear();
+        // サーバが 2 本の問いをまとめて 1 つで答えた(どちらの答えかは分からないので、切替の前の答えとして捨てる)
+        assertFalse(gate.acceptReply(2000));
+        // 2 本目の答えは来ない。来ないまま新しい問いを送ると、その答えと古い答えを区別できないので、期限まで送らない
+        assertFalse(gate.canSend(2100));
+        assertFalse(gate.canSend(1300 + TIMEOUT - 1));
+        assertTrue(gate.canSend(1300 + TIMEOUT), "期限で外したら送る");
+        gate.onSend(1300 + TIMEOUT);
+        // 新しい問いの答えは受ける
+        assertTrue(gate.acceptReply(1300 + TIMEOUT + 100), "切替の後の問いの答えは受ける");
+    }
+
+    @Test
+    void holdsUntilServerFloorAfterLastStaleSend() {
         RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
         gate.onSend(1000);
         gate.onClear();
-        // 最低間隔を過ぎたら新しい送信が可能になる(前の返事は欠損した想定)
+        // 古い答えが早く届いても、切替の前の最後の送りからサーバの下限が明けるまでは送らない
+        // (古いサーバは下限を割った問いを黙って捨てる)
+        assertFalse(gate.acceptReply(1200));
         assertFalse(gate.canSend(1999));
         assertTrue(gate.canSend(2000));
-        gate.onSend(2000);
-        // 前のタイムアウト(1000 + 5000)以降に届いた返事は新しい送信への返事として通す
-        assertTrue(gate.acceptReply(6000));
     }
 
     @Test
-    void resetClearsStalePendingAcrossConnections() {
+    void clearIsIdempotentAndClearWithNothingInFlightDoesNotHold() {
+        RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
+        // 何も宙に無いときの切替は、待たせない
+        gate.onClear();
+        assertTrue(gate.canSend(0));
+        gate.onSend(5000);
+        // 同じ切替で 2 回呼ばれても、捨てるのは 1 本だけ
+        gate.onClear();
+        gate.onClear();
+        assertFalse(gate.acceptReply(5100));
+        assertTrue(gate.canSend(6000));
+        gate.onSend(6000);
+        assertTrue(gate.acceptReply(6100));
+    }
+
+    @Test
+    void resetForgetsQueriesOfPreviousConnection() {
         RftReplyGate gate = new RftReplyGate(MIN_INTERVAL, TIMEOUT);
         gate.onSend(1000);
         gate.onClear();
         assertFalse(gate.canSend(1100));
         gate.reset();
         assertTrue(gate.canSend(1100));
-        assertFalse(gate.acceptReply(1150));
         gate.onSend(1200);
         assertTrue(gate.acceptReply(1250));
     }

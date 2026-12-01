@@ -66,6 +66,15 @@ public final class SearchHistoryOverlay {
             return new HistoryLayout.Rect(field.getX(), field.getY(), field.getWidth(), field.getHeight());
         }
 
+        /**
+         * 押した場所が欄の上か(欄の外を押したら今の語を記す)。ふつうは欄の当たり({@code isMouseOver})。欄を
+         * {@code active} にしないまま入力させる端末(Ars Nouveau の書見台)は {@code isMouseOver} が常に偽なので、
+         * 端末の側が欄の枠で答える。
+         */
+        default boolean over(EditBox field, double mouseX, double mouseY) {
+            return field.isMouseOver(mouseX, mouseY);
+        }
+
         /** 欄の右に出す形({@link HistoryLayout.Mode#RIGHT})の、小さい形の右の端(右の空きの終わり)。 */
         default int sideRight(Screen screen) {
             return screen.width;
@@ -621,7 +630,7 @@ public final class SearchHistoryOverlay {
             return true;
         }
         if (index < 0) {
-            if (!field.isMouseOver(mouseX, mouseY)) {
+            if (!host(screen).over(field, mouseX, mouseY)) {
                 // 欄の外を押した。今の語を記す(⚠ Nature's Compass は欄の外を押しても focus を外さないので、
                 // focus の見張り(watchFocus)では拾えない。ウィンドウが出ていないときは見張りが拾う)
                 record(field.getValue());

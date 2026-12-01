@@ -51,6 +51,12 @@ final class TerminalSearchHistory {
                     }
 
                     @Override
+                    public boolean over(EditBox field, double mouseX, double mouseY) {
+                        // 欄の active を見ない(Ars Nouveau の書見台の欄は active にしないまま入力させる)
+                        return SearchTerminal.contains(terminal.frame(field), mouseX, mouseY);
+                    }
+
+                    @Override
                     public HistoryLayout.Mode mode() {
                         // AE2 の端末と同じ置き方(欄の左。狭ければ欄の上か端末の外へ倒す —— HistoryLayout)
                         return HistoryLayout.Mode.TERMINAL;

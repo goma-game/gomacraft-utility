@@ -18,8 +18,11 @@ public final class NetworkListSources {
     /**
      * 1 つの仕組み。
      *
-     * @param parentFeature 親の在庫表示機能の名前(クライアントで切ってあれば問わず、受け取った一覧も捨てる)
-     * @param feature       通信の機能の名前(切ってあれば問わず、受け取った一覧も捨てる)
+     * @param parentFeature 親の在庫表示機能の名前。画面の側だけが見る: 切ってあれば問わず、持っている一覧を数える前に
+     *                      捨てる({@code RemoteLists#counted})。届いた part・done の受け手はこれを見ない(届いた分は
+     *                      いったん受け、次に数えるときに捨てる)。サーバで答えるかは見ない
+     * @param feature       通信の機能の名前。切ってあれば、サーバは答えず、画面は問わず、届いた part・done も受け手が
+     *                      捨て({@code Features.guard})、持っている一覧も数える前に捨てる
      */
     public record Source(String parentFeature, String feature, NetworkListChannel channel,
             NetworkListState<NetworkListChannel.ItemKey> state) {
