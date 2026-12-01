@@ -273,9 +273,7 @@ public final class SettingsLayout {
                                 feature(MinecoloniesJeiFilterCache.ID),
                                 feature(BotanyPotsRecipeCache.ID),
                                 feature(EmiTagIngredientIndex.ID),
-                                feature(TtfGlyphLock.ID),
-                                feature(gomacraft.utility.features.rs_emi_hover_fix.RsEmiHoverFix.ID),
-                                feature(gomacraft.utility.features.rs_jei_hover_fix.RsJeiHoverFix.ID)))));
+                                feature(TtfGlyphLock.ID)))));
     }
 
     /**

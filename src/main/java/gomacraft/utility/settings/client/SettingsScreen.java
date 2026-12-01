@@ -206,6 +206,7 @@ public final class SettingsScreen extends Screen {
         clearSearchButton = Button.builder(Component.literal("×"), b -> {
             search.setValue("");
             setFocused(search);
+            search.setFocused(true);
         }).bounds(this.width / 2 + 82, top, 18, 18).build();
         addRenderableWidget(clearSearchButton);
 
@@ -332,6 +333,23 @@ public final class SettingsScreen extends Screen {
         }
     }
 
+    /** 折りたたんだ見出しの中の、戻せる項目を {@link #shown} へ足す(行は作らない)。 */
+    private void collectResettable(List<SettingsLayout.Node> nodes) {
+        for (SettingsLayout.Node node : nodes) {
+            switch (node) {
+                case SettingsLayout.FeatureNode f -> {
+                    if (usable(f.featureId()) || failed(f.featureId())) {
+                        shown.add(node);
+                    }
+                }
+                case SettingsLayout.SettingNode s -> shown.add(node);
+                case SettingsLayout.GroupNode g -> {
+                }
+            }
+            collectResettable(node.children());
+        }
+    }
+
     private int countLeafNodes(List<SettingsLayout.Node> nodes) {
         int count = 0;
         for (SettingsLayout.Node node : nodes) {
@@ -402,6 +420,8 @@ public final class SettingsScreen extends Screen {
                     rows.add(groupHeader(Component.translatable(g.labelKey()), depth, groupKey, isCollapsed,
                             count, hasChanged));
                     if (isCollapsed) {
+                        // 見出しに変更の印が出るので、「既定に戻す」も中身を対象にする
+                        collectResettable(g.children());
                         continue;
                     }
                     List<String> anyOf = g.anyOf();
@@ -602,8 +622,8 @@ public final class SettingsScreen extends Screen {
                 // 動きも変えない(次に開いた画面がファイルの値を見せるので、画面と動きを食い違わせない)
                 featureChanges.forEach(registry::setActive);
             } catch (IOException e) {
-                LOGGER.warn("gomacraft_utility: 機能の入り切りを書けない(その場の入り切りもしない): {}", e.toString());
-                problems.add(e.toString());
+                LOGGER.warn("gomacraft_utility: 機能の入り切りを書けない(その場の入り切りもしない)", e);
+                problems.add("features");
                 featureChanges.clear();
             }
         }
@@ -618,8 +638,8 @@ public final class SettingsScreen extends Screen {
             try {
                 settings.updateAndSave(settingChanges);
             } catch (IOException e) {
-                LOGGER.warn("gomacraft_utility: 手元の設定を書けない: {}", e.toString());
-                problems.add(e.toString());
+                LOGGER.warn("gomacraft_utility: 手元の設定を書けない", e);
+                problems.add("settings");
             }
         }
         if (!navigate) {
@@ -633,9 +653,14 @@ public final class SettingsScreen extends Screen {
             }
         });
         if (!problems.isEmpty()) {
+            // 例外の名前や手元のパスは出さない(詳細はログ)。書けたものの再起動の一覧は、失敗のときも出す
+            String body = I18n.get("gomacraft_utility.settings.save_failed.detail");
+            if (!restart.isEmpty()) {
+                body += "\n\n" + I18n.get("gomacraft_utility.settings.restart") + "\n" + String.join("\n", restart);
+            }
             this.minecraft.setScreen(new AlertScreen(() -> this.minecraft.setScreen(parent),
                     Component.translatable("gomacraft_utility.settings.save_failed"),
-                    Component.literal(String.join("\n", problems)), CommonComponents.GUI_OK, false));
+                    Component.literal(body), CommonComponents.GUI_OK, false));
         } else if (!restart.isEmpty()) {
             this.minecraft.setScreen(new AlertScreen(() -> this.minecraft.setScreen(parent),
                     Component.translatable("gomacraft_utility.settings.restart"),
@@ -888,6 +913,7 @@ public final class SettingsScreen extends Screen {
         private final boolean usable;
         private final boolean failed;
         private final Component label;
+        private boolean labelTruncated;
 
         ControlRow(SettingsLayout.Node node, int depth, BooleanSupplier parent, Control control,
                 boolean usable, boolean failed) {
@@ -930,6 +956,7 @@ public final class SettingsScreen extends Screen {
                 shownLabel = font.plainSubstrByWidth(rawLabel, targetWidth) + ellipsis;
             }
             graphics.drawString(font, shownLabel, x, top + (height - 8) / 2, color);
+            labelTruncated = !shownLabel.equals(rawLabel);
             control.active = enabled;
             control.setX(controlX);
             control.setY(top);
@@ -942,8 +969,11 @@ public final class SettingsScreen extends Screen {
         @Override
         List<FormattedCharSequence> tooltip() {
             StringBuilder text = new StringBuilder();
+            if (labelTruncated) {
+                text.append(label.getString());
+            }
             if (node.tooltipKey() != null && I18n.exists(node.tooltipKey())) {
-                text.append(I18n.get(node.tooltipKey()));
+                append(text, I18n.get(node.tooltipKey()));
             }
             if (node instanceof SettingsLayout.FeatureNode && failed) {
                 append(text, I18n.get("gomacraft_utility.settings.failed"));
