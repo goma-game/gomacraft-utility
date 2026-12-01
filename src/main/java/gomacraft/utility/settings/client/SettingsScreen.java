@@ -13,11 +13,13 @@ import gomacraft.utility.settings.TextWrap;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -77,6 +79,8 @@ public final class SettingsScreen extends Screen {
     private static final int COLOR_GUIDE = 0xFF606060;
     /** 検索の結果のタブの名前の帯。 */
     private static final int COLOR_TAB_BAND = 0x40FFFFFF;
+    /** マウスが乗っている行の薄い強調。 */
+    private static final int COLOR_ROW_HOVER = 0x18FFFFFF;
     /** 既定から変えた項目の名前と印(赤・灰・見出しの黄と取り違えない水色)。印は効かない行では暗くする。 */
     private static final int COLOR_CHANGED = 0xFF7FD0FF;
     private static final int COLOR_CHANGED_DIM = 0xFF3F6880;
@@ -102,8 +106,13 @@ public final class SettingsScreen extends Screen {
 
     /** いま並んでいる機能・項目(「既定に戻す」の的)。 */
     private final List<SettingsLayout.Node> shown = new ArrayList<>();
+    /** 折りたたんだトップレベルの見出し({@code tabId + ":" + groupId})。検索中は無視して全展開する。 */
+    private final Set<String> collapsed = new HashSet<>();
     private RowList list;
     private EditBox search;
+    private Button clearSearchButton;
+    private Button undoButton;
+    private Button resetButton;
     private Row hovered;
 
     public SettingsScreen(Screen parent) {
@@ -182,7 +191,7 @@ public final class SettingsScreen extends Screen {
         }
         int top = bar.getRectangle().bottom() + 4;
 
-        search = new EditBox(this.font, this.width / 2 - 100, top, 200, 18,
+        search = new EditBox(this.font, this.width / 2 - 100, top, 180, 18,
                 Component.translatable("gomacraft_utility.settings.search"));
         search.setHint(Component.translatable("gomacraft_utility.settings.search").withStyle(ChatFormatting.DARK_GRAY));
         search.setValue(query);
@@ -194,6 +203,12 @@ public final class SettingsScreen extends Screen {
         });
         addRenderableWidget(search);
 
+        clearSearchButton = Button.builder(Component.literal("×"), b -> {
+            search.setValue("");
+            setFocused(search);
+        }).bounds(this.width / 2 + 82, top, 18, 18).build();
+        addRenderableWidget(clearSearchButton);
+
         int listTop = top + 22;
         int bottom = this.height - 28;
         list = new RowList(this.minecraft, this.width, bottom - listTop, listTop);
@@ -202,17 +217,19 @@ public final class SettingsScreen extends Screen {
         int buttonWidth = 100;
         int x = this.width / 2 - (buttonWidth * 3 + 8) / 2;
         int y = this.height - 24;
-        addRenderableWidget(Button.builder(Component.translatable("gomacraft_utility.settings.undo"), b -> {
+        undoButton = Button.builder(Component.translatable("gomacraft_utility.settings.undo"), b -> {
             features.putAll(openedFeatures);
             values.putAll(openedSettings);
             rebuild(false);
         }).bounds(x, y, buttonWidth, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                Component.translatable("gomacraft_utility.settings.undo.tooltip"))).build());
-        addRenderableWidget(Button.builder(Component.translatable("gomacraft_utility.settings.reset"), b -> {
+                Component.translatable("gomacraft_utility.settings.undo.tooltip"))).build();
+        addRenderableWidget(undoButton);
+        resetButton = Button.builder(Component.translatable("gomacraft_utility.settings.reset"), b -> {
             resetVisible();
             rebuild(false);
         }).bounds(x + buttonWidth + 4, y, buttonWidth, 20).tooltip(net.minecraft.client.gui.components.Tooltip.create(
-                Component.translatable("gomacraft_utility.settings.reset.tooltip"))).build());
+                Component.translatable("gomacraft_utility.settings.reset.tooltip"))).build();
+        addRenderableWidget(resetButton);
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> commit())
                 .bounds(x + (buttonWidth + 4) * 2, y, buttonWidth, 20).build());
         rebuild(false);
@@ -273,30 +290,85 @@ public final class SettingsScreen extends Screen {
         for (SettingsLayout.Tab tab : tabs) {
             if (searching()) {
                 List<Row> found = new ArrayList<>();
-                add(found, tab.nodes(), 0, () -> true, false);
+                add(found, tab.id(), tab.nodes(), 0, () -> true, false);
                 if (tab.id().equals(SettingsLayout.DEV)) {
                     addStatus(found);
                 }
                 if (!found.isEmpty()) {
-                    rows.add(new HeaderRow(Component.translatable(tab.labelKey()), 0, true));
+                    rows.add(tabHeader(Component.translatable(tab.labelKey())));
                     rows.addAll(found);
                 }
             } else if (tab.id().equals(currentTab)) {
-                add(rows, tab.nodes(), 0, () -> true, false);
+                add(rows, tab.id(), tab.nodes(), 0, () -> true, false);
                 if (tab.id().equals(SettingsLayout.DEV)) {
                     addStatus(rows);
                 }
             }
         }
+        if (searching() && rows.isEmpty()) {
+            rows.add(new TextRow(Component.translatable("gomacraft_utility.settings.no_results"), 0, COLOR_DIM, true));
+        }
         list.setRows(rows);
         list.setScrollAmount(resetScroll ? 0 : scroll);
+        updateButtons();
+    }
+
+    private void updateButtons() {
+        if (clearSearchButton != null) {
+            clearSearchButton.active = !query.isEmpty();
+        }
+        if (undoButton != null) {
+            undoButton.active = !features.equals(openedFeatures) || !values.equals(openedSettings);
+        }
+        if (resetButton != null) {
+            boolean anyResettable = false;
+            for (SettingsLayout.Node node : shown) {
+                if (changed(node)) {
+                    anyResettable = true;
+                    break;
+                }
+            }
+            resetButton.active = anyResettable;
+        }
+    }
+
+    private int countLeafNodes(List<SettingsLayout.Node> nodes) {
+        int count = 0;
+        for (SettingsLayout.Node node : nodes) {
+            switch (node) {
+                case SettingsLayout.FeatureNode f -> {
+                    count++;
+                    count += countLeafNodes(node.children());
+                }
+                case SettingsLayout.SettingNode s -> {
+                    count++;
+                    count += countLeafNodes(node.children());
+                }
+                case SettingsLayout.GroupNode g -> count += countLeafNodes(node.children());
+            }
+        }
+        return count;
+    }
+
+    private boolean hasChangedDescendant(List<SettingsLayout.Node> nodes) {
+        for (SettingsLayout.Node node : nodes) {
+            boolean selfChanged = switch (node) {
+                case SettingsLayout.FeatureNode f -> usable(f.featureId()) && changed(node);
+                case SettingsLayout.SettingNode s -> changed(node);
+                case SettingsLayout.GroupNode g -> false;
+            };
+            if (selfChanged || hasChangedDescendant(node.children())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * @param parent   親が効いているか(描くたびに今の値で問う)
      * @param inMatch  検索で、上の段が当たっている(中身を全部出す)
      */
-    private void add(List<Row> rows, List<SettingsLayout.Node> nodes, int depth, BooleanSupplier parent,
+    private void add(List<Row> rows, String tabId, List<SettingsLayout.Node> nodes, int depth, BooleanSupplier parent,
             boolean inMatch) {
         for (SettingsLayout.Node node : nodes) {
             boolean self = inMatch || !searching() || matches(node);
@@ -323,13 +395,21 @@ public final class SettingsScreen extends Screen {
                             && (!(setting instanceof ClientSettings.Bool) || Boolean.TRUE.equals(values.get(setting)));
                 }
                 case SettingsLayout.GroupNode g -> {
-                    rows.add(new HeaderRow(Component.translatable(g.labelKey()), depth, false));
+                    String groupKey = depth == 0 && !searching() ? tabId + ":" + g.id() : null;
+                    boolean isCollapsed = groupKey != null && collapsed.contains(groupKey);
+                    int count = groupKey != null ? countLeafNodes(g.children()) : 0;
+                    boolean hasChanged = groupKey != null && hasChangedDescendant(g.children());
+                    rows.add(groupHeader(Component.translatable(g.labelKey()), depth, groupKey, isCollapsed,
+                            count, hasChanged));
+                    if (isCollapsed) {
+                        continue;
+                    }
                     List<String> anyOf = g.anyOf();
                     childEnabled = () -> parent.getAsBoolean() && (anyOf.isEmpty()
                             || anyOf.stream().anyMatch(id -> usable(id) && Boolean.TRUE.equals(features.get(id))));
                 }
             }
-            add(rows, node.children(), depth + 1, childEnabled, self && searching());
+            add(rows, tabId, node.children(), depth + 1, childEnabled, self && searching());
         }
     }
 
@@ -349,8 +429,13 @@ public final class SettingsScreen extends Screen {
             found.add(new TextRow(Component.literal(text), 1, color));
         }
         if (!found.isEmpty()) {
-            rows.add(new HeaderRow(Component.translatable("gomacraft_utility.settings.group.status"), 0, false));
-            rows.addAll(found);
+            String groupKey = !searching() ? SettingsLayout.DEV + ":status" : null;
+            boolean isCollapsed = groupKey != null && collapsed.contains(groupKey);
+            rows.add(groupHeader(Component.translatable("gomacraft_utility.settings.group.status"), 0, groupKey,
+                    isCollapsed, found.size(), false));
+            if (!isCollapsed) {
+                rows.addAll(found);
+            }
         }
     }
 
@@ -402,6 +487,7 @@ public final class SettingsScreen extends Screen {
             boolean next = !Boolean.TRUE.equals(features.get(id));
             features.put(id, next);
             b.setMessage(CommonComponents.optionStatus(next));
+            updateButtons();
         }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
         return new Control(button,
                 () -> button.setMessage(CommonComponents.optionStatus(Boolean.TRUE.equals(features.get(id)))));
@@ -413,6 +499,7 @@ public final class SettingsScreen extends Screen {
                 boolean next = !Boolean.TRUE.equals(values.get(b));
                 values.put(b, next);
                 button.setMessage(CommonComponents.optionStatus(next));
+                updateButtons();
             }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
             return new Control(control,
                     () -> control.setMessage(CommonComponents.optionStatus(Boolean.TRUE.equals(values.get(b)))));
@@ -428,6 +515,7 @@ public final class SettingsScreen extends Screen {
             String next = choices.get((at + 1) % choices.size());
             values.put(c, next);
             button.setMessage(choiceLabel(c, next));
+            updateButtons();
         }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
         return new Control(control, () -> control.setMessage(choiceLabel(c, (String) values.get(c))));
     }
@@ -469,6 +557,7 @@ public final class SettingsScreen extends Screen {
         @Override
         protected void applyValue() {
             values.put(setting, current());
+            updateButtons();
         }
     }
 
@@ -499,6 +588,7 @@ public final class SettingsScreen extends Screen {
             return;
         }
         committed = true;
+        List<String> problems = new ArrayList<>();
         Map<String, Boolean> featureChanges = new LinkedHashMap<>();
         features.forEach((id, on) -> {
             if (!Objects.equals(openedFeatures.get(id), on)) {
@@ -513,6 +603,7 @@ public final class SettingsScreen extends Screen {
                 featureChanges.forEach(registry::setActive);
             } catch (IOException e) {
                 LOGGER.warn("gomacraft_utility: 機能の入り切りを書けない(その場の入り切りもしない): {}", e.toString());
+                problems.add(e.toString());
                 featureChanges.clear();
             }
         }
@@ -528,6 +619,7 @@ public final class SettingsScreen extends Screen {
                 settings.updateAndSave(settingChanges);
             } catch (IOException e) {
                 LOGGER.warn("gomacraft_utility: 手元の設定を書けない: {}", e.toString());
+                problems.add(e.toString());
             }
         }
         if (!navigate) {
@@ -540,14 +632,18 @@ public final class SettingsScreen extends Screen {
                 restart.add("- " + paths.getOrDefault(id, I18n.get("gomacraft_utility.feature." + id)));
             }
         });
-        if (restart.isEmpty()) {
+        if (!problems.isEmpty()) {
+            this.minecraft.setScreen(new AlertScreen(() -> this.minecraft.setScreen(parent),
+                    Component.translatable("gomacraft_utility.settings.save_failed"),
+                    Component.literal(String.join("\n", problems)), CommonComponents.GUI_OK, false));
+        } else if (!restart.isEmpty()) {
+            this.minecraft.setScreen(new AlertScreen(() -> this.minecraft.setScreen(parent),
+                    Component.translatable("gomacraft_utility.settings.restart"),
+                    // Esc で閉じない(閉じると親の画面へ戻らずゲームへ戻る)。OK で親の画面へ
+                    Component.literal(String.join("\n", restart)), CommonComponents.GUI_OK, false));
+        } else {
             this.minecraft.setScreen(parent);
-            return;
         }
-        this.minecraft.setScreen(new AlertScreen(() -> this.minecraft.setScreen(parent),
-                Component.translatable("gomacraft_utility.settings.restart"),
-                // Esc で閉じない(閉じると親の画面へ戻らずゲームへ戻る)。OK で親の画面へ
-                Component.literal(String.join("\n", restart)), CommonComponents.GUI_OK, false));
     }
 
     private static FeatureConfig readFeatureConfig() {
@@ -650,18 +746,37 @@ public final class SettingsScreen extends Screen {
         }
     }
 
+    private HeaderRow tabHeader(Component label) {
+        return new HeaderRow(label, 0, true, null, false, 0, false);
+    }
+
+    private HeaderRow groupHeader(Component label, int depth, String groupKey, boolean isCollapsed, int itemCount,
+            boolean hasChanged) {
+        return new HeaderRow(label, depth, false, groupKey, isCollapsed, itemCount, hasChanged);
+    }
+
     /**
      * 見出し(まとまり・検索の結果のタブの名前)。太字と、右の端まで伸びる線で描く(操作を持つ行と分ける)。タブの名前は、
-     * 行を帯で塗って、まとまりの見出しとも分ける。
+     * 行を帯で塗って、まとまりの見出しとも分ける。トップレベルの見出しはクリックで折りたためる。
      */
     private final class HeaderRow extends Row {
         private final Component text;
         private final boolean tab;
+        private final String groupKey;
+        private final boolean isCollapsed;
+        private final int itemCount;
+        private final boolean hasChanged;
 
-        HeaderRow(Component text, int depth, boolean tab) {
+        private HeaderRow(Component label, int depth, boolean tab, String groupKey, boolean isCollapsed,
+                int itemCount, boolean hasChanged) {
             super(depth);
-            this.text = text.copy().withStyle(ChatFormatting.BOLD);
+            String title = groupKey != null ? (isCollapsed ? "▶ " : "▼ ") + label.getString() : label.getString();
+            this.text = Component.literal(title).withStyle(ChatFormatting.BOLD);
             this.tab = tab;
+            this.groupKey = groupKey;
+            this.isCollapsed = isCollapsed;
+            this.itemCount = itemCount;
+            this.hasChanged = hasChanged;
         }
 
         @Override
@@ -669,15 +784,39 @@ public final class SettingsScreen extends Screen {
                 int mouseY, boolean hovering, float partialTick) {
             if (tab) {
                 graphics.fill(left, top + 1, left + width, top + height - 1, COLOR_TAB_BAND);
+            } else if (hovering && groupKey != null) {
+                graphics.fill(left, top, left + width, top + height, COLOR_ROW_HOVER);
             }
             int x = drawGuide(graphics, top, left, height);
+            if (isCollapsed && hasChanged) {
+                graphics.fill(left + 1, top + 3, left + 3, top + height - 3, COLOR_CHANGED_DIM);
+            }
             int y = top + (height - 8) / 2;
             graphics.drawString(font, text, x, y, tab ? COLOR_TEXT : COLOR_HEADER);
-            int lineStart = x + font.width(text) + 4;
+            int textEnd = x + font.width(text);
+            if (isCollapsed) {
+                String suffix = " (" + itemCount + ")";
+                graphics.drawString(font, suffix, textEnd, y, COLOR_DIM);
+                textEnd += font.width(suffix);
+            }
+            int lineStart = textEnd + 4;
             int lineEnd = left + width - SettingsLayout.GAP;
             if (!tab && lineStart < lineEnd) {
                 graphics.fill(lineStart, y + 4, lineEnd, y + 5, COLOR_GUIDE);
             }
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            if (groupKey != null && button == 0) {
+                if (!collapsed.add(groupKey)) {
+                    collapsed.remove(groupKey);
+                }
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                rebuild(false);
+                return true;
+            }
+            return false;
         }
 
         @Override
@@ -691,15 +830,21 @@ public final class SettingsScreen extends Screen {
         }
     }
 
-    /** 字だけの行(開発者のタブの起動時の状態)。 */
+    /** 字だけの行(開発者のタブの起動時の状態、検索の該当なし)。 */
     private final class TextRow extends Row {
         private final Component text;
         private final int color;
+        private final boolean centered;
 
         TextRow(Component text, int depth, int color) {
+            this(text, depth, color, false);
+        }
+
+        TextRow(Component text, int depth, int color, boolean centered) {
             super(depth);
             this.text = text;
             this.color = color;
+            this.centered = centered;
         }
 
         @Override
@@ -707,7 +852,12 @@ public final class SettingsScreen extends Screen {
                 int mouseY, boolean hovering, float partialTick) {
             int x = drawGuide(graphics, top, left, height);
             String shown = font.plainSubstrByWidth(text.getString(), left + width - x - 2);
-            graphics.drawString(font, shown, x, top + (height - 8) / 2, color);
+            int y = top + (height - 8) / 2;
+            if (centered) {
+                graphics.drawCenteredString(font, shown, left + width / 2, y, color);
+            } else {
+                graphics.drawString(font, shown, x, y, color);
+            }
             if (hovering && shown.length() < text.getString().length()) {
                 hovered = this;
             }
@@ -759,6 +909,9 @@ public final class SettingsScreen extends Screen {
         @Override
         public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX,
                 int mouseY, boolean hovering, float partialTick) {
+            if (hovering) {
+                graphics.fill(left, top, left + width, top + height, COLOR_ROW_HOVER);
+            }
             boolean enabled = usable && parent.getAsBoolean();
             boolean changed = changed();
             int x = drawGuide(graphics, top, left, height);
@@ -767,9 +920,18 @@ public final class SettingsScreen extends Screen {
                 graphics.fill(left + 1, top + 3, left + 3, top + height - 3, enabled ? COLOR_CHANGED : COLOR_CHANGED_DIM);
             }
             int color = failed ? COLOR_FAILED : !enabled ? COLOR_DIM : changed ? COLOR_CHANGED : COLOR_TEXT;
-            graphics.drawString(font, label, x, top + (height - 8) / 2, color);
+            int controlX = left + width - SettingsLayout.CONTROL_WIDTH - SettingsLayout.GAP;
+            int maxLabelWidth = Math.max(0, controlX - x - SettingsLayout.GAP);
+            String rawLabel = label.getString();
+            String shownLabel = rawLabel;
+            if (font.width(rawLabel) > maxLabelWidth) {
+                String ellipsis = "…";
+                int targetWidth = Math.max(0, maxLabelWidth - font.width(ellipsis));
+                shownLabel = font.plainSubstrByWidth(rawLabel, targetWidth) + ellipsis;
+            }
+            graphics.drawString(font, shownLabel, x, top + (height - 8) / 2, color);
             control.active = enabled;
-            control.setX(left + width - SettingsLayout.CONTROL_WIDTH - SettingsLayout.GAP);
+            control.setX(controlX);
             control.setY(top);
             control.render(graphics, mouseX, mouseY, partialTick);
             if (hovering) {
@@ -803,6 +965,7 @@ public final class SettingsScreen extends Screen {
                 }
                 reset(node);
                 sync.run();
+                updateButtons();
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 return true;
             }
