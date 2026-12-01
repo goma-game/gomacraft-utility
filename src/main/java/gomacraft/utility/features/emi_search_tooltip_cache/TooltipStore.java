@@ -171,6 +171,21 @@ public final class TooltipStore {
         }
     }
 
+    /**
+     * 鍵の {@code mod_files} に書く Mod のファイルの名前: パスの名前。名前の無いパス(ファイルシステムの根 —— Sodium が
+     * jar の中の jar を渡す形)は、そのファイルの Mod の id の組にする。
+     *
+     * <p>⚠ 読み込みの部品の {@code IModFile#getFileName} は使わない。パスの名前をそのまま文字にするので、根を渡されると
+     * 例外になる。
+     */
+    public static String modFileName(Path path, List<String> modIds) {
+        Path name = path == null ? null : path.getFileName();
+        if (name != null) {
+            return name.toString();
+        }
+        return "mods:" + String.join(",", modIds.stream().sorted().toList());
+    }
+
     /** 1 つの文字列の指紋(SHA-256)。 */
     public static String digest(String value) {
         return HexFormat.of().formatHex(sha256().digest(value.getBytes(StandardCharsets.UTF_8)));

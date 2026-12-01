@@ -165,10 +165,15 @@ class TooltipStoreTest {
                 var parentFs = java.nio.file.FileSystems.newFileSystem(parent)) {
             List<String> lines = new ArrayList<>();
             for (Path file : files) {
-                lines.add(TooltipStore.describeModFile(file.getFileName().toString(), file));
+                lines.add(TooltipStore.describeModFile(TooltipStore.modFileName(file, List.of()), file));
             }
-            lines.add(TooltipStore.describeModFile("root-mod.jar", rootFs.getPath("/")));
-            lines.add(TooltipStore.describeModFile("inner.jar", parentFs.getPath("inner.jar")));
+            // 根(名前の無いパス)は、名前を Mod の id の組にする(パスの名前を読むと例外になる)
+            Path rootPath = rootFs.getPath("/");
+            String rootName = TooltipStore.modFileName(rootPath, List.of("zmod", "amod"));
+            assertEquals("mods:amod,zmod", rootName);
+            lines.add(TooltipStore.describeModFile(rootName, rootPath));
+            Path inner = parentFs.getPath("inner.jar");
+            lines.add(TooltipStore.describeModFile(TooltipStore.modFileName(inner, List.of("inner")), inner));
             return TooltipStore.fingerprint(lines.stream());
         }
     }
