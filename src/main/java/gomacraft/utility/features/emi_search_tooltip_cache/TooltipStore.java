@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -146,17 +147,22 @@ public final class TooltipStore {
     }
 
     /**
-     * 鍵の {@code mod_files} の 1 行: Mod のファイルの名前と、ふつうのファイルなら大きさと更新の時刻。
+     * 鍵の {@code mod_files} の 1 行: Mod のファイルの名前と、手元のディスクの上のふつうのファイルなら大きさと更新の時刻。
      *
-     * <p>⚠ ふつうのファイルでないもの(フォルダ、jar の中の jar を開いたファイルシステムの根など)は大きさと時刻を入れない。
-     * Sodium(NeoForge 版 0.8)は自分の jar の中の jar を、その jar を開いた zip のファイルシステムの根({@code /})として
-     * 読み込みに渡す。JDK の zip のファイルシステムは、項目の無い根の更新の時刻に開いた時刻を返すので、起動のたびに
-     * 違い、作り置きが毎回外れていた。名前は読み込みが付けた名前を使う(根のパスには名前が無い)。中身の変わり目は、
-     * 版の組(鍵の {@code mods})と外の jar の大きさと時刻で気付く。
+     * <p>⚠ ディスクの上のふつうのファイルでないもの(jar の中の jar、jar の中の jar を開いたファイルシステムの根、フォルダ)は、
+     * 名前だけにする。起動のたびに値が変わり、作り置きが毎回外れていたため。
+     * <ul>
+     *   <li>同じ jar の中の jar を複数の Mod が持つと、読み込みが選ぶ親は起動ごとに変わりうる。親ごとに jar の中の項目の
+     *       時刻が違う(例: 1980 年の固定の時刻と、作った日の時刻)。</li>
+     *   <li>Sodium(NeoForge 版 0.8)は自分の jar の中の jar を、開いたファイルシステムの根({@code /})として読み込みに渡す。
+     *       JDK の zip のファイルシステムは、項目の無い根の時刻に開いた時刻を返す。</li>
+     * </ul>
+     * 名前は読み込みが付けた名前を使う(根のパスには名前が無い)。中身の変わり目は、版の組(鍵の {@code mods})と、
+     * 外の jar の大きさと時刻で気付く。
      */
     public static String describeModFile(String name, Path path) {
-        if (path == null || !Files.isRegularFile(path)) {
-            return name + "|dir";
+        if (path == null || path.getFileSystem() != FileSystems.getDefault() || !Files.isRegularFile(path)) {
+            return name + "|nested";
         }
         try {
             return name + "|" + Files.size(path) + "|" + Files.getLastModifiedTime(path).toMillis();
