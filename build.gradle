@@ -199,6 +199,10 @@ dependencies {
     // 使うので、組み立てには要らない。当て先の試験が jar を読む)。Modrinth の maven の版の ID で引く(同じ版の番号の
     // Fabric 版と取り違えない。sha1 は追加時に Modrinth の API とパックの jar で一度照らした)
     testRuntimeOnly "maven.modrinth:refined-storage-emi-integration:${refinedstorage_emi_integration_version}"
+    // rs_jei_hover_fix: Refined Storage の JEI の統合の画面の手に当てる(同じく型は使わず、当て先の試験が jar を読む)。
+    // Modrinth の NeoForge 版の 1.0.0。パックの jar とは配り元が違い sha1 は合わないが、当て先の 2 つのクラスの中身は
+    // 追加時に照らして同じだった
+    testRuntimeOnly "maven.modrinth:refined-storage-jei-integration:${refinedstorage_jei_integration_version}"
 
     // emi_it_stock・emi_it_quick_craft・emi_it_grid_craft・emi_it_craft_history・it_english_search: Integrated Terminals の
     // 端末の画面の側の写し(タブごと・チャンネルごとの在庫とクラフトの候補)と、作業台つきのタブのクリックと、名前の検索の

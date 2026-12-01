@@ -257,7 +257,37 @@ public final class RemoteStockCache<K> {
         return missed != null && missed >= TIMEOUTS_AS_ANSWERED;
     }
 
+    /**
+     * 手持ちの品の組(端末を探す欄 —— 持ち物・Curios の枠 —— にある品の種類)の印を渡す。フレームごとに呼んでよい。
+     * 印が前と変わったら(端末を手に入れた・持ち替えた・手放した)、次の送りを待たせない:
+     * <ul>
+     *   <li>サーバが届かないと答えた後の、問わない間({@code unreachableBackoffMs})を解く。端末を持たないうちに問うと
+     *       届かないと答えが来て、その後に端末を手に入れても、この間が明けるまで数が出なかった。</li>
+     *   <li>出している数は出したまま、問い直しの順へ回す(届く網が替わりうる)。</li>
+     * </ul>
+     * 送る間隔({@code newKeyIntervalMs}・{@code sendIntervalMs})は崩さない(前に送った時刻は変えない)ので、サーバの
+     * 1 人あたりの下限({@link QueryGate})を割る速さでは送らない。「届かない」の印も、答えが来るまで変えない(待っている
+     * あいだに、ほかの仕組みの数を描く順を止めない)。最初の 1 回は印を覚えるだけ。
+     */
+    public void held(long signature, long now) {
+        if (heldKnown && signature == heldSignature) {
+            return;
+        }
+        boolean first = !heldKnown;
+        heldKnown = true;
+        heldSignature = signature;
+        if (first) {
+            return;
+        }
+        quietUntil = Long.MIN_VALUE / 2;
+        known.replaceAll((key, k) -> now - k.at() < ttlMs ? new Known(k.stock(), now - ttlMs) : k);
+    }
+
+    private boolean heldKnown;
+    private long heldSignature;
+
     public void clear() {
+        heldKnown = false;
         known.clear();
         wanted.clear();
         ahead.clear();

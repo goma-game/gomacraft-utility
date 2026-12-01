@@ -8,6 +8,7 @@ import gomacraft.utility.search.SearchFeatures;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 
@@ -75,6 +76,19 @@ public final class CreateSearchTerminal implements SearchTerminal {
     @Override
     public EditBox field(Screen screen) {
         return screen instanceof StockKeeperRequestScreen stockKeeper ? stockKeeper.searchBox : null;
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。Create 6.0.10: 欄は画面の左上から (71, 22)、幅 100・高さ 9、枠無し。見えている枠は Stock Keeper の検索の帯
+     * (stock_keeper.png の STOCK_KEEPER_REQUEST_SEARCH)の、虫眼鏡を含む窪み (49, 18) から (176, 33) まで。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x - 22, y - 4, w + 28, h + 7);
     }
 
     @Override

@@ -145,6 +145,26 @@ public final class TooltipStore {
         return count[0] + ":" + HexFormat.of().formatHex(digest.digest());
     }
 
+    /**
+     * 鍵の {@code mod_files} の 1 行: Mod のファイルの名前と、ふつうのファイルなら大きさと更新の時刻。
+     *
+     * <p>⚠ ふつうのファイルでないもの(フォルダ、jar の中の jar を開いたファイルシステムの根など)は大きさと時刻を入れない。
+     * Sodium(NeoForge 版 0.8)は自分の jar の中の jar を、その jar を開いた zip のファイルシステムの根({@code /})として
+     * 読み込みに渡す。JDK の zip のファイルシステムは、項目の無い根の更新の時刻に開いた時刻を返すので、起動のたびに
+     * 違い、作り置きが毎回外れていた。名前は読み込みが付けた名前を使う(根のパスには名前が無い)。中身の変わり目は、
+     * 版の組(鍵の {@code mods})と外の jar の大きさと時刻で気付く。
+     */
+    public static String describeModFile(String name, Path path) {
+        if (path == null || !Files.isRegularFile(path)) {
+            return name + "|dir";
+        }
+        try {
+            return name + "|" + Files.size(path) + "|" + Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException | RuntimeException e) {
+            return name + "|?";
+        }
+    }
+
     /** 1 つの文字列の指紋(SHA-256)。 */
     public static String digest(String value) {
         return HexFormat.of().formatHex(sha256().digest(value.getBytes(StandardCharsets.UTF_8)));

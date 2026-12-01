@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.integratedterminals.api.terminalstorage.ITerminalStorageSlot;
@@ -67,6 +68,19 @@ public final class ItSearchTerminal implements SearchTerminal {
     @Override
     public EditBox field(Screen screen) {
         return screen instanceof ContainerScreenTerminalStorage<?, ?> terminal ? terminal.getFieldSearch() : null;
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。Integrated Terminals 1.11.1: 欄は画面の左上から (103, 27)、幅は検索の幅 - 10・高さ 20、枠無し。見えている枠は
+     * part_terminal_storage.png のタブの背景の検索の帯(画面の左上から (102, 25)、幅は検索の幅 + 1・高さ 12)。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x - 1, y - 2, w + 11, 12);
     }
 
     @Override

@@ -121,4 +121,42 @@ class TooltipStoreTest {
         assertTrue(without.get("4 mfe").contains("tooltip:mekanism:basic_energy_cube#1"));
         assertTrue(without.get("zzz").isEmpty());
     }
+
+    /**
+     * 鍵の mod_files は、同じ Mod の組なら起動をまたいで同じで、Mod を 1 つ替えると変わる。jar の中の jar を開いた
+     * ファイルシステムの根(Sodium の形)は、開くたびに更新の時刻が変わるので、時刻を鍵に入れない。
+     */
+    @Test
+    void modFilesKeyIsStableAcrossLaunchesAndChangesWithAMod() throws Exception {
+        Path a = jar("a.jar", "one");
+        Path b = jar("b.jar", "two");
+        String first = modFiles(List.of("a.jar", "b.jar"), List.of(a, b), b);
+        Thread.sleep(20);
+        String second = modFiles(List.of("a.jar", "b.jar"), List.of(a, b), b);
+        assertEquals(first, second, "同じ組で鍵が変わった(jar の中の jar の根の時刻を入れている)");
+        Path c = jar("c.jar", "three-longer");
+        assertTrue(!first.equals(modFiles(List.of("a.jar", "c.jar"), List.of(a, c), b)), "Mod を替えても鍵が変わらない");
+    }
+
+    private Path jar(String name, String body) throws IOException {
+        Path path = dir.resolve(name);
+        try (var out = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(path))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("x.txt"));
+            out.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        return path;
+    }
+
+    /** 外の jar と、{@code nested} を zip のファイルシステムで開いた根(起動のたびに開き直す)を並べた鍵。 */
+    private static String modFiles(List<String> names, List<Path> files, Path nested) throws IOException {
+        try (var fs = java.nio.file.FileSystems.newFileSystem(nested)) {
+            List<String> lines = new ArrayList<>();
+            for (int i = 0; i < files.size(); i++) {
+                lines.add(TooltipStore.describeModFile(names.get(i), files.get(i)));
+            }
+            lines.add(TooltipStore.describeModFile("nested-mod.jar", fs.getPath("/")));
+            return TooltipStore.fingerprint(lines.stream());
+        }
+    }
 }

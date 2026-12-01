@@ -4,6 +4,7 @@ import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResour
 import gomacraft.utility.emiae.RemoteStockCache;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import gomacraft.utility.emiae.StockIndex;
+import gomacraft.utility.emiae.client.HeldItems;
 import gomacraft.utility.emirs.net.RsStockPayloads;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -74,6 +75,8 @@ public final class RsRemoteStock {
         if (current == null || !current.hasChannel(RsStockPayloads.Query.TYPE)) {
             return;
         }
+        // 端末を手に入れた・持ち替えたら、届かないの答えの後の待ちを解いて、すぐ問う(HeldItems)
+        CACHE.held(HeldItems.signature(), now);
         List<PlatformResourceKey> keys = CACHE.takeDue(now);
         if (keys.isEmpty()) {
             return;

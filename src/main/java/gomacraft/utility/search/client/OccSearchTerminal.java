@@ -12,6 +12,7 @@ import gomacraft.utility.search.SearchFeatures;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.ModList;
@@ -108,6 +109,19 @@ public final class OccSearchTerminal implements SearchTerminal {
             return sync.gomacraftUtility$syncSearchBar();
         }
         return null;
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。Occultism 1.227.0: 欄は画面の上の背景から (57, 7)、幅 90・高さ 9、枠無し。見えている枠は
+     * storage_controller_top.png の (55, 5) から (144, 16) までの箱(欄の当たりの右の端は箱より 2 外に出る)。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x - 2, y - 2, w, h + 3);
     }
 
     @Override

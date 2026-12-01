@@ -189,4 +189,31 @@ class RemoteStockCacheTest {
         c.clear();
         assertTrue(c.takeDue(10200).isEmpty());
     }
+
+    @Test
+    void changingHeldItemsEndsTheBackoffButKeepsTheSendInterval() {
+        RemoteStockCache<String> c = cache();
+        c.held(1, 0);
+        c.get("a", 0);
+        assertEquals(List.of("a"), c.takeDue(0));
+        c.unreachable(100);
+        c.held(1, 1000);
+        c.get("a", 1000);
+        assertEquals(List.of(), c.takeDue(1000), "手持ちが同じなら、届かないの間は待つ");
+        c.held(2, 1000);
+        assertEquals(List.of("a"), c.takeDue(1000), "端末を手に入れたら、間を待たずに問う");
+        c.unreachable(1100);
+        c.held(3, 1200);
+        c.get("a", 1200);
+        assertEquals(List.of(), c.takeDue(1200), "前に送ってから短いほうの間隔の内は、手持ちが変わっても送らない");
+        c.get("a", 1600);
+        assertEquals(List.of("a"), c.takeDue(1600));
+
+        RemoteStockCache<String> d = cache();
+        d.held(1, 0);
+        d.put("b", new StockIndex.Stock(5, false), 0);
+        d.held(2, 100);
+        assertEquals(5, d.get("b", 1100).stored(), "持ち替えても、出している数は消さない");
+        assertEquals(List.of("b"), d.takeDue(1100), "持ち替えたら、出している数を問い直す");
+    }
 }

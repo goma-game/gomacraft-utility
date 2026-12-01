@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -96,6 +97,19 @@ public final class RsSearchTerminal implements SearchTerminal {
             }
         }
         return null;
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。Refined Storage 2.0.9: 欄は画面の左上から (95, 7)、幅 67・高さ 9、枠無し(SearchFieldWidget)。見えている枠は格子の
+     * 背景の絵(textures/gui/grid.png の上の 19 行。左上に等倍で描く)の (93, 5) から (168, 16) までの箱(縁の線を含む)。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x - 2, y - 2, w + 9, h + 3);
     }
 
     @Override

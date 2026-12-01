@@ -611,9 +611,10 @@ public final class TooltipCacheClient {
         // Mod の組と版(EMI とこの Mod を含む)
         key.put("mods", TooltipStore.fingerprint(ModList.get().getMods().stream()
                 .map(m -> m.getModId() + "@" + m.getVersion())));
-        // 版の同じ作り直しにも気付くよう、jar の名前・大きさ・更新の時刻も(中身の指紋は、全部の jar を読むので取らない)
+        // 版の同じ作り直しにも気付くよう、jar の名前・大きさ・更新の時刻も(中身の指紋は、全部の jar を読むので取らない)。
+        // 名前は Mod の読み込みが付けた名前、大きさと時刻はふつうのファイルのときだけ(TooltipStore#describeModFile)
         key.put("mod_files", TooltipStore.fingerprint(ModList.get().getModFiles().stream()
-                .map(f -> describeFile(f.getFile().getFilePath()))));
+                .map(f -> TooltipStore.describeModFile(f.getFile().getFileName(), f.getFile().getFilePath()))));
         key.put("language", mc.getLanguageManager().getSelected());
         // 訳の中身(資源のパック・Mod・KubeJS の訳を含む、読み込まれた後の表)と、表を包む Mod の有無
         Language language = Language.getInstance();

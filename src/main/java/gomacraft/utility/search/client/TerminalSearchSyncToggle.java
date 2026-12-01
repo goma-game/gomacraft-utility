@@ -4,8 +4,8 @@ import gomacraft.utility.Features;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -95,23 +95,14 @@ final class TerminalSearchSyncToggle {
             return;
         }
         var g = event.getGuiGraphics();
+        Rect2i frame = terminal.frame(field);
         if (inverted) {
-            g.renderOutline(field.getX() - 1, field.getY() - 1, field.getWidth() + 2, field.getHeight() + 2, OUTLINE);
+            SearchFrame.outline(g, frame, OUTLINE);
         }
         Component text = notice;
         if (text == null || Util.getMillis() > noticeUntil) {
             return;
         }
-        var font = Minecraft.getInstance().font;
-        int width = font.width(text);
-        // 欄の下に出す。右の端は欄の右に揃え、画面からはみ出さない
-        int screenWidth = event.getScreen().width;
-        int x = Math.max(2, Math.min(field.getX() + field.getWidth() - width, screenWidth - width - 2));
-        int y = field.getY() + field.getHeight() + 3;
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 500);
-        g.fill(x - 2, y - 2, x + width + 2, y + 10, 0xE0101010);
-        g.drawString(font, text, x, y, 0xFF8CC0FF, false);
-        g.pose().popPose();
+        SearchFrame.notice(g, frame, text, event.getScreen().width);
     }
 }

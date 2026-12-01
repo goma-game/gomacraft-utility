@@ -3,6 +3,7 @@ package gomacraft.utility.emiqio.client;
 import gomacraft.utility.emiae.RemoteStockCache;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import gomacraft.utility.emiae.StockIndex;
+import gomacraft.utility.emiae.client.HeldItems;
 import gomacraft.utility.emiqio.net.QioStockPayloads;
 import gomacraft.utility.netlist.NetworkListChannel;
 import io.netty.buffer.Unpooled;
@@ -75,6 +76,8 @@ public final class QioRemoteStock {
         if (current == null || !current.hasChannel(QioStockPayloads.Query.TYPE)) {
             return;
         }
+        // 端末を手に入れた・持ち替えたら、届かないの答えの後の待ちを解いて、すぐ問う(HeldItems)
+        CACHE.held(HeldItems.signature(), now);
         List<NetworkListChannel.ItemKey> keys = CACHE.takeDue(now);
         if (keys.isEmpty()) {
             return;

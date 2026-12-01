@@ -8,7 +8,6 @@ import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.ae2_search_sync_toggle.MEStorageScreenSyncAccessor;
 import gomacraft.utility.search.SearchFeatures;
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -103,25 +102,16 @@ public final class Ae2SearchSyncToggle {
             return;
         }
         var g = event.getGuiGraphics();
+        // 欄の見た目の枠(字の位置より 2 ずつ外。AE2 の欄が自分で描く)
+        Rect2i frame = field.getTooltipArea();
         if (inverted) {
-            // 欄の見た目の枠(字の位置より 2 ずつ外)の 1 つ外
-            Rect2i area = field.getTooltipArea();
-            g.renderOutline(area.getX() - 1, area.getY() - 1, area.getWidth() + 2, area.getHeight() + 2, OUTLINE);
+            SearchFrame.outline(g, frame, OUTLINE);
         }
         Component text = notice;
         if (text == null || Util.getMillis() > noticeUntil) {
             return;
         }
-        var font = Minecraft.getInstance().font;
-        int width = font.width(text);
-        // 欄の下に出す(欄の左は検索語の履歴のウィンドウの場所)。右の端は欄の右に揃え、画面からはみ出さない
-        Rect2i area = field.getTooltipArea();
-        int x = Math.max(2, Math.min(area.getX() + area.getWidth() - width, screen.width - width - 2));
-        int y = area.getY() + area.getHeight() + 3;
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 500);
-        g.fill(x - 2, y - 2, x + width + 2, y + 10, 0xE0101010);
-        g.drawString(font, text, x, y, 0xFF8CC0FF, false);
-        g.pose().popPose();
+        // 欄の下に出す(欄の左は検索語の履歴のウィンドウの場所)
+        SearchFrame.notice(g, frame, text, screen.width);
     }
 }
