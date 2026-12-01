@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -143,6 +144,46 @@ public final class TooltipStore {
             count[0]++;
         });
         return count[0] + ":" + HexFormat.of().formatHex(digest.digest());
+    }
+
+    /**
+     * 鍵の {@code mod_files} の 1 行: Mod のファイルの名前と、手元のディスクの上のふつうのファイルなら大きさと更新の時刻。
+     *
+     * <p>⚠ ディスクの上のふつうのファイルでないもの(jar の中の jar、jar の中の jar を開いたファイルシステムの根、フォルダ)は、
+     * 名前だけにする。起動のたびに値が変わり、作り置きが毎回外れていたため。
+     * <ul>
+     *   <li>同じ jar の中の jar を複数の Mod が持つと、読み込みが選ぶ親は起動ごとに変わりうる。親ごとに jar の中の項目の
+     *       時刻が違う(例: 1980 年の固定の時刻と、作った日の時刻)。</li>
+     *   <li>Sodium(NeoForge 版 0.8)は自分の jar の中の jar を、開いたファイルシステムの根({@code /})として読み込みに渡す。
+     *       JDK の zip のファイルシステムは、項目の無い根の時刻に開いた時刻を返す。</li>
+     * </ul>
+     * 名前は読み込みが付けた名前を使う(根のパスには名前が無い)。中身の変わり目は、版の組(鍵の {@code mods})と、
+     * 外の jar の大きさと時刻で気付く。
+     */
+    public static String describeModFile(String name, Path path) {
+        if (path == null || path.getFileSystem() != FileSystems.getDefault() || !Files.isRegularFile(path)) {
+            return name + "|nested";
+        }
+        try {
+            return name + "|" + Files.size(path) + "|" + Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException | RuntimeException e) {
+            return name + "|?";
+        }
+    }
+
+    /**
+     * 鍵の {@code mod_files} に書く Mod のファイルの名前: パスの名前。名前の無いパス(ファイルシステムの根 —— Sodium が
+     * jar の中の jar を渡す形)は、そのファイルの Mod の id の組にする。
+     *
+     * <p>⚠ 読み込みの部品の {@code IModFile#getFileName} は使わない。パスの名前をそのまま文字にするので、根を渡されると
+     * 例外になる。
+     */
+    public static String modFileName(Path path, List<String> modIds) {
+        Path name = path == null ? null : path.getFileName();
+        if (name != null) {
+            return name.toString();
+        }
+        return "mods:" + String.join(",", modIds.stream().sorted().toList());
     }
 
     /** 1 つの文字列の指紋(SHA-256)。 */

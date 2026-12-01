@@ -121,4 +121,60 @@ class TooltipStoreTest {
         assertTrue(without.get("4 mfe").contains("tooltip:mekanism:basic_energy_cube#1"));
         assertTrue(without.get("zzz").isEmpty());
     }
+
+    /**
+     * 鍵の mod_files は、同じ Mod の組なら起動をまたいで同じで、Mod を 1 つ替えると変わる。jar の中の jar は、開くたびに
+     * 時刻が変わる形(開いたファイルシステムの根 —— Sodium の形)も、起動ごとに選ばれる親が替わって項目の時刻が違う形も
+     * あるので、時刻を鍵に入れない。
+     */
+    @Test
+    void modFilesKeyIsStableAcrossLaunchesAndChangesWithAMod() throws Exception {
+        Path a = jar("a.jar", "x.txt", "one", 0L);
+        Path b = jar("b.jar", "x.txt", "two", 0L);
+        // 同じ jar の中の jar を持つ 2 つの親(項目の時刻だけが違う)
+        Path parent1 = jar("p1.jar", "inner.jar", "same", 315_532_800_000L);
+        Path parent2 = jar("p2.jar", "inner.jar", "same", 1_793_000_000_000L);
+        String first = modFiles(List.of(a, b), b, parent1);
+        Thread.sleep(20);
+        String second = modFiles(List.of(a, b), b, parent2);
+        assertEquals(first, second, "同じ組で鍵が変わった(jar の中の jar の時刻を入れている)");
+        Path c = jar("c.jar", "x.txt", "three-longer", 0L);
+        assertTrue(!first.equals(modFiles(List.of(a, c), b, parent1)), "Mod を替えても鍵が変わらない");
+    }
+
+    private Path jar(String name, String entry, String body, long time) throws IOException {
+        Path path = dir.resolve(name);
+        try (var out = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(path))) {
+            var e = new java.util.zip.ZipEntry(entry);
+            if (time != 0L) {
+                e.setTime(time);
+            }
+            out.putNextEntry(e);
+            out.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        return path;
+    }
+
+    /**
+     * 外の jar と、{@code root} を開いた根(起動のたびに開き直す)と、{@code parent} の中の jar を並べた鍵。名前は外の
+     * jar のファイルの名前と、決まった名前(読み込みが付ける名前の代わり)。
+     */
+    private static String modFiles(List<Path> files, Path root, Path parent) throws IOException {
+        try (var rootFs = java.nio.file.FileSystems.newFileSystem(root);
+                var parentFs = java.nio.file.FileSystems.newFileSystem(parent)) {
+            List<String> lines = new ArrayList<>();
+            for (Path file : files) {
+                lines.add(TooltipStore.describeModFile(TooltipStore.modFileName(file, List.of()), file));
+            }
+            // 根(名前の無いパス)は、名前を Mod の id の組にする(パスの名前を読むと例外になる)
+            Path rootPath = rootFs.getPath("/");
+            String rootName = TooltipStore.modFileName(rootPath, List.of("zmod", "amod"));
+            assertEquals("mods:amod,zmod", rootName);
+            lines.add(TooltipStore.describeModFile(rootName, rootPath));
+            Path inner = parentFs.getPath("inner.jar");
+            lines.add(TooltipStore.describeModFile(TooltipStore.modFileName(inner, List.of("inner")), inner));
+            return TooltipStore.fingerprint(lines.stream());
+        }
+    }
 }

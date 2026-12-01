@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
 
 /**
@@ -88,6 +89,20 @@ public final class ArsSearchTerminal implements SearchTerminal {
     @Override
     public boolean typing(EditBox field) {
         return field.isFocused() && field.active;
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。Ars Nouveau 5.13.5: 欄は画面の左上から (115, 6)、幅 60・高さ 9、
+     * 枠無し(NoShadowTextField)。見えている枠は検索の紙(textures/gui/search_paper.png を (102, 3) に等倍)の紙の外形
+     * (102, 3) から (173, 15) まで(縁が波打つので、紙を囲む箱。下の端の 1 点の飛び出しは含めない)。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x - 13, y - 3, w + 12, h + 4);
     }
 
     @Override

@@ -139,7 +139,16 @@ public final class TooltipCacheClient {
             return;
         }
         long start = System.nanoTime();
-        Map<String, String> key = currentKey(mc, level);
+        Map<String, String> key;
+        try {
+            key = currentKey(mc, level);
+        } catch (RuntimeException e) {
+            // 鍵を作れない(読み込みの部品の思わぬ形など): 機能を止めず、この回は作り置きを使わない(EMI が普通に作る。
+            // 鍵が無いので保存もしない)。次の起動で、また鍵を作ってみる
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 鍵を作れないので、この回は使わない({})",
+                    FeatureRegistry.describe(e));
+            return;
+        }
         Map<String, Entry> stored = Map.of();
         String outcome;
         try {
@@ -611,9 +620,15 @@ public final class TooltipCacheClient {
         // Mod の組と版(EMI とこの Mod を含む)
         key.put("mods", TooltipStore.fingerprint(ModList.get().getMods().stream()
                 .map(m -> m.getModId() + "@" + m.getVersion())));
-        // 版の同じ作り直しにも気付くよう、jar の名前・大きさ・更新の時刻も(中身の指紋は、全部の jar を読むので取らない)
+        // 版の同じ作り直しにも気付くよう、jar の名前・大きさ・更新の時刻も(中身の指紋は、全部の jar を読むので取らない)。
+        // 大きさと時刻はふつうのファイルのときだけ(TooltipStore#describeModFile)。⚠ 名前に IModFile#getFileName を
+        // 使わない(パスの名前をそのまま読むので、ファイルシステムの根を渡されると例外になる —— TooltipStore#modFileName)
         key.put("mod_files", TooltipStore.fingerprint(ModList.get().getModFiles().stream()
-                .map(f -> describeFile(f.getFile().getFilePath()))));
+                .map(f -> {
+                    Path path = f.getFile().getFilePath();
+                    return TooltipStore.describeModFile(TooltipStore.modFileName(path,
+                            f.getMods().stream().map(m -> m.getModId()).toList()), path);
+                })));
         key.put("language", mc.getLanguageManager().getSelected());
         // 訳の中身(資源のパック・Mod・KubeJS の訳を含む、読み込まれた後の表)と、表を包む Mod の有無
         Language language = Language.getInstance();

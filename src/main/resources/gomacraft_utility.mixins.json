@@ -24,6 +24,8 @@
     "rs_english_search.ItemGridResourceEnglishMixin",
     "rs_emi_hover_fix.GridEmiStackProviderMixin",
     "rs_emi_hover_fix.ResourceEmiStackProviderMixin",
+    "rs_jei_hover_fix.GridGuiContainerHandlerMixin",
+    "rs_jei_hover_fix.ResourceGuiContainerHandlerMixin",
     "emi_it_stock.EmiScreenSpaceItMixin",
     "emi_it_quick_craft.EmiScreenManagerItMixin",
     "emi_it_craft_history.ItCraftingTabHistoryMixin",

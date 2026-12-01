@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -134,6 +135,19 @@ public final class QioSearchTerminal implements SearchTerminal {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("QIO の検索欄を読めない", e);
         }
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。Mekanism 10.7.19: 返す欄は GuiTextField の中の EditBox(外の部品から右へ 2・下へ 1、枠無し)。見えている枠は外の
+     * 部品が element_holder.png で描く箱(外の部品の 1 つ外。欄から見て左へ 3・上へ 2、幅は欄 + 2、高さは欄 + 2)。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x - 3, y - 2, w + 2, h + 2);
     }
 
     @Override

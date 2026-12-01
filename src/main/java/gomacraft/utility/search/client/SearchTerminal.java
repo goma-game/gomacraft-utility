@@ -3,6 +3,7 @@ package gomacraft.utility.search.client;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 
 /**
  * AE2 の端末と同じ検索の機能(F キー・EMI との同期の一時反転・検索語の履歴 —— #116)を足す、AE2 でない端末の形。
@@ -40,6 +41,16 @@ interface SearchTerminal {
      */
     default boolean covered(Screen screen, double mouseX, double mouseY) {
         return false;
+    }
+
+    /**
+     * 検索欄の、見えている枠(画面の背景の絵か欄が描く、検索語を囲む箱)の位置と大きさ(枠の線を含む)。同期を反転している
+     * あいだの縁は、AE2 の端末と同じく、この 1 つ外に描く({@link SearchFrame})。欄の当たりの大きさと見えている枠は、
+     * 端末ごとに違う(枠は背景の絵にあり、欄はその内側の字の場所だけを持つ)ので、端末ごとに背景の絵と欄の置き方を読んで
+     * 決める。ふつうは欄の当たりの大きさをそのまま使う。
+     */
+    default Rect2i frame(EditBox field) {
+        return new Rect2i(field.getX(), field.getY(), field.getWidth(), field.getHeight());
     }
 
     /** 検索欄に語を入れて、端末の一覧を絞り直す。 */

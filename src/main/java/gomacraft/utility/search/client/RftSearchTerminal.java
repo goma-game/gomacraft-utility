@@ -15,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -143,6 +144,19 @@ public final class RftSearchTerminal implements SearchTerminal {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("スキャナーの検索欄を読めない", e);
         }
+    }
+
+    /**
+     * 見えている枠({@link SearchTerminal#frame})。RFTools Storage 6.0.5 / McJtyLib 9.0.22: 欄(この Mod の代わりの欄)は McJtyLib の TextField の当たりと同じ。TextField
+     * は当たりの右と下の 1 つ内側までに枠を描く(RenderHelper.drawThickBeveledBox に端を含めて渡す)。
+     */
+    @Override
+    public Rect2i frame(EditBox field) {
+        int x = field.getX();
+        int y = field.getY();
+        int w = field.getWidth();
+        int h = field.getHeight();
+        return new Rect2i(x, y, w - 1, h - 1);
     }
 
     @Override

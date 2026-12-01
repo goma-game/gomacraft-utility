@@ -84,6 +84,8 @@ public final class RemoteStock {
         if (current == null || !current.hasChannel(StockPayloads.Query.TYPE)) {
             return;
         }
+        // 端末を手に入れた・持ち替えたら、届かないの答えの後の待ちを解いて、すぐ問う(HeldItems)
+        CACHE.held(HeldItems.signature(), now);
         List<AEKey> keys = CACHE.takeDue(now);
         if (keys.isEmpty()) {
             return;
