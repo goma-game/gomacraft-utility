@@ -106,6 +106,7 @@ public final class SettingsScreen extends Screen {
 
     /** いま並んでいる機能・項目(「既定に戻す」の的)。 */
     private final List<SettingsLayout.Node> shown = new ArrayList<>();
+    private boolean refocusSearch;
     /** 折りたたんだトップレベルの見出し({@code tabId + ":" + groupId})。検索中は無視して全展開する。 */
     private final Set<String> collapsed = new HashSet<>();
     private RowList list;
@@ -205,8 +206,7 @@ public final class SettingsScreen extends Screen {
 
         clearSearchButton = Button.builder(Component.literal("×"), b -> {
             search.setValue("");
-            setFocused(search);
-            search.setFocused(true);
+            refocusSearch = true;
         }).bounds(this.width / 2 + 82, top, 18, 18).build();
         addRenderableWidget(clearSearchButton);
 
@@ -681,6 +681,21 @@ public final class SettingsScreen extends Screen {
     }
 
     // ---- 描く ----
+
+    /**
+     * ⚠ 部品を押した後、{@code ContainerEventHandler#mouseClicked} が押した部品へ focus を移すので、onPress の中で
+     * 検索欄へ戻しても上書きされる。× の onPress は旗だけ立て、ここで super の後に戻す。
+     */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        refocusSearch = false;
+        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        if (refocusSearch && search != null) {
+            refocusSearch = false;
+            setFocused(search);
+        }
+        return handled;
+    }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
