@@ -124,7 +124,7 @@
   "gomacraft_utility.feature.emi_ae_craftables": "Craftables from network",
   "gomacraft_utility.feature.emi_ae_craftables.tooltip": "While an AE2 Crafting Terminal is open, or while carrying a connected portable terminal, EMI's Craftables also counts stored network items. Items that can only be autocrafted are not counted as materials.",
   "gomacraft_utility.settings.emi_ae_craftables.wireless": "Include portable terminals",
-  "gomacraft_utility.settings.emi_ae_craftables.wireless.tooltip": "Even with no terminal open, counts stored items reached by carried or Curios terminals (AE2, Refined Storage, Portable QIO, Occultism Storage Remote, and RFTools Storage Tablet). Active only when the closed-screen/server stock query feature is enabled.",
+  "gomacraft_utility.settings.emi_ae_craftables.wireless.tooltip": "Even with no terminal open, counts stored items reached by carried or Curios terminals (AE2, Refined Storage, Portable QIO, Occultism Storage Remote, and RFTools Storage Tablet). Each storage is counted only when both its closed-screen/server stock query feature and its parent Stock counts feature are enabled.",
   "gomacraft_utility.feature.emi_ae_sidebar_craft": "Prefer entry recipe",
   "gomacraft_utility.feature.emi_ae_sidebar_craft.tooltip": "When Alt + click fills the AE2 grid from Crafting History, Craftables, or a favorited recipe, uses that entry's recipe first. Otherwise behaves like Alt + click in the item list.",
   "gomacraft_utility.feature.ae_stock_query": "Also when closed",

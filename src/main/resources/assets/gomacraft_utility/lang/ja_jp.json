@@ -124,7 +124,7 @@
   "gomacraft_utility.feature.emi_ae_craftables": "ネットワーク在庫で「作れるもの」",
   "gomacraft_utility.feature.emi_ae_craftables.tooltip": "AE2 のクラフトターミナルを開いている間、または携帯端末（無線・ポータブル）でネットワークにつながっている間、EMI の「作れるもの」がストレージ内の在庫も数えます。自動クラフトでのみ作れるアイテムは材料に数えません。",
   "gomacraft_utility.settings.emi_ae_craftables.wireless": "携帯端末の在庫も数える",
-  "gomacraft_utility.settings.emi_ae_craftables.wireless.tooltip": "端末を開いていない間も、手持ちや Curios 欄の端末（AE2 無線ターミナル・Refined Storage 無線グリッド・ポータブル QIO・Occultism ストレージリモート・RFTools Storage タブレット）がつながる在庫を数えます。閉画面／サーバー問い合わせの機能がオンのときだけ有効です。",
+  "gomacraft_utility.settings.emi_ae_craftables.wireless.tooltip": "端末を開いていない間も、手持ちや Curios 欄の端末（AE2 無線ターミナル・Refined Storage 無線グリッド・ポータブル QIO・Occultism ストレージリモート・RFTools Storage タブレット）がつながる在庫を数えます。各ストレージの閉画面／サーバー問い合わせの機能と、その親の「在庫数表示」がどちらもオンのときだけ、そのストレージを数えます。",
   "gomacraft_utility.feature.emi_ae_sidebar_craft": "履歴などのレシピを優先",
   "gomacraft_utility.feature.emi_ae_sidebar_craft.tooltip": "AE2 のクラフトターミナルで、クラフト履歴・作れるもの・お気に入りのレシピを Alt+クリックしてグリッドに並べるとき、その項目のレシピを優先して使います。その他の動作は一覧からの Alt+クリックと同じです。",
   "gomacraft_utility.feature.ae_stock_query": "ターミナル外でも在庫を表示",
