@@ -105,7 +105,7 @@ public final class ServerStock {
                 (reply, context) -> Features.guard(EmiAeFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emiae.client.RemoteStock.accept(reply)));
         // 端末を開いていないときの「作れるもの」の一覧(#93)。同じ機能が答える(切ってあれば答えない)
-        NetworkListSources.register(registrar, EmiAeFeatures.STOCK_QUERY, LIST_CHANNEL, "AE2",
+        NetworkListSources.register(registrar, EmiAeFeatures.STOCK, EmiAeFeatures.STOCK_QUERY, LIST_CHANNEL, "AE2",
                 ServerStock::reachableGrids, ServerStock::contents);
     }
 

@@ -103,8 +103,8 @@ public final class OccServerStock {
                 (reply, context) -> Features.guard(EmiOccFeatures.STOCK_QUERY,
                         () -> gomacraft.utility.emiocc.client.OccRemoteStock.accept(reply)));
         // 端末を開いていないときの「作れるもの」の一覧(#93 の形)。同じ機能が答える(切ってあれば答えない)
-        NetworkListSources.register(registrar, EmiOccFeatures.STOCK_QUERY, LIST_CHANNEL, "Occultism",
-                OccServerStock::controllers, OccServerStock::contents);
+        NetworkListSources.register(registrar, EmiOccFeatures.STOCK, EmiOccFeatures.STOCK_QUERY, LIST_CHANNEL,
+                "Occultism", OccServerStock::controllers, OccServerStock::contents);
     }
 
     private static void handle(OccStockPayloads.Query query, IPayloadContext context) {

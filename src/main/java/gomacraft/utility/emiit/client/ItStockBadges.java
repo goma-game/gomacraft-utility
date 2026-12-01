@@ -64,6 +64,9 @@ public final class ItStockBadges {
     private static final Snapshot<FluidStack> FLUIDS = new Snapshot<>();
     private static final BadgeLayout.AmountLabelCache<EmiStack> AMOUNT_LABELS =
             new BadgeLayout.AmountLabelCache<>(CACHE_LIMIT);
+    /** 上の帯・左下の札の数の書き方(短い方)。ほかの側と同じく、一覧の札と取り合わないよう別に持つ。 */
+    private static final BadgeLayout.AmountLabelCache<EmiStack> CORNER_LABELS =
+            new BadgeLayout.AmountLabelCache<>(CACHE_LIMIT);
 
     private ItStockBadges() {
     }
@@ -86,6 +89,7 @@ public final class ItStockBadges {
         ITEMS.clear();
         FLUIDS.clear();
         AMOUNT_LABELS.clear();
+        CORNER_LABELS.clear();
     }
 
     /** {@code EmiScreenManager.ScreenSpace#render} の最後から呼ばれる(mixin)。 */
@@ -414,7 +418,7 @@ public final class ItStockBadges {
         if (stock.stored() <= 0) {
             return;
         }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), true,
+        String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> format(key, stock.stored(), SlotAmounts.SLOT_LARGE_FONT));
         int width = font.width(label);
         long amount = ((ItemEmiStack) favorite.getStack()).getAmount();

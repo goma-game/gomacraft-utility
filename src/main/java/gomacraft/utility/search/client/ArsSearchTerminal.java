@@ -2,6 +2,7 @@ package gomacraft.utility.search.client;
 
 import com.hollingsworth.arsnouveau.client.container.CraftingTerminalScreen;
 import com.hollingsworth.arsnouveau.client.gui.NoShadowTextField;
+import gomacraft.utility.Features;
 import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.mixin.ars_search_sync_toggle.CraftingTerminalScreenSyncAccessor;
 import gomacraft.utility.search.SearchFeatures;
@@ -11,6 +12,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Ars Nouveau の保管の書見台({@code CraftingTerminalScreen})の検索の機能(#116。Ars Nouveau 5.13.5 の jar で確かめた)。
@@ -31,6 +35,9 @@ public final class ArsSearchTerminal implements SearchTerminal {
     /** Ars Nouveau の「EMI(と JEI)と同期する」検索の形の値。 */
     private static final int SYNC = 1;
 
+    /** {@code active == false} の間に検索欄を左クリックされた記録(履歴ウィンドウを開くため)。 */
+    private static EditBox clickedField;
+
     private ArsSearchTerminal() {
     }
 
@@ -44,6 +51,38 @@ public final class ArsSearchTerminal implements SearchTerminal {
 
     public static void initHistory(FeatureContext context) throws Exception {
         TerminalSearchHistory.init(INSTANCE);
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.MouseButtonPressed.Pre.class,
+                event -> Features.guard(SearchFeatures.ARS_SEARCH_HISTORY, () -> onHistoryMousePress(event)));
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.Closing.class,
+                event -> Features.guard(SearchFeatures.ARS_SEARCH_HISTORY, ArsSearchTerminal::forgetClicked));
+        Features.registry().onActiveChange(SearchFeatures.ARS_SEARCH_HISTORY, active -> {
+            if (!active) {
+                forgetClicked();
+            }
+        });
+    }
+
+    private static void onHistoryMousePress(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            return;
+        }
+        double mouseX = event.getMouseX();
+        double mouseY = event.getMouseY();
+        if (SearchHistoryOverlay.isOverShownWindow(mouseX, mouseY)) {
+            return;
+        }
+        Screen screen = event.getScreen();
+        EditBox field = INSTANCE.field(screen);
+        if (field != null && field.isVisible() && SearchTerminal.contains(INSTANCE.frame(field), mouseX, mouseY)
+                && !INSTANCE.covered(screen, mouseX, mouseY)) {
+            clickedField = field;
+        } else {
+            clickedField = null;
+        }
+    }
+
+    private static void forgetClicked() {
+        clickedField = null;
     }
 
     /** {@code updateSearch} が読む検索の形(mixin が、設定の値をこれで読み替える)。反転していなければ設定のまま。 */
@@ -89,6 +128,11 @@ public final class ArsSearchTerminal implements SearchTerminal {
     @Override
     public boolean typing(EditBox field) {
         return field.isFocused() && field.active;
+    }
+
+    @Override
+    public boolean historyFocused(EditBox field) {
+        return typing(field) || (field.isFocused() && field == clickedField);
     }
 
     /**

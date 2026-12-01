@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -60,16 +61,56 @@ public final class RftSearchTerminal implements SearchTerminal {
 
     public static void initKey(FeatureContext context) {
         TerminalSearchKey.init(context, INSTANCE);
+        registerCleanup(SearchFeatures.RFT_SEARCH_KEY, false);
     }
 
     public static void initSync(FeatureContext context) {
         TerminalSearchSyncToggle.init(INSTANCE);
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class,
                 event -> Features.guard(SearchFeatures.RFT_SEARCH_SYNC_TOGGLE, () -> copyToEmi(event.getScreen())));
+        registerCleanup(SearchFeatures.RFT_SEARCH_SYNC_TOGGLE, true);
     }
 
     public static void initHistory(FeatureContext context) throws Exception {
         TerminalSearchHistory.init(INSTANCE);
+        registerCleanup(SearchFeatures.RFT_SEARCH_HISTORY, false);
+    }
+
+    private static void registerCleanup(String feature, boolean includeSync) {
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.Closing.class,
+                event -> Features.guard(feature, () -> {
+                    if (event.getScreen() == boxScreen) {
+                        forgetBox();
+                    }
+                    if (includeSync && event.getScreen() == syncScreen) {
+                        forgetSync();
+                    }
+                }));
+        NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
+                event -> Features.guard(feature, () -> {
+                    forgetBox();
+                    if (includeSync) {
+                        forgetSync();
+                    }
+                }));
+        Features.registry().onActiveChange(feature, active -> {
+            if (!active) {
+                forgetBox();
+                if (includeSync) {
+                    forgetSync();
+                }
+            }
+        });
+    }
+
+    private static void forgetBox() {
+        boxScreen = null;
+        box = null;
+    }
+
+    private static void forgetSync() {
+        syncScreen = null;
+        syncSeen = null;
     }
 
     /** 同期を反転している間、スキャナーの検索語が変わったら EMI の検索欄へ写す(描画のたびに見る。比べるのは文字だけ)。 */

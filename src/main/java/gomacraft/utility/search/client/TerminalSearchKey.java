@@ -71,7 +71,7 @@ final class TerminalSearchKey {
         }
         boolean alt = (event.getModifiers() & GLFW.GLFW_MOD_ALT) != 0;
         String text;
-        if (fill && !alt && field.isVisible() && field.isMouseOver(mouse[0], mouse[1])
+        if (fill && !alt && field.isVisible() && SearchTerminal.contains(terminal.frame(field), mouse[0], mouse[1])
                 && !terminal.covered(screen, mouse[0], mouse[1])) {
             // F を端末の検索欄の上で押したら、欄の語を EMI の検索欄へ入れる(EMI の検索欄の上の F の逆)。欄が空・EMI の
             // 検索欄が出ていないときは何もしない(キーも止めない)

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.Rect2i;
 
 /**
  * AE2 でない端末({@link SearchTerminal})の検索欄の横に出す検索語の履歴(#116)。ウィンドウの形と操作は
@@ -40,7 +41,13 @@ final class TerminalSearchHistory {
 
                     @Override
                     public boolean focused(EditBox field) {
-                        return terminal.typing(field);
+                        return terminal.historyFocused(field);
+                    }
+
+                    @Override
+                    public HistoryLayout.Rect bounds(EditBox field) {
+                        Rect2i frame = terminal.frame(field);
+                        return new HistoryLayout.Rect(frame.getX(), frame.getY(), frame.getWidth(), frame.getHeight());
                     }
 
                     @Override
