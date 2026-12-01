@@ -14,7 +14,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 displayURL="https://github.com/goma-game/gomacraft-utility"
 description='''
-gomacraft サーバー向けのユーティリティ Mod。新要素は追加せず、利便性の向上と不具合修正のみを行います。
+gomacraft サーバー向けのユーティリティ Mod。新要素は追加せず、各種ストレージ Mod（AE2・Refined Storage・Integrated Terminals・Ars Nouveau・Mekanism QIO・Occultism・Create・RFTools Storage）と EMI の連携、検索機能の拡張、Discord 連携、軽量化と不具合修正を行います。
 '''
 
 [[mixins]]
