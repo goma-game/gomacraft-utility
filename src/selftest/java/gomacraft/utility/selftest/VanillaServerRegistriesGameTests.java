@@ -38,8 +38,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * クライアントの接続は CI で作れないので、素のサーバが送る一覧(バニラの項目だけ、サーバの番号の順、中身は既知のパック)を
  * このサーバの登録から作り、クライアントと同じ読み込み({@code RegistryDataLoader} の network の読み込み)へ通す。
  *
- * <p>手元の Mod の項目として、自己検査のデータ({@code data/gomacraft_utility/enchantment/selftest_probe.json}・
- * {@code worldgen/biome/selftest_probe.json})と、わざと読めない項目(この試験の中だけで足す)を使う。
+ * <p>手元の Mod の項目として、自己検査のデータ({@code data/gomacraft_utility/} の {@code enchantment}・
+ * {@code worldgen/biome}・{@code wolf_variant} の {@code selftest_probe.json}。wolf_variant は、足さない biome を id で
+ * 直に指す)と、わざと読めない項目(この試験の中だけで足す)を使う。
  */
 @GameTestHolder(GomacraftUtility.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -88,6 +89,11 @@ public final class VanillaServerRegistriesGameTests {
         }
         helper.assertTrue(idOf(enchantments, PROBE) >= elements.get(Registries.ENCHANTMENT).size(),
                 "足した項目がサーバの項目より前に在る");
+        // 足さない biome を id で直に指す項目(登録を固める所で落ちる —— 名指しで外せない)は、その登録ごと足さず、
+        // ほかの登録の項目は残す(上のエンチャント)
+        helper.assertTrue(server.registryOrThrow(Registries.WOLF_VARIANT).containsKey(PROBE), "前提: 自己検査の wolf_variant が無い");
+        helper.assertTrue(!loaded.registryOrThrow(Registries.WOLF_VARIANT).containsKey(PROBE),
+                "足さない biome を指す wolf_variant " + PROBE + " が入っている");
         // biome は足さない(このサーバには自己検査の Mod の biome が在る)
         helper.assertTrue(server.registryOrThrow(Registries.BIOME).containsKey(PROBE), "前提: 自己検査の biome が無い");
         helper.assertTrue(loaded.registryOrThrow(Registries.BIOME).keySet().stream()

@@ -48,8 +48,9 @@ import org.slf4j.LoggerFactory;
  *   <li>biome は足さない({@link #SKIPPED})。</li>
  *   <li>足す項目は中身を持たせず(「既知のパック」の項目と同じ形)、読み込みが手元のデータから読む。手元のデータは、
  *       NeoForge がクライアントの「信頼するパック」に入れている Mod のデータ({@link #openLocalData})。</li>
- *   <li>読めない項目は外して読み直す。外す項目が無くなっても読み込みが通らなければ、何も足さずに諦める
- *       ({@code null} を返し、呼び手は元の読み込みをそのまま回す —— 今までの動き)。</li>
+ *   <li>読めない項目は外して読み直し、それでも通らなければ登録ごとに足して通る登録だけを残す({@link #load})。
+ *       どう足しても通らなければ、何も足さずに諦める({@code null} を返し、呼び手は元の読み込みをそのまま回す ——
+ *       今までの動き)。</li>
  * </ul>
  */
 public final class ModRegistryFill {
@@ -112,8 +113,16 @@ public final class ModRegistryFill {
     }
 
     /**
-     * サーバの一覧({@code elements})に手元の Mod の項目を足して読む。足すものが無い・読めないときは {@code null}
-     * (呼び手が元の読み込みを回す)。{@code loader} の例外は受けて 1 行出す(元の読み込みの例外は、呼び手が元のとおり出す)。
+     * サーバの一覧({@code elements})に手元の Mod の項目を足して読む。足すものが無い・どう足しても読めないときは {@code null}
+     * (呼び手が元の読み込みを回す)。{@code loader} の例外は受ける(元の読み込みの例外は、呼び手が元のとおり出す)。
+     *
+     * <p>順に狭める:
+     * <ol>
+     *   <li>全部の登録の項目を足して読む。読めなかった項目(読み解けない・JSON でない)は外して読み直す。</li>
+     *   <li>それでも通らない(外す項目を名指しできない —— 足した項目が、読み込みに無い項目を id で直に指していて、
+     *       登録を固める所で落ちるなど)ときは、登録ごとに 1 つずつ足して、通る登録だけを残す(登録の並びの順。後の登録を
+     *       指す登録のために、外れた登録をもう一周試す)。</li>
+     * </ol>
      */
     @Nullable
     public static RegistryAccess.Frozen load(
@@ -122,17 +131,68 @@ public final class ModRegistryFill {
             Loader loader, long start) {
         Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> extras = extras(elements, registries, local);
         if (extras.isEmpty()) {
+            LOGGER.info("gomacraft_utility: vanilla_server_registries: NeoForge でないサーバの登録に足す Mod の項目が無い");
             return null;
         }
         Set<ResourceKey<?>> dropped = new LinkedHashSet<>();
+        Attempt all = attempt(elements, provider, registries, local, loader, extras, dropped);
+        if (all.loaded() != null) {
+            logLoaded(all.loaded(), all.tried(), dropped, List.of(), start);
+            return all.loaded();
+        }
+        LOGGER.warn("gomacraft_utility: vanilla_server_registries: Mod の登録の項目を全部足すと読み込みが通らないので、登録ごとに"
+                + "試す({})", all.error());
+        Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
+        List<ResourceKey<? extends Registry<?>>> pending = new ArrayList<>();
+        for (RegistryDataLoader.RegistryData<?> data : registries) {
+            if (extras.containsKey(data.key())) {
+                pending.add(data.key());
+            }
+        }
+        Attempt last = null;
+        for (int pass = 0; pass < 2 && !pending.isEmpty(); pass++) {
+            List<ResourceKey<? extends Registry<?>>> rejected = new ArrayList<>();
+            for (ResourceKey<? extends Registry<?>> registry : pending) {
+                Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = new HashMap<>(accepted);
+                candidate.put(registry, extras.get(registry));
+                Attempt one = attempt(elements, provider, registries, local, loader, candidate, dropped);
+                if (one.loaded() != null) {
+                    accepted = candidate;
+                    last = one;
+                } else {
+                    rejected.add(registry);
+                }
+            }
+            if (rejected.size() == pending.size()) {
+                break;
+            }
+            pending = rejected;
+        }
+        if (last == null) {
+            LOGGER.warn("gomacraft_utility: vanilla_server_registries: どの登録に Mod の項目を足しても読み込みが通らないので、"
+                    + "足さずに読む(外した項目 {} 件)", dropped.size());
+            return null;
+        }
+        logLoaded(last.loaded(), last.tried(), dropped, pending, start);
+        return last.loaded();
+    }
+
+    /** 1 回の試し(足した形で読めたもの、試した項目、読めなかったときの理由)。 */
+    private record Attempt(@Nullable RegistryAccess.Frozen loaded, Collection<ResourceKey<?>> tried, String error) {
+    }
+
+    /** {@code extras} を足して読む。読めなかった項目を外して、外す項目が増える間だけ読み直す({@code dropped} に書き足す)。 */
+    private static Attempt attempt(
+            Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
+            ResourceProvider provider, List<RegistryDataLoader.RegistryData<?>> registries, ResourceManager local,
+            Loader loader, Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> extras,
+            Set<ResourceKey<?>> dropped) {
+        String error = "";
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             Recorder recorder = new Recorder();
             Map<ResourceLocation, ResourceKey<?>> extraFiles = new HashMap<>();
             Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> augmented =
                     augment(elements, extras, dropped, extraFiles);
-            if (extraFiles.isEmpty()) {
-                return null;
-            }
             ResourceProvider composite = file -> {
                 ResourceKey<?> key = extraFiles.get(file);
                 if (key == null) {
@@ -147,23 +207,18 @@ public final class ModRegistryFill {
                 recording.add(recording(data, recorder));
             }
             try {
-                RegistryAccess.Frozen loaded = loader.load(augmented, composite, recording);
-                logLoaded(loaded, extraFiles.values(), dropped, start);
-                return loaded;
+                return new Attempt(loader.load(augmented, composite, recording), extraFiles.values(), "");
             } catch (RuntimeException e) {
+                error = e.toString();
                 Set<ResourceKey<?>> bad = recorder.failedOrUnfinished();
                 bad.removeAll(dropped);
                 if (bad.isEmpty()) {
-                    LOGGER.warn("gomacraft_utility: vanilla_server_registries: Mod の登録の項目を足すと読み込みが通らないので、"
-                            + "足さずに読む({})", e.toString());
-                    return null;
+                    break;
                 }
                 dropped.addAll(bad);
             }
         }
-        LOGGER.warn("gomacraft_utility: vanilla_server_registries: 読めない Mod の項目を外しても読み込みが通らないので、足さずに読む"
-                + "(外した {} 件)", dropped.size());
-        return null;
+        return new Attempt(null, List.of(), error);
     }
 
     /**
@@ -293,7 +348,7 @@ public final class ModRegistryFill {
 
     /** 足した項目(条件で読み飛ばされたものは数えない)を、登録ごとの件数で 1 行に出す。 */
     private static void logLoaded(RegistryAccess loaded, Collection<ResourceKey<?>> tried, Set<ResourceKey<?>> dropped,
-            long start) {
+            List<ResourceKey<? extends Registry<?>>> skippedRegistries, long start) {
         List<ResourceKey<?>> added = tried.stream()
                 .filter(k -> loaded.registry(k.registryKey()).map(r -> r.containsKey(k.location())).orElse(false))
                 .toList();
@@ -301,10 +356,11 @@ public final class ModRegistryFill {
                 k -> k.registry().getPath(), TreeMap::new, Collectors.counting()));
         String dropSample = dropped.stream().limit(8).map(k -> k.registry().getPath() + " " + k.location())
                 .collect(Collectors.joining(", "));
+        String skipped = skippedRegistries.stream().map(k -> k.location().toString()).collect(Collectors.joining(", "));
         LOGGER.info("gomacraft_utility: vanilla_server_registries: NeoForge でないサーバの登録に、手元の Mod の項目を {} 件足した"
-                        + "({})。読めずに外した: {} 件{}。{} ms",
+                        + "({})。読めずに外した: {} 件{}。足せなかった登録: {}。{} ms",
                 added.size(), byRegistry, dropped.size(), dropped.isEmpty() ? "" : "(" + dropSample
                         + (dropped.size() > 8 ? ", …" : "") + ")",
-                (System.nanoTime() - start) / 1_000_000);
+                skipped.isEmpty() ? "無し" : skipped, (System.nanoTime() - start) / 1_000_000);
     }
 }
