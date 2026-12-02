@@ -53,6 +53,8 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -106,21 +108,22 @@ public final class TooltipCacheClient {
         });
     }
 
-    static Path file() {
-        return FMLPaths.GAMEDIR.get().resolve(GomacraftUtility.MOD_ID).resolve("emi_search_cache").resolve("tooltips.bin");
+    /** 保存の置き場。保存は鍵ごとに 1 つ({@link TooltipStore#slotFile}。数の上限と消す順は {@link TooltipStore#MAX_SLOTS})。 */
+    static Path dir() {
+        return FMLPaths.GAMEDIR.get().resolve(GomacraftUtility.MOD_ID).resolve("emi_search_cache");
     }
 
     /**
-     * 突き合わせの済んでいない印。作り置きを渡す前に置き、突き合わせが最後まで走ったら消す。印が残っていれば(ゲームを
-     * 閉じた・抜けた・機能を止めた・待ちが切れた)、次の回はその保存を信用せずに作り直す。
+     * 突き合わせの済んでいない印を消す(印は保存ごと —— {@link TooltipStore#uncheckedMark})。印は作り置きを渡す前に置き、
+     * 突き合わせが最後まで走ったら消す。印が残っていれば(ゲームを閉じた・抜けた・機能を止めた・待ちが切れた)、次にその
+     * 保存の鍵で入った回は、保存を信用せずに作り直す。
      */
-    static Path uncheckedMark() {
-        return file().resolveSibling("tooltips.bin.unchecked");
-    }
-
-    private static void clearUncheckedMark() {
+    private static void clearUncheckedMark(Path file) {
+        if (file == null) {
+            return;
+        }
         try {
-            Files.deleteIfExists(uncheckedMark());
+            Files.deleteIfExists(TooltipStore.uncheckedMark(file));
         } catch (IOException e) {
             LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 突き合わせの印を消せない(次の回は作り直す): {}",
                     FeatureRegistry.describe(e));
@@ -138,6 +141,14 @@ public final class TooltipCacheClient {
         if (level == null) {
             return;
         }
+        if (nonNeoForge(mc.getConnection())) {
+            // NeoForge でないサーバ(ロビーなど。入れるのは vanilla_server_join): 作り置きを使わず、保存もしない。
+            // 待ち合わせの場所で EMI の検索を使う回は少なく、焼き付けは裏で走る。保存すると、Mod のサーバの保存を
+            // 数の上限から押し出す
+            LOGGER.info("gomacraft_utility: EMI の検索の作り置き: NeoForge でないサーバなので使わない(保存もしない)");
+            return;
+        }
+        removeLegacy();
         long start = System.nanoTime();
         Map<String, String> key;
         try {
@@ -151,22 +162,28 @@ public final class TooltipCacheClient {
         }
         Map<String, Entry> stored = Map.of();
         String outcome;
+        // 取れなかった値を含む鍵は、どれとも合わない。保存すると、使える保存を数の上限から押し出すだけなので保存しない
+        Path file = TooltipStore.available(key) ? TooltipStore.slotFile(dir(), key) : null;
         try {
-            TooltipStore.Snapshot snapshot = TooltipStore.read(file());
-            if (snapshot == null) {
-                outcome = "保存が無いので作る";
+            TooltipStore.Snapshot snapshot = file == null ? null : TooltipStore.read(file);
+            if (file == null) {
+                outcome = "鍵の値を取れなかったので作る(保存しない。取れなかった値: "
+                        + String.join(", ", unavailableNames(key)) + ")";
+            } else if (snapshot == null) {
+                outcome = "鍵の同じ保存が無いので作る" + missDetail(file, key);
             } else {
                 List<String> differ = TooltipStore.mismatches(snapshot.key(), key);
                 if (!differ.isEmpty()) {
+                    // 指紋は同じで鍵が違う(まず起きない): 信用せずに作り直す
                     outcome = "鍵が違うので作り直す(違い: " + String.join(", ", differ) + ")";
-                } else if (Files.exists(uncheckedMark())) {
+                } else if (Files.exists(TooltipStore.uncheckedMark(file))) {
                     outcome = "前の回の突き合わせが最後まで走らなかったので、保存を信用せずに作り直す";
                 } else {
                     // 渡す前に印を置く(この回の突き合わせが最後まで走らなければ、次の回は信用しない)
-                    Files.createDirectories(uncheckedMark().getParent());
-                    Files.writeString(uncheckedMark(), "");
+                    Files.writeString(TooltipStore.uncheckedMark(file), "");
                     stored = snapshot.entries();
                     outcome = "鍵が同じ(" + stored.size() + " 品)";
+                    touch(file);
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -178,9 +195,78 @@ public final class TooltipCacheClient {
             // 鍵を作っている間に設定で止めた・動かし直した: この回は作り置きを使わない
             return;
         }
-        session = new Session(generation, key, stored, level.registryAccess(), mc.getConnection());
+        session = new Session(generation, key, file, stored, level.registryAccess(), mc.getConnection());
         LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {}(鍵と読み込み {} ms)", outcome,
                 (System.nanoTime() - start) / 1_000_000L);
+    }
+
+    /**
+     * 相手が NeoForge でない接続か(NeoForge が接続に付けた種類が「NeoForge でない」とはっきりしているときだけ真)。
+     * 種類を読めない形なら偽にする(作り置きは鍵の照合と突き合わせで守られるので、使っても困らない)。
+     */
+    private static boolean nonNeoForge(ClientPacketListener listener) {
+        if (listener == null) {
+            return false;
+        }
+        try {
+            return ChannelAttributes.getConnectionType(listener.getConnection()) == ConnectionType.OTHER;
+        } catch (RuntimeException e) {
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 接続の種類を読めない(NeoForge のサーバとみなす): {}",
+                    FeatureRegistry.describe(e));
+            return false;
+        }
+    }
+
+    private static volatile boolean legacyChecked;
+
+    /** 前の形の 1 つだけの保存を消す(起動ごとに 1 回。理由は {@link TooltipStore#removeLegacy})。 */
+    private static void removeLegacy() {
+        if (legacyChecked) {
+            return;
+        }
+        legacyChecked = true;
+        try {
+            if (TooltipStore.removeLegacy(dir())) {
+                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 前の形の保存を消した(保存を鍵ごとに分けた。前の保存は"
+                        + "この Mod の版が変わったので、もう合わない)");
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 前の形の保存を消せない: {}", FeatureRegistry.describe(e));
+        }
+    }
+
+    /** 使った時刻を記す(数の上限で消す順のため)。記せなくても、この回の作り置きは使う。 */
+    private static void touch(Path file) {
+        try {
+            TooltipStore.touch(file);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 使った時刻を記せない(先に消える見込み): {}",
+                    FeatureRegistry.describe(e));
+        }
+    }
+
+    /** 鍵の同じ保存が無いとき、いちばん新しく使った保存との鍵の違い(ログに出す。読めなければ出さない)。 */
+    private static String missDetail(Path file, Map<String, String> key) {
+        try {
+            for (Path other : TooltipStore.slots(dir())) {
+                if (other.equals(file)) {
+                    continue;
+                }
+                Map<String, String> otherKey = TooltipStore.readKey(other);
+                if (otherKey != null) {
+                    return "(いちばん新しく使った保存との違い: " + String.join(", ", TooltipStore.mismatches(otherKey, key)) + ")";
+                }
+            }
+            return "(保存は無い)";
+        } catch (IOException | RuntimeException e) {
+            return "";
+        }
+    }
+
+    private static List<String> unavailableNames(Map<String, String> key) {
+        return key.entrySet().stream()
+                .filter(e -> e.getValue() == null || e.getValue().startsWith(TooltipStore.UNAVAILABLE))
+                .map(Map.Entry::getKey).toList();
     }
 
     /** 作り置きの文(無ければ null。EMI に作らせる)。 */
@@ -349,6 +435,10 @@ public final class TooltipCacheClient {
             if (s.generation != GENERATION.get() || !Features.registry().isOn(ID)) {
                 return;
             }
+            if (s.file == null) {
+                // 鍵の値を取れなかった回(begin がログに出した)
+                return;
+            }
             if (s.saveBlocked) {
                 LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 修飾キーを押していたかを決められなかったので保存しない"
                         + "(次の回は作り直す)");
@@ -356,18 +446,30 @@ public final class TooltipCacheClient {
             }
             long start = System.nanoTime();
             try {
-                TooltipStore.write(file(), s.key, entries);
-                clearUncheckedMark();
+                TooltipStore.write(s.file, s.key, entries);
+                clearUncheckedMark(s.file);
                 LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 保存した({}。{} ms)", what,
                         (System.nanoTime() - start) / 1_000_000L);
             } catch (IOException e) {
                 // 保存できなくても EMI は困らない(次の起動で作り直す)
                 LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 保存できない: {}", FeatureRegistry.describe(e));
                 try {
-                    Files.deleteIfExists(file().resolveSibling(file().getFileName() + ".tmp"));
+                    Files.deleteIfExists(TooltipStore.tmpFile(s.file));
                 } catch (IOException ignored) {
                     // 一時のファイルは次の保存で上書きされる
                 }
+                return;
+            }
+            // 数の上限を越えた保存を、いちばん長く使っていないものから消す。消せなくても機能は止めない(次の保存でまた消す。
+            // Windows では開いているファイルを消せない)
+            try {
+                List<Path> removed = TooltipStore.prune(dir(), TooltipStore.MAX_SLOTS, s.file);
+                if (!removed.isEmpty()) {
+                    LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 長く使っていない保存を {} 個消した(残すのは {} 個まで)",
+                            removed.size(), TooltipStore.MAX_SLOTS);
+                }
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 古い保存を消せない: {}", FeatureRegistry.describe(e));
             }
         }
     }
@@ -514,7 +616,7 @@ public final class TooltipCacheClient {
                 save(session, entries(session, fresh, unstable, unverified), "突き合わせの後");
             } else {
                 // 全部確かめて同じだった: 保存はそのまま信用できる
-                clearUncheckedMark();
+                clearUncheckedMark(session.file);
             }
         }
 
@@ -724,6 +826,8 @@ public final class TooltipCacheClient {
     private static final class Session {
         final int generation;
         final Map<String, String> key;
+        /** この鍵の保存(鍵の値を取れなかった回は null。保存しない)。 */
+        final Path file;
         final Map<String, Entry> stored;
         final RegistryOps<Tag> ops;
         final ClientPacketListener connection;
@@ -738,10 +842,11 @@ public final class TooltipCacheClient {
         String pendingKey;
         long pendingStart;
 
-        Session(int generation, Map<String, String> key, Map<String, Entry> stored, RegistryAccess access,
+        Session(int generation, Map<String, String> key, Path file, Map<String, Entry> stored, RegistryAccess access,
                 ClientPacketListener connection) {
             this.generation = generation;
             this.key = key;
+            this.file = file;
             this.stored = stored;
             this.ops = access.createSerializationContext(NbtOps.INSTANCE);
             this.connection = connection;
