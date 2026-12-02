@@ -15,8 +15,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,6 +57,29 @@ public final class TooltipStore {
     private static final byte KIND_LINES = 0;
     private static final byte KIND_NULL = 1;
     private static final byte KIND_UNSTABLE = 2;
+
+    /**
+     * 残す保存の数(使った新しい順。越えたら、いちばん長く使っていないものから消す —— {@link #prune})。
+     *
+     * <p>なぜ鍵ごとに分けるか: 鍵にはサーバかワールドと、同期された登録・タグ・レシピが入る。保存が 1 つだと、プロキシの中で
+     * サーバ A → B → A と移るたびに作り直して上書きし、A へ戻っても外れる。
+     *
+     * <p>なぜ 4: 行き来する Mod のサーバ 2 つ・試すためのシングルプレイのワールド 1 つに、配る版が変わる間の 1 つの余り
+     * (版が変われば古い鍵の保存はどれとも合わなくなり、使われないまま古い順に消える)。1 つは文の量に比例する大きさ
+     * (gzip した文)。測っていない見込みでは大きなパックでも数 MB ほどで、この数ならディスクを食わない。実際の大きさは
+     * 保存のログの行(バイト)で見る。
+     *
+     * <p>なぜ「使った新しい順」: 作った順で消すと、いちばん長く遊ぶサーバの保存(作ったのは早いが、毎回使う)から消える。
+     * 使った時刻はファイルの更新の時刻に持つ(読んで使ったときに今の時刻にする —— {@link #touch})。別の表を持つと、
+     * 表とファイルがずれる形が増える。
+     */
+    public static final int MAX_SLOTS = 4;
+    static final String SLOT_PREFIX = "tooltips-";
+    static final String SLOT_SUFFIX = ".bin";
+    /** 前の形の、1 つだけの保存の名前({@link #removeLegacy})。 */
+    static final String LEGACY = "tooltips.bin";
+    /** 鍵の値がこれで始まれば、取れなかった値(毎回違う値にしてある。保存しない —— {@link #available})。 */
+    public static final String UNAVAILABLE = "unavailable ";
 
     private TooltipStore() {
     }
@@ -186,6 +212,170 @@ public final class TooltipStore {
         return "mods:" + String.join(",", modIds.stream().sorted().toList());
     }
 
+    // ---- 保存の置き場(鍵ごとに 1 つ) ----
+
+    /**
+     * 鍵の保存のファイル({@code tooltips-<鍵の指紋>.bin})。鍵の名前の並びに依らない({@link #mismatches} と同じく)。
+     * 指紋が同じでも、読んだ後に鍵そのものを照らす(呼び手が {@link #mismatches} で見る)。
+     */
+    public static Path slotFile(Path dir, Map<String, String> key) {
+        String print = fingerprint(key.entrySet().stream().map(e -> e.getKey() + "\u0000" + e.getValue()));
+        // fingerprint は「数:指紋」の形。':' はファイルの名前に使えない OS があるので、指紋の部分だけを使う
+        String hex = print.substring(print.indexOf(':') + 1);
+        return dir.resolve(SLOT_PREFIX + hex.substring(0, 32) + SLOT_SUFFIX);
+    }
+
+    /** 突き合わせの済んでいない印(保存ごと)。 */
+    public static Path uncheckedMark(Path file) {
+        return file.resolveSibling(file.getFileName() + ".unchecked");
+    }
+
+    /** 書きかけの一時のファイル(保存ごと)。 */
+    public static Path tmpFile(Path file) {
+        return file.resolveSibling(file.getFileName() + ".tmp");
+    }
+
+    /** 鍵の値が全部取れたか。取れなかった値(毎回違う)を含む鍵の保存は、どれとも合わず、使える保存を押し出すだけ。 */
+    public static boolean available(Map<String, String> key) {
+        return key.values().stream().noneMatch(v -> v == null || v.startsWith(UNAVAILABLE));
+    }
+
+    /** 使ったことを記す(更新の時刻を今にする。{@link #prune} が使った新しい順に残すため)。 */
+    public static void touch(Path file) throws IOException {
+        Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis()));
+    }
+
+    /** 置き場の保存(使った新しい順。並びが同じ時刻なら名前の順)。置き場が無ければ空。 */
+    public static List<Path> slots(Path dir) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        List<Path> files = new ArrayList<>();
+        Map<Path, Long> times = new HashMap<>();
+        try (Stream<Path> list = Files.list(dir)) {
+            for (Path p : (Iterable<Path>) list::iterator) {
+                String name = p.getFileName().toString();
+                if (name.startsWith(SLOT_PREFIX) && name.endsWith(SLOT_SUFFIX) && Files.isRegularFile(p)) {
+                    files.add(p);
+                    times.put(p, Files.getLastModifiedTime(p).toMillis());
+                }
+            }
+        }
+        files.sort(Comparator.comparing((Path p) -> times.get(p)).reversed()
+                .thenComparing(p -> p.getFileName().toString()));
+        return files;
+    }
+
+    /** 対の保存が無い印・一時のファイルを、置き去りとみて消すまでの時間(書いている途中の一時のファイルを消さないため)。 */
+    static final long ORPHAN_AGE_MILLIS = 10L * 60L * 1000L;
+
+    /**
+     * 使った新しい順に {@code keep} 個を残し、残りを印と一時のファイルごと消す。{@code protect}(いま書いた・使っている
+     * 保存)は時刻に依らず残す。あわせて、対の保存が無いまま {@link #ORPHAN_AGE_MILLIS} より古い印と一時のファイル
+     * (書きかけで落ちた・消すのに途中で失敗した)も消す。消したファイル(保存なら保存の名前)を返す。
+     *
+     * <p>1 つの保存は「保存 → 一時のファイル → 印」の順に消す。⚠ 印を先に消して保存を消し損ねると、確かめの済んでいない
+     * 保存が印の無いまま残り、次の回に信用されてしまう。保存を消せなければ、その保存の印は残す。消し損ねは、ほかの
+     * ファイルを消し終えてから最初の例外を投げる(1 つのために残りを止めない。残りは次の保存のときにまた消す)。
+     */
+    public static List<Path> prune(Path dir, int keep, Path protect) throws IOException {
+        List<Path> ordered = new ArrayList<>(slots(dir));
+        if (protect != null && ordered.remove(protect)) {
+            ordered.add(0, protect);
+        }
+        List<Path> removed = new ArrayList<>();
+        IOException first = null;
+        for (Path p : ordered.subList(Math.min(keep, ordered.size()), ordered.size())) {
+            try {
+                Files.deleteIfExists(p);
+                removed.add(p);
+            } catch (IOException e) {
+                first = first == null ? e : first;
+                continue;
+            }
+            for (Path side : List.of(tmpFile(p), uncheckedMark(p))) {
+                try {
+                    Files.deleteIfExists(side);
+                } catch (IOException e) {
+                    // 置き去りの印・一時のファイルとして、次の保存のときに消す
+                    first = first == null ? e : first;
+                }
+            }
+        }
+        for (Path orphan : orphans(dir, protect)) {
+            try {
+                if (Files.deleteIfExists(orphan)) {
+                    removed.add(orphan);
+                }
+            } catch (IOException e) {
+                first = first == null ? e : first;
+            }
+        }
+        if (first != null) {
+            throw first;
+        }
+        return removed;
+    }
+
+    /** 対の保存が無く、{@code protect} のものでもなく、{@link #ORPHAN_AGE_MILLIS} より古い印と一時のファイル。 */
+    private static List<Path> orphans(Path dir, Path protect) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        long cutoff = System.currentTimeMillis() - ORPHAN_AGE_MILLIS;
+        List<Path> out = new ArrayList<>();
+        try (Stream<Path> list = Files.list(dir)) {
+            for (Path p : (Iterable<Path>) list::iterator) {
+                String name = p.getFileName().toString();
+                if (!name.startsWith(SLOT_PREFIX)) {
+                    continue;
+                }
+                String base;
+                if (name.endsWith(SLOT_SUFFIX + ".tmp")) {
+                    base = name.substring(0, name.length() - ".tmp".length());
+                } else if (name.endsWith(SLOT_SUFFIX + ".unchecked")) {
+                    base = name.substring(0, name.length() - ".unchecked".length());
+                } else {
+                    continue;
+                }
+                Path slot = p.resolveSibling(base);
+                if (slot.equals(protect) || Files.exists(slot)) {
+                    continue;
+                }
+                try {
+                    if (Files.getLastModifiedTime(p).toMillis() < cutoff) {
+                        out.add(p);
+                    }
+                } catch (IOException e) {
+                    // その間に消えた
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 前の形の 1 つだけの保存(と印・一時のファイル)を消す。読み直さずに消すのは、鍵にこの Mod の版と jar が入るので、
+     * この形へ上げた時点で、前の保存はもう合わないため。消したら true。
+     */
+    public static boolean removeLegacy(Path dir) throws IOException {
+        Path legacy = dir.resolve(LEGACY);
+        boolean removed = Files.deleteIfExists(legacy);
+        removed |= Files.deleteIfExists(uncheckedMark(legacy));
+        removed |= Files.deleteIfExists(tmpFile(legacy));
+        return removed;
+    }
+
+    /** 鍵だけを読む(中身は読まない。外れたときに、どの名前が違ったかをログに出すため)。無ければ null。 */
+    public static Map<String, String> readKey(Path file) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            return decodeKey(new DataInputStream(new BufferedInputStream(new GZIPInputStream(in, 1 << 16), 1 << 16)));
+        }
+    }
+
     /** 1 つの文字列の指紋(SHA-256)。 */
     public static String digest(String value) {
         return HexFormat.of().formatHex(sha256().digest(value.getBytes(StandardCharsets.UTF_8)));
@@ -206,7 +396,7 @@ public final class TooltipStore {
     /** 書く。一時のファイルへ書いてから置き換える(途中で落ちても、前のファイルか新しいファイルのどちらかが残る)。 */
     public static void write(Path file, Map<String, String> key, Map<String, Entry> entries) throws IOException {
         Files.createDirectories(file.getParent());
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        Path tmp = tmpFile(file);
         try (OutputStream out = Files.newOutputStream(tmp)) {
             encode(out, key, entries);
         }
@@ -266,18 +456,7 @@ public final class TooltipStore {
 
     static Snapshot decode(InputStream raw) throws IOException {
         DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(raw, 1 << 16), 1 << 16));
-        if (in.readInt() != MAGIC) {
-            throw new IOException("not a cache file");
-        }
-        int format = in.readInt();
-        if (format != FORMAT) {
-            throw new IOException("format " + format);
-        }
-        int parts = bounded(in.readInt(), MAX_PARTS, "parts");
-        Map<String, String> key = new LinkedHashMap<>();
-        for (int i = 0; i < parts; i++) {
-            key.put(readString(in), readString(in));
-        }
+        Map<String, String> key = decodeKey(in);
         int count = bounded(in.readInt(), MAX_ENTRIES, "entries");
         Map<String, Entry> entries = new LinkedHashMap<>(Math.min(count, 1 << 16) * 2);
         for (int i = 0; i < count; i++) {
@@ -306,6 +485,23 @@ public final class TooltipStore {
             throw new IOException("trailing data");
         }
         return new Snapshot(key, entries);
+    }
+
+    /** 頭(印・形の版・鍵)を読む。 */
+    private static Map<String, String> decodeKey(DataInputStream in) throws IOException {
+        if (in.readInt() != MAGIC) {
+            throw new IOException("not a cache file");
+        }
+        int format = in.readInt();
+        if (format != FORMAT) {
+            throw new IOException("format " + format);
+        }
+        int parts = bounded(in.readInt(), MAX_PARTS, "parts");
+        Map<String, String> key = new LinkedHashMap<>();
+        for (int i = 0; i < parts; i++) {
+            key.put(readString(in), readString(in));
+        }
+        return key;
     }
 
     private static int bounded(int n, int max, String what) throws IOException {
