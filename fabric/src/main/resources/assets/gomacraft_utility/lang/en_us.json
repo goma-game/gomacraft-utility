@@ -41,7 +41,7 @@
   "gomacraft_utility.feature.chat_image_viewer": "Discord image viewer",
   "gomacraft_utility.feature.chat_image_viewer.tooltip": "Hover over a Discord image link in chat to preview it, or click to view it in-game.",
   "gomacraft_utility.feature.chat_link": "Chat URL links",
-  "gomacraft_utility.feature.chat_link.tooltip": "Makes http/https URLs in chat clickable.",
+  "gomacraft_utility.feature.chat_link.tooltip": "Makes URLs in chat clickable.",
   "gomacraft_utility.chat_image.title": "Image viewer",
   "gomacraft_utility.chat_image.loading": "Loading...",
   "gomacraft_utility.chat_image.expired": "This image link has expired.",
