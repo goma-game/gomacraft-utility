@@ -4,31 +4,35 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders;
 import gomacraft.utility.features.emi_crafting_remainders.RemainderPlan;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeInput;
 
 /**
  * EMI の作業台のレシピに、残る品を格子を組まずに付ける(理由は {@link EmiCraftingRemainders})。
  */
 public final class Remainders {
-    /** レシピの型ごとに、残る品の決め方が Minecraft の既定のままか。 */
+    /**
+     * レシピの型ごとに、残る品の決め方が Minecraft の既定のままか。型が上書きしていれば、解決される method の
+     * 宣言元はその型(か親)になる。調べられないときは既定でないと見る(元の処理に任せる)。
+     */
     private static final ClassValue<Boolean> DEFAULT_REMAINDERS = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
-            for (Method m : type.getMethods()) {
-                if (m.getName().equals("getRemainingItems") && m.getParameterCount() == 1
-                        && m.getDeclaringClass() != Recipe.class) {
-                    return false;
-                }
+            try {
+                return type.getMethod("getRemainingItems", RecipeInput.class).getDeclaringClass() == Recipe.class;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                return false;
             }
-            return true;
         }
     };
+
+    /** 品と、格子に置くときの山(1 回だけ作る)。 */
+    private record Placed(EmiStack stack, ItemStack item) {}
 
     private Remainders() {}
 
@@ -41,15 +45,22 @@ public final class Remainders {
         if (input == null || recipe == null || !DEFAULT_REMAINDERS.get(recipe.getClass())) {
             return false;
         }
-        List<RemainderPlan.Assignment<EmiStack, ItemStack>> plan;
+        List<RemainderPlan.Assignment<Placed, ItemStack>> plan;
         try {
-            List<List<EmiStack>> slots = new ArrayList<>(input.size());
+            List<List<Placed>> slots = new ArrayList<>(input.size());
             for (EmiIngredient ingredient : input) {
-                slots.add(ingredient.isEmpty() ? List.of() : ingredient.getEmiStacks());
+                if (ingredient.isEmpty()) {
+                    slots.add(List.of());
+                    continue;
+                }
+                List<EmiStack> stacks = ingredient.getEmiStacks();
+                List<Placed> placed = new ArrayList<>(stacks.size());
+                for (EmiStack stack : stacks) {
+                    placed.add(new Placed(stack, stack.getItemStack()));
+                }
+                slots.add(placed);
             }
-            plan = RemainderPlan.plan(slots,
-                    stack -> stack.getItemStack().isEmpty(),
-                    Remainders::remainderOf);
+            plan = RemainderPlan.plan(slots, p -> p.item().isEmpty(), Remainders::remainderOf);
         } catch (RuntimeException e) {
             // 元の処理が同じ例外を記録する
             return false;
@@ -57,15 +68,15 @@ public final class Remainders {
         if (plan == null) {
             return false;
         }
-        for (RemainderPlan.Assignment<EmiStack, ItemStack> a : plan) {
-            a.stack().setRemainder(EmiStack.of(a.remainder()));
+        for (RemainderPlan.Assignment<Placed, ItemStack> a : plan) {
+            a.stack().stack().setRemainder(EmiStack.of(a.remainder()));
         }
         return true;
     }
 
-    /** {@code Recipe#getRemainingItems} の既定の形が、1 つのマスの品に対して置く残る品。 */
-    private static Optional<ItemStack> remainderOf(EmiStack stack) {
-        ItemStack item = stack.getItemStack().copy();
+    /** {@code Recipe#getRemainingItems} の既定の形(NeoForge の山ごとの判定)が、1 つのマスの品に対して置く残る品。 */
+    private static Optional<ItemStack> remainderOf(Placed placed) {
+        ItemStack item = placed.item();
         if (!item.hasCraftingRemainingItem()) {
             return Optional.empty();
         }
