@@ -1,4 +1,4 @@
-package gomacraft.utility.features.vanilla_server_registries;
+package gomacraft.utility.features.vanilla_server_join;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
@@ -38,7 +38,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 同期される登録に、手元の Mod の項目を足して読む(理由は {@link VanillaServerRegistries})。クライアントのクラスに依らない
+ * 同期される登録に、手元の Mod の項目を足して読む(理由は {@link VanillaServerJoin})。クライアントのクラスに依らない
  * (起動の自己検査のサーバで、同じ道を試す)。
  *
  * <p>決まり:
@@ -81,6 +81,11 @@ public final class ModRegistryFill {
 
     public static boolean isWanted() {
         return Boolean.TRUE.equals(WANTED.get());
+    }
+
+    /** 補いの途中の不具合で、足さずに元の読み込みへ戻すときの 1 行(入る処理は止めない)。 */
+    public static void logGaveUp(Throwable e) {
+        LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録の項目を足せなかったので、足さずに読む", e);
     }
 
     /** 読み込み(元の {@code RegistryDataLoader.load} を、渡した一覧・手元・登録の並びで呼ぶもの)。 */
@@ -131,7 +136,7 @@ public final class ModRegistryFill {
             Loader loader, long start) {
         Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> extras = extras(elements, registries, local);
         if (extras.isEmpty()) {
-            LOGGER.info("gomacraft_utility: vanilla_server_registries: NeoForge でないサーバの登録に足す Mod の項目が無い");
+            LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバの登録に足す Mod の項目が無い");
             return null;
         }
         Set<ResourceKey<?>> dropped = new LinkedHashSet<>();
@@ -140,7 +145,7 @@ public final class ModRegistryFill {
             logLoaded(all.loaded(), all.tried(), dropped, List.of(), start);
             return all.loaded();
         }
-        LOGGER.warn("gomacraft_utility: vanilla_server_registries: Mod の登録の項目を全部足すと読み込みが通らないので、登録ごとに"
+        LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録の項目を全部足すと読み込みが通らないので、登録ごとに"
                 + "試す({})", all.error());
         Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
         List<ResourceKey<? extends Registry<?>>> pending = new ArrayList<>();
@@ -169,7 +174,7 @@ public final class ModRegistryFill {
             pending = rejected;
         }
         if (last == null) {
-            LOGGER.warn("gomacraft_utility: vanilla_server_registries: どの登録に Mod の項目を足しても読み込みが通らないので、"
+            LOGGER.warn("gomacraft_utility: vanilla_server_join: どの登録に Mod の項目を足しても読み込みが通らないので、"
                     + "足さずに読む(外した項目 {} 件)", dropped.size());
             return null;
         }
@@ -357,7 +362,7 @@ public final class ModRegistryFill {
         String dropSample = dropped.stream().limit(8).map(k -> k.registry().getPath() + " " + k.location())
                 .collect(Collectors.joining(", "));
         String skipped = skippedRegistries.stream().map(k -> k.location().toString()).collect(Collectors.joining(", "));
-        LOGGER.info("gomacraft_utility: vanilla_server_registries: NeoForge でないサーバの登録に、手元の Mod の項目を {} 件足した"
+        LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバの登録に、手元の Mod の項目を {} 件足した"
                         + "({})。読めずに外した: {} 件{}。足せなかった登録: {}。{} ms",
                 added.size(), byRegistry, dropped.size(), dropped.isEmpty() ? "" : "(" + dropSample
                         + (dropped.size() > 8 ? ", …" : "") + ")",

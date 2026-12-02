@@ -1,7 +1,7 @@
 package gomacraft.utility.selftest;
 
 import gomacraft.utility.GomacraftUtility;
-import gomacraft.utility.features.vanilla_server_registries.ModRegistryFill;
+import gomacraft.utility.features.vanilla_server_join.ModRegistryFill;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -34,7 +34,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * 機能 {@code vanilla_server_registries} の足し方({@link ModRegistryFill})の自己検査(配る jar には入らない)。
+ * 機能 {@code vanilla_server_join} の、登録の補い方({@link ModRegistryFill})の自己検査(配る jar には入らない)。
  * クライアントの接続は CI で作れないので、素のサーバが送る一覧(バニラの項目だけ、サーバの番号の順、中身は既知のパック)を
  * このサーバの登録から作り、クライアントと同じ読み込み({@code RegistryDataLoader} の network の読み込み)へ通す。
  *
@@ -44,14 +44,14 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  */
 @GameTestHolder(GomacraftUtility.MOD_ID)
 @PrefixGameTestTemplate(false)
-public final class VanillaServerRegistriesGameTests {
+public final class VanillaServerJoinRegistriesGameTests {
     private static final ResourceLocation PROBE = ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "selftest_probe");
     private static final ResourceLocation UNREADABLE =
             ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "selftest_unreadable");
     private static final ResourceLocation UNREADABLE_FILE =
             ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "enchantment/selftest_unreadable.json");
 
-    private VanillaServerRegistriesGameTests() {
+    private VanillaServerJoinRegistriesGameTests() {
     }
 
     @GameTest(template = "empty")

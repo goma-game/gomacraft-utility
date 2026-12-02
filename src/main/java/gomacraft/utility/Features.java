@@ -77,8 +77,6 @@ public final class Features {
         features.add(new gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock());
         // 接続(#76)。NeoForge でないサーバ(バニラの物だけのサーバ)へ、パックのクライアントのまま入る
         features.add(new gomacraft.utility.features.vanilla_server_join.VanillaServerJoin());
-        // 接続(#150)。NeoForge でないサーバとの接続で、同期される登録に手元の Mod の項目を足す(入った直後に落ちないように)
-        features.add(new gomacraft.utility.features.vanilla_server_registries.VanillaServerRegistries());
         // 段 3(重さ)。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());

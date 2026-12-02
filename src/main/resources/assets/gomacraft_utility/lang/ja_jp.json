@@ -197,8 +197,6 @@
   "gomacraft_utility.feature.ttf_glyph_lock.tooltip": "TTF フォント読み込み時のスレッド競合による不具合を防ぎます。",
   "gomacraft_utility.feature.vanilla_server_join": "NeoForge でないサーバへの接続",
   "gomacraft_utility.feature.vanilla_server_join.tooltip": "NeoForge を入れていないサーバ(ロビーなどバニラだけのサーバ)にも、このパックのまま入れるようにします。サーバ側が必要な Mod は、そこでは動きません。",
-  "gomacraft_utility.feature.vanilla_server_registries": "Mod の登録の項目を補う",
-  "gomacraft_utility.feature.vanilla_server_registries.tooltip": "NeoForge でないサーバに入ったとき、Mod のエンチャントなどの項目を手元のデータから補い、それを探す Mod が落ちないようにします。",
   "gomacraft_utility.feature.ae2_repo_sort_cache": "AE2 ソートキャッシュ",
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "AE2 ターミナルのアイテム並べ替え処理を高速化します。",
   "gomacraft_utility.feature.ae2_repo_update_batch": "AE2 更新バッチ処理",
