@@ -18,6 +18,7 @@ import gomacraft.utility.features.sophisticated_replaced_recipe_index.Sophistica
 import gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache;
 import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
+import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ShareSettings;
 import gomacraft.utility.search.CompassFilterSettings;
@@ -273,7 +274,9 @@ public final class SettingsLayout {
                                 feature(MinecoloniesJeiFilterCache.ID),
                                 feature(BotanyPotsRecipeCache.ID),
                                 feature(EmiTagIngredientIndex.ID),
-                                feature(TtfGlyphLock.ID)))));
+                                feature(TtfGlyphLock.ID)),
+                        group("connection", List.of(),
+                                feature(VanillaServerJoin.ID)))));
     }
 
     /**

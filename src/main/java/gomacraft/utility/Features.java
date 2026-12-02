@@ -75,6 +75,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.enderdrives_primary_cache.EnderDrivesPrimaryCache());
         // 段 3(重さと見た目)。TTF のグリフの読み込みを FreeType の lock で並べる
         features.add(new gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock());
+        // 接続(#76)。NeoForge でないサーバ(バニラの物だけのサーバ)へ、パックのクライアントのまま入る
+        features.add(new gomacraft.utility.features.vanilla_server_join.VanillaServerJoin());
         // 段 3(重さ)。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());
