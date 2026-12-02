@@ -197,6 +197,8 @@
   "gomacraft_utility.feature.ttf_glyph_lock.tooltip": "Prevents thread races while loading TTF fonts.",
   "gomacraft_utility.feature.vanilla_server_join": "Join non-NeoForge servers",
   "gomacraft_utility.feature.vanilla_server_join.tooltip": "Lets this modpack join servers without NeoForge (vanilla-only servers such as lobbies). Mods that need the server do nothing there.",
+  "gomacraft_utility.feature.vanilla_server_registries": "Fill in mod registry entries",
+  "gomacraft_utility.feature.vanilla_server_registries.tooltip": "On servers without NeoForge, adds the enchantments and similar entries that mods define, so mods that look them up do not crash.",
   "gomacraft_utility.feature.ae2_repo_sort_cache": "AE2 sort cache",
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "Speeds up sorting the AE2 terminal item list.",
   "gomacraft_utility.feature.ae2_repo_update_batch": "AE2 update batch",
