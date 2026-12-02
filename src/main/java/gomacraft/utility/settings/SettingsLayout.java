@@ -12,6 +12,7 @@ import gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache;
 import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
 import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
 import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache;
+import gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders;
 import gomacraft.utility.features.emi_tag_ingredient_index.EmiTagIngredientIndex;
 import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
 import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
@@ -274,6 +275,7 @@ public final class SettingsLayout {
                                 feature(MinecoloniesJeiFilterCache.ID),
                                 feature(BotanyPotsRecipeCache.ID),
                                 feature(EmiTagIngredientIndex.ID),
+                                feature(EmiCraftingRemainders.ID),
                                 feature(TtfGlyphLock.ID)),
                         group("connection", List.of(),
                                 feature(VanillaServerJoin.ID)))));

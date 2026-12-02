@@ -215,6 +215,8 @@
   "gomacraft_utility.feature.botanypots_recipe_cache.tooltip": "Speeds up matching Botany Pots recipes.",
   "gomacraft_utility.feature.emi_tag_ingredient_index": "EMI tag index",
   "gomacraft_utility.feature.emi_tag_ingredient_index.tooltip": "Speeds up indexing recipe ingredients by tag while EMI loads.",
+  "gomacraft_utility.feature.emi_crafting_remainders": "EMI crafting leftovers",
+  "gomacraft_utility.feature.emi_crafting_remainders.tooltip": "Speeds up finding the items left in the grid after crafting (such as empty buckets) while EMI loads.",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
   "gomacraft_utility.feature.screenshot_share.tooltip": "Adds a button to post screenshots to Discord in the chat.",
   "key.gomacraft_utility.ae2_fill_search": "Send hovered item to terminal search",

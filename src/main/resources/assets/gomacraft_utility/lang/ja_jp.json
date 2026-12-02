@@ -215,6 +215,8 @@
   "gomacraft_utility.feature.botanypots_recipe_cache.tooltip": "Botany Pots の植木鉢レシピの照合を高速化します。",
   "gomacraft_utility.feature.emi_tag_ingredient_index": "EMI タグ材料インデックス",
   "gomacraft_utility.feature.emi_tag_ingredient_index.tooltip": "EMI の読み込み時にレシピ材料をタグへまとめる処理を高速化します。",
+  "gomacraft_utility.feature.emi_crafting_remainders": "EMI クラフトの残り品",
+  "gomacraft_utility.feature.emi_crafting_remainders.tooltip": "EMI の読み込み時に、クラフト後に格子へ残る品(空のバケツなど)を調べる処理を高速化します。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクリーンショット撮影時のチャットに、Discord への投稿ボタンを表示します。",
   "key.gomacraft_utility.ae2_fill_search": "ホバー中のアイテムをターミナルの検索欄に入力",
