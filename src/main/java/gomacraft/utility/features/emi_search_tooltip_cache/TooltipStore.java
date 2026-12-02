@@ -66,7 +66,8 @@ public final class TooltipStore {
      *
      * <p>なぜ 4: 行き来する Mod のサーバ 2 つ・試すためのシングルプレイのワールド 1 つに、配る版が変わる間の 1 つの余り
      * (版が変われば古い鍵の保存はどれとも合わなくなり、使われないまま古い順に消える)。1 つは文の量に比例する大きさ
-     * (gzip した文。大きなパックでも数 MB ほどの見込み)なので、この数ならディスクを食わない。
+     * (gzip した文)。測っていない見込みでは大きなパックでも数 MB ほどで、この数ならディスクを食わない。実際の大きさは
+     * 保存のログの行(バイト)で見る。
      *
      * <p>なぜ「使った新しい順」: 作った順で消すと、いちばん長く遊ぶサーバの保存(作ったのは早いが、毎回使う)から消える。
      * 使った時刻はファイルの更新の時刻に持つ(読んで使ったときに今の時刻にする —— {@link #touch})。別の表を持つと、
@@ -265,9 +266,17 @@ public final class TooltipStore {
         return files;
     }
 
+    /** 対の保存が無い印・一時のファイルを、置き去りとみて消すまでの時間(書いている途中の一時のファイルを消さないため)。 */
+    static final long ORPHAN_AGE_MILLIS = 10L * 60L * 1000L;
+
     /**
      * 使った新しい順に {@code keep} 個を残し、残りを印と一時のファイルごと消す。{@code protect}(いま書いた・使っている
-     * 保存)は時刻に依らず残す。消したファイルを返す。
+     * 保存)は時刻に依らず残す。あわせて、対の保存が無いまま {@link #ORPHAN_AGE_MILLIS} より古い印と一時のファイル
+     * (書きかけで落ちた・消すのに途中で失敗した)も消す。消したファイル(保存なら保存の名前)を返す。
+     *
+     * <p>1 つの保存は「保存 → 一時のファイル → 印」の順に消す。⚠ 印を先に消して保存を消し損ねると、確かめの済んでいない
+     * 保存が印の無いまま残り、次の回に信用されてしまう。保存を消せなければ、その保存の印は残す。消し損ねは、ほかの
+     * ファイルを消し終えてから最初の例外を投げる(1 つのために残りを止めない。残りは次の保存のときにまた消す)。
      */
     public static List<Path> prune(Path dir, int keep, Path protect) throws IOException {
         List<Path> ordered = new ArrayList<>(slots(dir));
@@ -275,13 +284,74 @@ public final class TooltipStore {
             ordered.add(0, protect);
         }
         List<Path> removed = new ArrayList<>();
+        IOException first = null;
         for (Path p : ordered.subList(Math.min(keep, ordered.size()), ordered.size())) {
-            Files.deleteIfExists(p);
-            Files.deleteIfExists(uncheckedMark(p));
-            Files.deleteIfExists(tmpFile(p));
-            removed.add(p);
+            try {
+                Files.deleteIfExists(p);
+                removed.add(p);
+            } catch (IOException e) {
+                first = first == null ? e : first;
+                continue;
+            }
+            for (Path side : List.of(tmpFile(p), uncheckedMark(p))) {
+                try {
+                    Files.deleteIfExists(side);
+                } catch (IOException e) {
+                    // 置き去りの印・一時のファイルとして、次の保存のときに消す
+                    first = first == null ? e : first;
+                }
+            }
+        }
+        for (Path orphan : orphans(dir, protect)) {
+            try {
+                if (Files.deleteIfExists(orphan)) {
+                    removed.add(orphan);
+                }
+            } catch (IOException e) {
+                first = first == null ? e : first;
+            }
+        }
+        if (first != null) {
+            throw first;
         }
         return removed;
+    }
+
+    /** 対の保存が無く、{@code protect} のものでもなく、{@link #ORPHAN_AGE_MILLIS} より古い印と一時のファイル。 */
+    private static List<Path> orphans(Path dir, Path protect) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        long cutoff = System.currentTimeMillis() - ORPHAN_AGE_MILLIS;
+        List<Path> out = new ArrayList<>();
+        try (Stream<Path> list = Files.list(dir)) {
+            for (Path p : (Iterable<Path>) list::iterator) {
+                String name = p.getFileName().toString();
+                if (!name.startsWith(SLOT_PREFIX)) {
+                    continue;
+                }
+                String base;
+                if (name.endsWith(SLOT_SUFFIX + ".tmp")) {
+                    base = name.substring(0, name.length() - ".tmp".length());
+                } else if (name.endsWith(SLOT_SUFFIX + ".unchecked")) {
+                    base = name.substring(0, name.length() - ".unchecked".length());
+                } else {
+                    continue;
+                }
+                Path slot = p.resolveSibling(base);
+                if (slot.equals(protect) || Files.exists(slot)) {
+                    continue;
+                }
+                try {
+                    if (Files.getLastModifiedTime(p).toMillis() < cutoff) {
+                        out.add(p);
+                    }
+                } catch (IOException e) {
+                    // その間に消えた
+                }
+            }
+        }
+        return out;
     }
 
     /**

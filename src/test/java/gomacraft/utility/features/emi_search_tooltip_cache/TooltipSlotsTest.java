@@ -101,6 +101,36 @@ class TooltipSlotsTest {
         assertTrue(Files.exists(files[1]));
     }
 
+    /**
+     * 対の保存が無い古い印・一時のファイル(書きかけで落ちた)は消え、新しいもの(書いている途中)・保存の在るもの・
+     * いま書いている保存のものは残る。
+     */
+    @Test
+    void pruneDropsOldOrphans() throws Exception {
+        long old = System.currentTimeMillis() - TooltipStore.ORPHAN_AGE_MILLIS - 60_000L;
+        Path gone = TooltipStore.slotFile(dir, key("gone", "1:a"));
+        Path oldTmp = TooltipStore.tmpFile(gone);
+        Path oldMark = TooltipStore.uncheckedMark(gone);
+        Path writing = TooltipStore.tmpFile(TooltipStore.slotFile(dir, key("writing", "1:b")));
+        Path kept = TooltipStore.slotFile(dir, key("kept", "1:c"));
+        TooltipStore.write(kept, key("kept", "1:c"), entries("x"));
+        Path keptMark = TooltipStore.uncheckedMark(kept);
+        Path protect = TooltipStore.slotFile(dir, key("protect", "1:d"));
+        Path protectTmp = TooltipStore.tmpFile(protect);
+        for (Path p : List.of(oldTmp, oldMark, writing, keptMark, protectTmp)) {
+            Files.writeString(p, "");
+            setTime(p, old);
+        }
+        setTime(writing, System.currentTimeMillis());
+
+        List<Path> removed = TooltipStore.prune(dir, TooltipStore.MAX_SLOTS, protect);
+
+        assertEquals(java.util.Set.of(oldTmp, oldMark), java.util.Set.copyOf(removed));
+        assertTrue(Files.exists(writing));
+        assertTrue(Files.exists(keptMark));
+        assertTrue(Files.exists(protectTmp));
+    }
+
     /** 鍵の値を取れなかった鍵は保存しない側に倒れる。前の形の 1 つだけの保存は印ごと消え、鍵ごとの保存は残る。 */
     @Test
     void unavailableKeysAndLegacyFile() throws Exception {

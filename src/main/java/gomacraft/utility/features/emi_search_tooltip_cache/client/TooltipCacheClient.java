@@ -224,14 +224,16 @@ public final class TooltipCacheClient {
         if (legacyChecked) {
             return;
         }
-        legacyChecked = true;
         try {
             if (TooltipStore.removeLegacy(dir())) {
                 LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 前の形の保存を消した(保存を鍵ごとに分けた。前の保存は"
                         + "この Mod の版が変わったので、もう合わない)");
             }
+            // 消せた(か、無かった)ときだけ済みにする。消せなければ、次の回にまた消してみる
+            legacyChecked = true;
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 前の形の保存を消せない: {}", FeatureRegistry.describe(e));
+            LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 前の形の保存を消せない(次の回にまた消してみる): {}",
+                    FeatureRegistry.describe(e));
         }
     }
 
@@ -247,19 +249,34 @@ public final class TooltipCacheClient {
 
     /** 鍵の同じ保存が無いとき、いちばん新しく使った保存との鍵の違い(ログに出す。読めなければ出さない)。 */
     private static String missDetail(Path file, Map<String, String> key) {
+        List<Path> others;
         try {
-            for (Path other : TooltipStore.slots(dir())) {
-                if (other.equals(file)) {
-                    continue;
-                }
+            others = TooltipStore.slots(dir());
+        } catch (IOException | RuntimeException e) {
+            return "";
+        }
+        for (Path other : others) {
+            if (other.equals(file)) {
+                continue;
+            }
+            try {
                 Map<String, String> otherKey = TooltipStore.readKey(other);
                 if (otherKey != null) {
                     return "(いちばん新しく使った保存との違い: " + String.join(", ", TooltipStore.mismatches(otherKey, key)) + ")";
                 }
+            } catch (IOException | RuntimeException e) {
+                // 読めない保存(壊れた・消された)は飛ばして、次に新しい保存と比べる
             }
-            return "(保存は無い)";
+        }
+        return others.isEmpty() ? "(保存は無い)" : "";
+    }
+
+    /** ファイルの大きさ(測れなければ -1。ログのためだけ)。 */
+    private static long sizeOf(Path file) {
+        try {
+            return Files.size(file);
         } catch (IOException | RuntimeException e) {
-            return "";
+            return -1L;
         }
     }
 
@@ -448,8 +465,8 @@ public final class TooltipCacheClient {
             try {
                 TooltipStore.write(s.file, s.key, entries);
                 clearUncheckedMark(s.file);
-                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 保存した({}。{} ms)", what,
-                        (System.nanoTime() - start) / 1_000_000L);
+                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 保存した({}。{} バイト。{} ms)", what,
+                        sizeOf(s.file), (System.nanoTime() - start) / 1_000_000L);
             } catch (IOException e) {
                 // 保存できなくても EMI は困らない(次の起動で作り直す)
                 LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 保存できない: {}", FeatureRegistry.describe(e));
@@ -465,7 +482,7 @@ public final class TooltipCacheClient {
             try {
                 List<Path> removed = TooltipStore.prune(dir(), TooltipStore.MAX_SLOTS, s.file);
                 if (!removed.isEmpty()) {
-                    LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 長く使っていない保存を {} 個消した(残すのは {} 個まで)",
+                    LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 長く使っていない保存と置き去りのファイルを {} 個消した(残すのは {} 個まで)",
                             removed.size(), TooltipStore.MAX_SLOTS);
                 }
             } catch (IOException | RuntimeException e) {
@@ -490,7 +507,7 @@ public final class TooltipCacheClient {
      *       この回の検索では前回の文のまま置き、保存からは外す)。</li>
      *   <li>ワールドから抜けた・EMI が読み込み直し始めた・機能を止めたら、何も変えずにやめ、warn を出す(抜けた後は品の文を
      *       作れず、例外を「品の不具合」と取り違えるので)。待ちは時間では切らない。やめた回は、突き合わせの済んでいない印
-     *       ({@link #uncheckedMark})が残り、次の回はその保存を信用せずに作り直す。</li>
+     *       ({@link TooltipStore#uncheckedMark})が残り、次の回はその保存を信用せずに作り直す。</li>
      * </ul>
      */
     private static final class Checker {
@@ -752,7 +769,7 @@ public final class TooltipCacheClient {
     /** 指紋が 0 個のものなら、取れなかったとみて毎回違う値にする。 */
     private static String nonEmpty(String fingerprint) {
         return fingerprint.contains(" 0:") || fingerprint.startsWith("0:")
-                ? "unavailable " + System.nanoTime()
+                ? TooltipStore.UNAVAILABLE + System.nanoTime()
                 : fingerprint;
     }
 
@@ -773,7 +790,7 @@ public final class TooltipCacheClient {
         try (Stream<Path> files = Files.list(dir)) {
             return TooltipStore.fingerprint(files.map(TooltipCacheClient::describeFile).toList().stream());
         } catch (IOException | RuntimeException e) {
-            return "unavailable " + System.nanoTime();
+            return TooltipStore.UNAVAILABLE + System.nanoTime();
         }
     }
 
