@@ -34,7 +34,8 @@ public final class RemainderPlan {
     public record Assignment<S, R>(S stack, R remainder) {}
 
     /**
-     * @param slots       材料ごとの品の並び(格子の左上から行ごとの順。空の材料は空の並び)
+     * @param slots       材料ごとの品の並び(格子の左上から行ごとの順)。空の材料は null。空でない材料の品が 1 つも
+     *                    無いときは空の並び(計画を作らない)
      * @param placedEmpty 格子に置いたときに空の品になるか
      * @param remainder   品の残る品(残らないときは空)
      * @return 残る品を付ける品の一覧(元の処理と同じ順)。計画を作らないときは null
@@ -48,8 +49,12 @@ public final class RemainderPlan {
         int minY = GRID;
         for (int i = 0; i < slots.size(); i++) {
             List<? extends S> stacks = slots.get(i);
-            if (stacks.isEmpty()) {
+            if (stacks == null) {
                 continue;
+            }
+            if (stacks.isEmpty()) {
+                // 空でない材料に品が無い: 元の処理は、この材料の最初の品を取るときに例外で止まりうる
+                return null;
             }
             for (S stack : stacks) {
                 if (placedEmpty.test(stack)) {
@@ -68,6 +73,9 @@ public final class RemainderPlan {
         }
         List<Assignment<S, R>> out = new ArrayList<>();
         for (List<? extends S> stacks : slots) {
+            if (stacks == null) {
+                continue;
+            }
             for (S stack : stacks) {
                 Optional<R> r = remainder.apply(stack);
                 if (r.isPresent()) {

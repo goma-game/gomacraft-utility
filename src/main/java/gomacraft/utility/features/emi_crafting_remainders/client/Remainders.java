@@ -50,7 +50,7 @@ public final class Remainders {
             List<List<Placed>> slots = new ArrayList<>(input.size());
             for (EmiIngredient ingredient : input) {
                 if (ingredient.isEmpty()) {
-                    slots.add(List.of());
+                    slots.add(null);
                     continue;
                 }
                 List<EmiStack> stacks = ingredient.getEmiStacks();
@@ -68,8 +68,17 @@ public final class Remainders {
         if (plan == null) {
             return false;
         }
-        for (RemainderPlan.Assignment<Placed, ItemStack> a : plan) {
-            a.stack().stack().setRemainder(EmiStack.of(a.remainder()));
+        // 付ける前に全部の残る品を作る(ここでの例外は、このレシピだけ元の処理へ回す。機能は止めない)
+        List<EmiStack> remainders = new ArrayList<>(plan.size());
+        try {
+            for (RemainderPlan.Assignment<Placed, ItemStack> a : plan) {
+                remainders.add(EmiStack.of(a.remainder()));
+            }
+        } catch (RuntimeException e) {
+            return false;
+        }
+        for (int i = 0; i < plan.size(); i++) {
+            plan.get(i).stack().stack().setRemainder(remainders.get(i));
         }
         return true;
     }

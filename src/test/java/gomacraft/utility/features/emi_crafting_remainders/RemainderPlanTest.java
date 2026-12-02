@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,24 +17,31 @@ import org.junit.jupiter.api.Test;
 /**
  * 計画が、EMI 1.1.24 の元の処理(格子を組み、空の行と列を除き、{@code (i / 3) * 幅 + (i % 3)} の位置の答えを使う)を
  * 既定の形の残る品で走らせたときと同じ残る品を付けることを、合成の格子で見る。
+ *
+ * <p>元の処理の模型は、EMI 1.1.24 の {@code setRemainders} と Minecraft の {@code CraftingInput#ofPositioned} を読んで
+ * 動きを独立に書き直したもの(コードは写していない)。空の材料は null、空でないのに品の無い材料は空の並びで表す。
  */
 class RemainderPlanTest {
     /** 合成の品。{@code empty} は格子に置いたときに空の品になるもの、{@code remainder} は残る品(無ければ null)。 */
     record Tok(int id, boolean empty, String remainder) {}
 
-    /** 元の処理を写した模型。途中で例外になったら null(元の処理は記録して止まる)。 */
+    /** 元の処理の動きの模型。途中で例外になったら null(元の処理は記録して止まる)。 */
     static Map<Tok, String> original(List<List<Tok>> slots) {
         Map<Tok, String> out = new HashMap<>();
         if (slots.size() > 9) {
             return null;
         }
         for (int i = 0; i < slots.size(); i++) {
-            if (slots.get(i).isEmpty()) {
+            if (slots.get(i) == null) {
                 continue;
             }
             Tok[] grid = new Tok[9];
             for (int j = 0; j < slots.size(); j++) {
-                if (j != i && !slots.get(j).isEmpty()) {
+                if (j != i && slots.get(j) != null) {
+                    if (slots.get(j).isEmpty()) {
+                        // 最初の品を取れない
+                        return null;
+                    }
                     grid[j] = slots.get(j).get(0);
                 }
             }
@@ -80,12 +88,15 @@ class RemainderPlanTest {
             int size = 1 + random.nextInt(random.nextInt(20) == 0 ? 10 : 9);
             List<List<Tok>> slots = new ArrayList<>();
             for (int i = 0; i < size; i++) {
+                if (random.nextInt(5) < 2) {
+                    slots.add(null);
+                    continue;
+                }
                 List<Tok> stacks = new ArrayList<>();
-                if (random.nextInt(5) >= 2) {
-                    int n = 1 + random.nextInt(4);
-                    for (int k = 0; k < n; k++) {
-                        stacks.add(pool.get(random.nextInt(pool.size())));
-                    }
+                // まれに、空でないのに品の無い材料
+                int n = random.nextInt(30) == 0 ? 0 : 1 + random.nextInt(4);
+                for (int k = 0; k < n; k++) {
+                    stacks.add(pool.get(random.nextInt(pool.size())));
                 }
                 slots.add(stacks);
             }
@@ -108,9 +119,13 @@ class RemainderPlanTest {
         Tok bucket = new Tok(1, false, "bucket");
         Tok stick = new Tok(2, false, null);
         // 左の列が空: 元の処理は除いた後の格子で別のマスを見る
-        assertNull(plan(List.of(List.of(), List.of(bucket), List.of(stick))));
+        assertNull(plan(Arrays.asList(null, List.of(bucket), List.of(stick))));
         // 上の行が空
-        assertNull(plan(List.of(List.of(), List.of(), List.of(), List.of(bucket))));
+        assertNull(plan(Arrays.asList(null, null, null, List.of(bucket))));
+        // 空でないのに品の無い材料: 元の処理は最初の品を取れずに止まり、残る品を付けない
+        List<List<Tok>> noStacks = Arrays.asList(List.of(bucket), List.of());
+        assertNull(original(noStacks));
+        assertNull(plan(noStacks));
         // 置くと空になる品がある
         assertNull(plan(List.of(List.of(bucket, new Tok(3, true, null)))));
         // 10 を超える材料
@@ -135,6 +150,6 @@ class RemainderPlanTest {
         assertEquals(3, plan.size());
         assertEquals(Map.of(bucket, "bucket"), original(cake));
         // 材料が無い
-        assertEquals(List.of(), plan(List.of(List.of(), List.of())));
+        assertEquals(List.of(), plan(Arrays.asList(null, null)));
     }
 }
