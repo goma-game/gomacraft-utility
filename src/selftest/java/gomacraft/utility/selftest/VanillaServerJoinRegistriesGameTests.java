@@ -39,13 +39,18 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * このサーバの登録から作り、クライアントと同じ読み込み({@code RegistryDataLoader} の network の読み込み)へ通す。
  *
  * <p>手元の Mod の項目として、自己検査のデータ({@code data/gomacraft_utility/} の {@code enchantment}・
- * {@code worldgen/biome}・{@code wolf_variant} の {@code selftest_probe.json}。wolf_variant は、足さない biome を id で
- * 直に指す)と、わざと読めない項目(この試験の中だけで足す)を使う。
+ * {@code worldgen/biome}・{@code wolf_variant} の {@code selftest_probe.json}。wolf_variant の {@code selftest_probe} は、
+ * 足さない biome を id で直に指す。同じ登録に通る {@code selftest_probe_ok_a}・{@code _b} を並べる)と、わざと読めない
+ * 項目(この試験の中だけで足す)を使う。
  */
 @GameTestHolder(GomacraftUtility.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class VanillaServerJoinRegistriesGameTests {
     private static final ResourceLocation PROBE = ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "selftest_probe");
+    private static final ResourceLocation PROBE_OK_A =
+            ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "selftest_probe_ok_a");
+    private static final ResourceLocation PROBE_OK_B =
+            ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "selftest_probe_ok_b");
     private static final ResourceLocation UNREADABLE =
             ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "selftest_unreadable");
     private static final ResourceLocation UNREADABLE_FILE =
@@ -89,11 +94,16 @@ public final class VanillaServerJoinRegistriesGameTests {
         }
         helper.assertTrue(idOf(enchantments, PROBE) >= elements.get(Registries.ENCHANTMENT).size(),
                 "足した項目がサーバの項目より前に在る");
-        // 足さない biome を id で直に指す項目(登録を固める所で落ちる —— 名指しで外せない)は、その登録ごと足さず、
-        // ほかの登録の項目は残す(上のエンチャント)
+        // 足さない biome を id で直に指す項目(登録を固める所で落ちる —— 名指しで外せない)は、その 1 件だけを外し、
+        // 同じ登録のほかの項目は残す(1 件で、その登録の Mod の項目が全部消えないこと)
         helper.assertTrue(server.registryOrThrow(Registries.WOLF_VARIANT).containsKey(PROBE), "前提: 自己検査の wolf_variant が無い");
         helper.assertTrue(!loaded.registryOrThrow(Registries.WOLF_VARIANT).containsKey(PROBE),
                 "足さない biome を指す wolf_variant " + PROBE + " が入っている");
+        for (ResourceLocation ok : List.of(PROBE_OK_A, PROBE_OK_B)) {
+            helper.assertTrue(server.registryOrThrow(Registries.WOLF_VARIANT).containsKey(ok), "前提: 自己検査の wolf_variant " + ok + " が無い");
+            helper.assertTrue(loaded.registryOrThrow(Registries.WOLF_VARIANT).containsKey(ok),
+                    "同じ登録の通る wolf_variant " + ok + " まで外れた");
+        }
         // biome は足さない(このサーバには自己検査の Mod の biome が在る)
         helper.assertTrue(server.registryOrThrow(Registries.BIOME).containsKey(PROBE), "前提: 自己検査の biome が無い");
         helper.assertTrue(loaded.registryOrThrow(Registries.BIOME).keySet().stream()

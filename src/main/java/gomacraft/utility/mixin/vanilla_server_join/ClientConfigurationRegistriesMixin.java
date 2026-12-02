@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import gomacraft.utility.Features;
 import gomacraft.utility.features.vanilla_server_join.ModRegistryFill;
 import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
+import gomacraft.utility.features.vanilla_server_join.client.VanillaJoinOutbound;
 import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl;
 import net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,8 @@ import org.spongepowered.asm.mixin.injection.Group;
  *
  * <p>NeoForge でないかは、この段の接続の種類で決める(NeoForge のサーバは設定の段の始めに必ず問い合わせを送り、その時点で
  * 種類が NeoForge になる。プロキシの中でサーバを移るときも、設定の段ごとに作り直される)。シングルプレイ(内蔵サーバ)は見ない。
+ * あわせて、NeoForge の断りを通した印({@code VanillaJoinOutbound#isMarked})の在る接続に限る(足すのは、送り先の絞りが
+ * 掛かる接続だけ)。⚠ 相手の名乗り(brand)が設定の段の終わりより遅く届くプロキシでは、印がまだ無いので足さない。
  *
  * <p>⚠ 補いは、失敗しても入る処理を止めない: {@code Features.guard} を通さず(FAILED にすると、入る機能ごと止まる)、
  * 判定の例外は自分で受けて「足さない」に倒す。⚠ このメソッドは、受けた thread(netty)で一度入り、main の thread へ
@@ -39,8 +42,10 @@ public abstract class ClientConfigurationRegistriesMixin {
 
     private static boolean wanted(ClientConfigurationPacketListenerImpl self) {
         try {
+            // 足すのは、送り先の絞りが掛かる接続(NeoForge の断りを通して印を付けた接続)だけ。足した Mod の項目を持つ物は、
+            // その絞りが相手へ送らない
             return Features.registry().isOn(VanillaServerJoin.ID) && self.getConnectionType().isOther()
-                    && !self.getConnection().isMemoryConnection();
+                    && !self.getConnection().isMemoryConnection() && VanillaJoinOutbound.isMarked(self.getConnection());
         } catch (RuntimeException e) {
             ModRegistryFill.logGaveUp(e);
             return false;

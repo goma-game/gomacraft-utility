@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import net.minecraft.resources.RegistryDataLoader;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
@@ -33,6 +35,7 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceProvider;
+import net.minecraft.world.flag.FeatureFlags;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +51,7 @@ import org.slf4j.LoggerFactory;
  *   <li>biome は足さない({@link #SKIPPED})。</li>
  *   <li>足す項目は中身を持たせず(「既知のパック」の項目と同じ形)、読み込みが手元のデータから読む。手元のデータは、
  *       NeoForge がクライアントの「信頼するパック」に入れている Mod のデータ({@link #openLocalData})。</li>
- *   <li>読めない項目は外して読み直し、それでも通らなければ登録ごとに足して通る登録だけを残す({@link #load})。
+ *   <li>読めない項目は外して読み直し、それでも通らなければ登録ごとに足して、通らない項目だけを二分で外す({@link #load})。
  *       どう足しても通らなければ、何も足さずに諦める({@code null} を返し、呼び手は元の読み込みをそのまま回す ——
  *       今までの動き)。</li>
  * </ul>
@@ -97,13 +100,29 @@ public final class ModRegistryFill {
 
     /**
      * 手元の Mod のデータ(NeoForge がクライアントの「信頼するパック」に入れるもの —— バニラの {@code KnownPacksManager} と同じ
-     * 置き場)を全部選んで開く。閉じるのは呼び手。
+     * 置き場)を開く。選ぶのは、新しいワールドで既定で入るパックだけ({@link #enabledByDefault})。閉じるのは呼び手。
      */
     public static CloseableResourceManager openLocalData() {
         PackRepository repository = ServerPacksSource.createVanillaTrustedRepository();
         repository.reload();
-        repository.setSelected(repository.getAvailableIds());
+        List<String> selected = new ArrayList<>();
+        for (Pack pack : repository.getAvailablePacks()) {
+            if (enabledByDefault(pack)) {
+                selected.add(pack.getId());
+            }
+        }
+        repository.setSelected(selected);
         return new MultiPackResourceManager(PackType.SERVER_DATA, repository.openAllSelected());
+    }
+
+    /**
+     * 新しいワールドで既定で入るパックか(バニラの {@code MinecraftServer#configurePackRepository} と同じ決め方: 必須か、
+     * 自動で足す出どころで、要る feature flag が既定の範囲に収まるもの)。既定で切れているパック(実験的な機能のパック、
+     * Mod の選んで入れるパックなど)の項目は足さない(NeoForge のサーバでも、入れていなければ届かない)。
+     */
+    static boolean enabledByDefault(Pack pack) {
+        return pack.isRequired() || (pack.getPackSource().shouldAddAutomatically()
+                && pack.getRequestedFeatures().isSubsetOf(FeatureFlags.DEFAULT_FLAGS));
     }
 
     /** 手元の Mod のデータを開いて {@link #load} を回し、閉じる。 */
@@ -125,9 +144,13 @@ public final class ModRegistryFill {
      * <ol>
      *   <li>全部の登録の項目を足して読む。読めなかった項目(読み解けない・JSON でない)は外して読み直す。</li>
      *   <li>それでも通らない(外す項目を名指しできない —— 足した項目が、読み込みに無い項目を id で直に指していて、
-     *       登録を固める所で落ちるなど)ときは、登録ごとに 1 つずつ足して、通る登録だけを残す(登録の並びの順。後の登録を
-     *       指す登録のために、外れた登録をもう一周試す)。</li>
+     *       登録を固める所で落ちるなど)ときは、登録ごとに足し、通らなければその登録の項目を二分して、通らない項目だけを
+     *       外す(登録の並びの順。後の項目を指す項目のために、外れた項目をもう一周試す)。1 件の通らない項目で、その登録の
+     *       Mod の項目が全部消えないようにする(enchantment で起きると、補う前の落ち方がそのまま戻る)。</li>
      * </ol>
+     * 読み直しは main の thread で重いので、読み込みの回数に上限({@link #MAX_LOADS})を持つ。使い切ったら、まだ試して
+     * いない項目は足さない。2 回目からの読み込みは、バニラの読み込みのエラーの塊をログに出さない({@link #isQuiet}。何を
+     * 外したかは最後の 1 行にまとめる)。
      */
     @Nullable
     public static RegistryAccess.Frozen load(
@@ -139,91 +162,165 @@ public final class ModRegistryFill {
             LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバの登録に足す Mod の項目が無い");
             return null;
         }
-        Set<ResourceKey<?>> dropped = new LinkedHashSet<>();
-        Attempt all = attempt(elements, provider, registries, local, loader, extras, dropped);
-        if (all.loaded() != null) {
-            logLoaded(all.loaded(), all.tried(), dropped, List.of(), start);
-            return all.loaded();
-        }
-        LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録の項目を全部足すと読み込みが通らないので、登録ごとに"
-                + "試す({})", all.error());
-        Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
-        List<ResourceKey<? extends Registry<?>>> pending = new ArrayList<>();
-        for (RegistryDataLoader.RegistryData<?> data : registries) {
-            if (extras.containsKey(data.key())) {
-                pending.add(data.key());
+        Session session = new Session(elements, provider, registries, local, loader);
+        try {
+            Attempt all = session.attempt(extras);
+            if (all.loaded() != null) {
+                logLoaded(all.loaded(), all.tried(), session, List.of(), start);
+                return all.loaded();
             }
-        }
-        Attempt last = null;
-        for (int pass = 0; pass < 2 && !pending.isEmpty(); pass++) {
-            List<ResourceKey<? extends Registry<?>>> rejected = new ArrayList<>();
-            for (ResourceKey<? extends Registry<?>> registry : pending) {
-                Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = new HashMap<>(accepted);
-                candidate.put(registry, extras.get(registry));
-                Attempt one = attempt(elements, provider, registries, local, loader, candidate, dropped);
-                if (one.loaded() != null) {
-                    accepted = candidate;
-                    last = one;
-                } else {
-                    rejected.add(registry);
+            LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録の項目を全部足すと読み込みが通らないので、登録ごとに"
+                    + "試す({})", all.error());
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
+            List<ResourceKey<?>> pending = new ArrayList<>();
+            for (RegistryDataLoader.RegistryData<?> data : registries) {
+                for (ResourceLocation id : extras.getOrDefault(data.key(), List.of())) {
+                    pending.add(ResourceKey.create(castRegistry(data.key()), id));
                 }
             }
-            if (rejected.size() == pending.size()) {
-                break;
+            for (int pass = 0; pass < 2 && !pending.isEmpty(); pass++) {
+                List<ResourceKey<?>> rejected = new ArrayList<>();
+                for (List<ResourceKey<?>> group : byRegistry(pending)) {
+                    session.bisect(accepted, group, rejected);
+                }
+                if (rejected.size() == pending.size()) {
+                    break;
+                }
+                pending = rejected;
             }
-            pending = rejected;
+            if (session.last == null) {
+                LOGGER.warn("gomacraft_utility: vanilla_server_join: どの登録に Mod の項目を足しても読み込みが通らないので、"
+                        + "足さずに読む(読み込み {} 回)", session.loads);
+                return null;
+            }
+            logLoaded(session.last.loaded(), session.last.tried(), session, pending, start);
+            return session.last.loaded();
+        } finally {
+            QUIET.remove();
         }
-        if (last == null) {
-            LOGGER.warn("gomacraft_utility: vanilla_server_join: どの登録に Mod の項目を足しても読み込みが通らないので、"
-                    + "足さずに読む(外した項目 {} 件)", dropped.size());
-            return null;
+    }
+
+    /** 読み込みの回数の上限(全部を足す 1 回目・読めない項目を外す読み直し・登録ごとと二分の試しを合わせて)。 */
+    static final int MAX_LOADS = 24;
+
+    /** この thread の読み込みのエラーの塊をログに出さないか(狭める途中の試しの間だけ立つ)。 */
+    private static final ThreadLocal<Boolean> QUIET = new ThreadLocal<>();
+
+    public static boolean isQuiet() {
+        return Boolean.TRUE.equals(QUIET.get());
+    }
+
+    /** 同じ登録の項目を、並んだ順のまとまりに分ける(登録の並びの順は {@code keys} の順のまま)。 */
+    private static List<List<ResourceKey<?>>> byRegistry(List<ResourceKey<?>> keys) {
+        Map<ResourceLocation, List<ResourceKey<?>>> groups = new LinkedHashMap<>();
+        for (ResourceKey<?> key : keys) {
+            groups.computeIfAbsent(key.registry(), k -> new ArrayList<>()).add(key);
         }
-        logLoaded(last.loaded(), last.tried(), dropped, pending, start);
-        return last.loaded();
+        return new ArrayList<>(groups.values());
     }
 
     /** 1 回の試し(足した形で読めたもの、試した項目、読めなかったときの理由)。 */
     private record Attempt(@Nullable RegistryAccess.Frozen loaded, Collection<ResourceKey<?>> tried, String error) {
     }
 
-    /** {@code extras} を足して読む。読めなかった項目を外して、外す項目が増える間だけ読み直す({@code dropped} に書き足す)。 */
-    private static Attempt attempt(
-            Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
-            ResourceProvider provider, List<RegistryDataLoader.RegistryData<?>> registries, ResourceManager local,
-            Loader loader, Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> extras,
-            Set<ResourceKey<?>> dropped) {
-        String error = "";
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            Recorder recorder = new Recorder();
-            Map<ResourceLocation, ResourceKey<?>> extraFiles = new HashMap<>();
-            Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> augmented =
-                    augment(elements, extras, dropped, extraFiles);
-            ResourceProvider composite = file -> {
-                ResourceKey<?> key = extraFiles.get(file);
-                if (key == null) {
-                    return provider.getResource(file);
-                }
-                Optional<Resource> resource = local.getResource(file);
-                recorder.served(key);
-                return resource;
-            };
-            List<RegistryDataLoader.RegistryData<?>> recording = new ArrayList<>(registries.size());
-            for (RegistryDataLoader.RegistryData<?> data : registries) {
-                recording.add(recording(data, recorder));
-            }
-            try {
-                return new Attempt(loader.load(augmented, composite, recording), extraFiles.values(), "");
-            } catch (RuntimeException e) {
-                error = e.toString();
-                Set<ResourceKey<?>> bad = recorder.failedOrUnfinished();
-                bad.removeAll(dropped);
-                if (bad.isEmpty()) {
-                    break;
-                }
-                dropped.addAll(bad);
-            }
+    /** 1 回の補いの間の状態(読めずに外した項目・読み込みの回数・最後に通った試し)。 */
+    private static final class Session {
+        private final Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements;
+        private final ResourceProvider provider;
+        private final List<RegistryDataLoader.RegistryData<?>> registries;
+        private final ResourceManager local;
+        private final Loader loader;
+        /** 読み解けない・JSON でないので外した項目(名指しで外せたもの)。 */
+        final Set<ResourceKey<?>> dropped = new LinkedHashSet<>();
+        int loads;
+        @Nullable
+        Attempt last;
+
+        Session(Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
+                ResourceProvider provider, List<RegistryDataLoader.RegistryData<?>> registries, ResourceManager local,
+                Loader loader) {
+            this.elements = elements;
+            this.provider = provider;
+            this.registries = registries;
+            this.local = local;
+            this.loader = loader;
         }
-        return new Attempt(null, List.of(), error);
+
+        boolean outOfBudget() {
+            return loads >= MAX_LOADS;
+        }
+
+        /**
+         * {@code accepted} に {@code group}(同じ登録の項目)を足して試し、通れば {@code accepted} に入れる。通らなければ
+         * 二分して、それぞれを試す。1 件で通らない項目と、回数の上限で試せなかった項目は {@code rejectedOut} へ。
+         */
+        void bisect(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> group,
+                List<ResourceKey<?>> rejectedOut) {
+            ResourceKey<? extends Registry<?>> registry = registryOf(group.get(0));
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = new HashMap<>(accepted);
+            List<ResourceLocation> ids = new ArrayList<>(accepted.getOrDefault(registry, List.of()));
+            group.forEach(k -> ids.add(k.location()));
+            candidate.put(registry, ids);
+            Attempt one = attempt(candidate);
+            if (one.loaded() != null) {
+                accepted.put(registry, ids);
+                last = one;
+                return;
+            }
+            if (group.size() == 1 || outOfBudget()) {
+                rejectedOut.addAll(group);
+                return;
+            }
+            int half = group.size() / 2;
+            bisect(accepted, new ArrayList<>(group.subList(0, half)), rejectedOut);
+            bisect(accepted, new ArrayList<>(group.subList(half, group.size())), rejectedOut);
+        }
+
+        /** {@code extras} を足して読む。読めなかった項目を外して、外す項目が増える間だけ読み直す。 */
+        Attempt attempt(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> extras) {
+            String error = "読み込みの回数の上限";
+            for (int attempt = 1; attempt <= MAX_ATTEMPTS && !outOfBudget(); attempt++) {
+                Recorder recorder = new Recorder();
+                Map<ResourceLocation, ResourceKey<?>> extraFiles = new HashMap<>();
+                Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> augmented =
+                        augment(elements, extras, dropped, extraFiles);
+                ResourceProvider composite = file -> {
+                    ResourceKey<?> key = extraFiles.get(file);
+                    if (key == null) {
+                        return provider.getResource(file);
+                    }
+                    Optional<Resource> resource = local.getResource(file);
+                    recorder.served(key);
+                    return resource;
+                };
+                List<RegistryDataLoader.RegistryData<?>> recording = new ArrayList<>(registries.size());
+                for (RegistryDataLoader.RegistryData<?> data : registries) {
+                    recording.add(recording(data, recorder));
+                }
+                // 2 回目からは、バニラの読み込みのエラーの塊を出さない(1 回目は出す —— 何が通らないかの手がかり)
+                if (loads > 0) {
+                    QUIET.set(Boolean.TRUE);
+                }
+                loads++;
+                try {
+                    return new Attempt(loader.load(augmented, composite, recording), extraFiles.values(), "");
+                } catch (RuntimeException e) {
+                    error = e.toString();
+                    Set<ResourceKey<?>> bad = recorder.failedOrUnfinished();
+                    bad.removeAll(dropped);
+                    if (bad.isEmpty()) {
+                        break;
+                    }
+                    dropped.addAll(bad);
+                }
+            }
+            return new Attempt(null, List.of(), error);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ResourceKey<? extends Registry<?>> registryOf(ResourceKey<?> key) {
+        return (ResourceKey<? extends Registry<?>>) (Object) key.registryKey();
     }
 
     /**
@@ -352,20 +449,27 @@ public final class ModRegistryFill {
     }
 
     /** 足した項目(条件で読み飛ばされたものは数えない)を、登録ごとの件数で 1 行に出す。 */
-    private static void logLoaded(RegistryAccess loaded, Collection<ResourceKey<?>> tried, Set<ResourceKey<?>> dropped,
-            List<ResourceKey<? extends Registry<?>>> skippedRegistries, long start) {
+    private static void logLoaded(RegistryAccess loaded, Collection<ResourceKey<?>> tried, Session session,
+            List<ResourceKey<?>> notAdded, long start) {
         List<ResourceKey<?>> added = tried.stream()
                 .filter(k -> loaded.registry(k.registryKey()).map(r -> r.containsKey(k.location())).orElse(false))
                 .toList();
         Map<String, Long> byRegistry = added.stream().collect(Collectors.groupingBy(
-                k -> k.registry().getPath(), TreeMap::new, Collectors.counting()));
-        String dropSample = dropped.stream().limit(8).map(k -> k.registry().getPath() + " " + k.location())
-                .collect(Collectors.joining(", "));
-        String skipped = skippedRegistries.stream().map(k -> k.location().toString()).collect(Collectors.joining(", "));
+                k -> k.registry().toString(), TreeMap::new, Collectors.counting()));
+        // 足せなかった登録: Mod の項目を 1 件も足せなかった登録(受入では、ここに enchantment が出ないことを見る)
+        String skipped = notAdded.stream().map(k -> k.registry().toString()).filter(r -> !byRegistry.containsKey(r))
+                .distinct().collect(Collectors.joining(", "));
         LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバの登録に、手元の Mod の項目を {} 件足した"
-                        + "({})。読めずに外した: {} 件{}。足せなかった登録: {}。{} ms",
-                added.size(), byRegistry, dropped.size(), dropped.isEmpty() ? "" : "(" + dropSample
-                        + (dropped.size() > 8 ? ", …" : "") + ")",
-                skipped.isEmpty() ? "無し" : skipped, (System.nanoTime() - start) / 1_000_000);
+                        + "({})。読めずに外した: {}。通らずに外した: {}。足せなかった登録: {}。読み込み {} 回、{} ms",
+                added.size(), byRegistry, sample(session.dropped), sample(notAdded),
+                skipped.isEmpty() ? "無し" : skipped, session.loads, (System.nanoTime() - start) / 1_000_000);
+    }
+
+    private static String sample(Collection<ResourceKey<?>> keys) {
+        if (keys.isEmpty()) {
+            return "0 件";
+        }
+        return keys.size() + " 件(" + keys.stream().limit(8).map(k -> k.registry().getPath() + " " + k.location())
+                .collect(Collectors.joining(", ")) + (keys.size() > 8 ? ", …" : "") + ")";
     }
 }
