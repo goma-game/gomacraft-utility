@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientCommonPacketListener;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
@@ -87,12 +88,17 @@ public final class VanillaJoinOutbound {
         return true;
     }
 
-    /** NeoForge の断りを通したときの 1 行(どの口を持たないまま入ったか)。 */
+    /**
+     * NeoForge の断りを通したときの 1 行(どの口を持たないまま入ったか)。あわせて、このあと NeoForge がサーバへまとめて
+     * 名乗る optional の口の数を出す(サーバの側の「1 人が名乗れる口」の上限 —— Paper は既定 128 —— を越えるかを見るため)。
+     */
     public static void logBypass(String what, Map<ResourceLocation, Component> reasons) {
         String sample = reasons.keySet().stream().limit(8).map(ResourceLocation::toString)
                 .collect(Collectors.joining(", "));
-        LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバへ入る({} を持たないまま続ける。{} 件: {}{})",
-                what, reasons.size(), sample, reasons.size() > 8 ? ", …" : "");
+        int announced = NetworkRegistry.getCommonPlayChannels(PacketFlow.CLIENTBOUND).size();
+        LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバへ入る({} を持たないまま続ける。{} 件: {}{}。"
+                        + "サーバへ名乗る optional の口: {} 本)",
+                what, reasons.size(), sample, reasons.size() > 8 ? ", …" : "", announced);
     }
 
     /** NeoForge の確かめを飛ばしたときの 1 行(当たったかどうかは問わない —— 元の確かめは当たると切断まで済ませる)。 */
