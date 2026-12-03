@@ -73,7 +73,11 @@ public final class VanillaJoinOutbound {
 
     /** NeoForge の断りを通した接続か(接続が切れるまで、機能を切っても印は残る)。送るたびに呼ぶので軽く、投げない。 */
     public static boolean isMarked(Connection connection) {
-        Channel channel = connection.channel();
+        return isMarked(connection.channel());
+    }
+
+    /** {@link #isMarked(Connection)} の通信の層から問う形(符号にする所は接続ではなく channel を持つ)。 */
+    public static boolean isMarked(Channel channel) {
         return channel != null && Boolean.TRUE.equals(channel.attr(BYPASSED).get());
     }
 
