@@ -94,6 +94,7 @@
     "vanilla_server_join.ClientConfigurationRegistriesMixin",
     "vanilla_server_join.RegistryDataCollectorRegistriesMixin",
     "vanilla_server_join.RegistryDataLoaderQuietMixin",
+    "vanilla_server_join.RecipeBookSettingsVanillaReadMixin",
     "ae2_repo_sort_cache.RepoSortCacheMixin",
     "ae2_repo_update_batch.RepoUpdateBatchMixin",
     "ars_emi_enchantable_cache.EmiArsNouveauPluginPassMixin",

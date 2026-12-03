@@ -1,6 +1,7 @@
 package gomacraft.utility.features.vanilla_server_join.client;
 
 import gomacraft.utility.GomacraftUtility;
+import gomacraft.utility.features.vanilla_server_join.VanillaRecipeBook;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -27,6 +28,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientCommonPacketListener;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundRecipeBookChangeSettingsPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
@@ -97,6 +99,13 @@ public final class VanillaJoinOutbound {
             }
             if (packet instanceof ServerboundContainerClickPacket click) {
                 return filterClick(listener, click);
+            }
+            if (packet instanceof ServerboundRecipeBookChangeSettingsPacket recipeBook
+                    && !VanillaRecipeBook.isVanillaType(recipeBook.getBookType())) {
+                // 種類は enum の番号で送る。Mod が足した種類の番号は、相手が読めずに切断する(#155)
+                logOnce("recipe_book:" + recipeBook.getBookType(),
+                        "NeoForge でないサーバへ、Mod のレシピ帳の種類 {} の設定を送らない", recipeBook.getBookType());
+                return null;
             }
             return packet;
         } catch (RuntimeException e) {
