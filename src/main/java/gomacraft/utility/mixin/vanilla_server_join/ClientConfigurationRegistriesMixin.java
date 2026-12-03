@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import gomacraft.utility.Features;
 import gomacraft.utility.features.vanilla_server_join.ModRegistryFill;
+import gomacraft.utility.features.vanilla_server_join.ModRegistryTags;
 import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
 import gomacraft.utility.features.vanilla_server_join.client.VanillaBlockStateIds;
 import gomacraft.utility.features.vanilla_server_join.client.VanillaJoinOutbound;
@@ -44,8 +45,11 @@ public abstract class ClientConfigurationRegistriesMixin {
         ModRegistryFill.setWanted(wanted(self));
         try {
             original.call(packet);
+            // サーバがタグを 1 つも送らず、タグを当てる所を通らなかったときは、ここで付ける(付け済みなら何もしない。投げない)
+            ModRegistryTags.applyPending();
         } finally {
             ModRegistryFill.setWanted(false);
+            ModRegistryTags.clearPending();
         }
     }
 

@@ -133,14 +133,21 @@ public final class ModRegistryFill {
                 && pack.getRequestedFeatures().isSubsetOf(FeatureFlags.DEFAULT_FLAGS));
     }
 
-    /** 手元の Mod のデータを開いて {@link #load} を回し、閉じる。 */
+    /**
+     * 手元の Mod のデータを開いて {@link #load} を回し、閉じる。足して読めたら、閉じる前に、サーバが送らなかった登録の
+     * 手元のタグも読んでおく({@link ModRegistryTags#prepare}。付けるのはタグを当てる所)。
+     */
     @Nullable
     public static RegistryAccess.Frozen loadWithLocalData(
             Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
             ResourceProvider provider, List<RegistryDataLoader.RegistryData<?>> registries, Loader loader) {
         long start = System.nanoTime();
         try (CloseableResourceManager local = openLocalData()) {
-            return load(elements, provider, registries, local, loader, start);
+            RegistryAccess.Frozen loaded = load(elements, provider, registries, local, loader, start);
+            if (loaded != null) {
+                ModRegistryTags.prepare(elements, registries, loaded, local);
+            }
+            return loaded;
         }
     }
 

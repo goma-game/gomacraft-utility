@@ -26,7 +26,12 @@ import gomacraft.utility.feature.Feature;
  *       (#150。中身は {@link ModRegistryFill})。相手は Mod の項目を送らないので、足さないと、Mod の項目を
  *       {@code getOrThrow} などで引く Mod が、入った直後の HUD・tick で落ちる(パックでは 50 を越える Mod がこの形で引く)。
  *       足すのはサーバの一覧の後ろだけで、サーバの項目の番号は動かさない。⚠ 補いは、失敗しても入る処理を止めない
- *       ({@code Features.guard} を通さず、足せなければ足さずに今までどおり読む。この機能を FAILED にしない)。</li>
+ *       ({@code Features.guard} を通さず、足せなければ足さずに今までどおり読む。この機能を FAILED にしない)。
+ *       サーバが送らなかった登録(Mod の項目だけで出来た登録)には、手元のタグも付ける(#164。中身は
+ *       {@link ModRegistryTags})。</li>
+ *   <li>クリエイティブのタブ 1 つの組み立てが投げた例外を受けて、そのタブは組めた所までで続ける(#164。中身は
+ *       {@code client/VanillaCreativeTabs})。Mod のタブは、素のサーバに無いデータを引いて投げることがあり、E を押した
+ *       だけでクライアントごと落ちる。</li>
  *   <li>レシピ帳の設定を、素の種類(Mod が enum の拡張で足した種類を除く)の分だけ読む(#155。中身は
  *       {@link VanillaRecipeBook})。NeoForge の同じ絞りは手元のプレイヤーの接続を見るので、入った直後の読み取りで効かず、
  *       読みがずれて切断されることがある。Mod の種類のレシピ帳の設定も送らない。</li>
