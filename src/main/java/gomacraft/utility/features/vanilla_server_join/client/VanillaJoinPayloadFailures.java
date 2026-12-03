@@ -57,8 +57,8 @@ public final class VanillaJoinPayloadFailures {
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
     private static final int WARNED_MAX = 256;
     /**
-     * この接続で符号にできなかった口。以後の送信は符号にする前に捨てる。接続(channel)が切れれば消える(プロキシの中で
-     * サーバを移っても、同じ接続の間は残す。符号にできないのは手元の Mod の側の不具合で、相手のサーバによらない)。
+     * この接続で符号にできなかった口。接続(channel)が切れれば消える(プロキシの中でサーバを移っても、同じ接続の間は残す)。
+     * ただし使う(送る前に捨てる)のは、接続の種類が NeoForge でない間だけ。NeoForge のサーバへ移った後は、今までどおり切断で見せる。
      */
     private static final AttributeKey<Set<ResourceLocation>> FAILED_ENCODE =
             AttributeKey.valueOf("gomacraft_utility:vanilla_server_join_failed_encode");
@@ -117,7 +117,9 @@ public final class VanillaJoinPayloadFailures {
             return true;
         } catch (RuntimeException e) {
             // 判定が落ちたら、vanilla の扱い(切断)のまま
-            LOGGER.warn("gomacraft_utility: " + VanillaServerJoinSendGuard.ID + ": 符号にできなかった通信を捨てるかの判定が落ちた", e);
+            if (WARNED.size() < WARNED_MAX && WARNED.add("judge:encode")) {
+                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinSendGuard.ID + ": 符号にできなかった通信を捨てるかの判定が落ちた", e);
+            }
             return false;
         }
     }
