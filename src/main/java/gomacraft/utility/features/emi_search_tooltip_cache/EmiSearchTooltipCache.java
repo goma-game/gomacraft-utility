@@ -32,7 +32,9 @@ import java.util.List;
  *   <li>保存は {@code <ゲームのフォルダ>/gomacraft_utility/emi_search_cache/} に、鍵ごとに 1 つ(#148。サーバを移るたびに
  *       1 つの保存を上書きして、戻ったときに外れていた)。使った新しい順に {@link TooltipStore#MAX_SLOTS} 個まで残す。
  *       読めない・形が違う・壊れているときは捨てて普通に作る。</li>
- *   <li>NeoForge でないサーバ(ロビーなど)との接続では使わず、保存もしない(Mod のサーバの保存を押し出さないため)。</li>
+ *   <li>NeoForge でないサーバ(ロビーなど)との接続でも使う。保存は別のフォルダ({@link TooltipStore#otherDir})に
+ *       {@link TooltipStore#MAX_OTHER_SLOTS} 個だけ置き、Mod のサーバの保存の数には入れない(押し出さないため)。ログの行の
+ *       {@code [ ]} の中で、どちらの枠かが分かる。</li>
  * </ul>
  *
  * <p>既定は入: 外れたときに起きるのは「ツールチップの文での検索が、裏の突き合わせが済むまで前回の文で当たる」ことだけで、

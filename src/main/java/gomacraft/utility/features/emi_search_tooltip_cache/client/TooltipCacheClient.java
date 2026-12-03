@@ -108,6 +108,11 @@ public final class TooltipCacheClient {
         });
     }
 
+    /** ログの枠の名前: Mod のサーバ(NeoForge)の保存の枠。 */
+    static final String POOL_MOD = "Mod のサーバの枠";
+    /** ログの枠の名前: NeoForge でないサーバ(ロビーなど)の保存の枠。数えは別({@link TooltipStore#MAX_OTHER_SLOTS})。 */
+    static final String POOL_OTHER = "NeoForge でないサーバの枠";
+
     /** 保存の置き場。保存は鍵ごとに 1 つ({@link TooltipStore#slotFile}。数の上限と消す順は {@link TooltipStore#MAX_SLOTS})。 */
     static Path dir() {
         return FMLPaths.GAMEDIR.get().resolve(GomacraftUtility.MOD_ID).resolve("emi_search_cache");
@@ -141,13 +146,12 @@ public final class TooltipCacheClient {
         if (level == null) {
             return;
         }
-        if (nonNeoForge(mc.getConnection())) {
-            // NeoForge でないサーバ(ロビーなど。入れるのは vanilla_server_join): 作り置きを使わず、保存もしない。
-            // 待ち合わせの場所で EMI の検索を使う回は少なく、焼き付けは裏で走る。保存すると、Mod のサーバの保存を
-            // 数の上限から押し出す
-            LOGGER.info("gomacraft_utility: EMI の検索の作り置き: NeoForge でないサーバなので使わない(保存もしない)");
-            return;
-        }
+        // NeoForge でないサーバ(ロビーなど。入れるのは vanilla_server_join)も使う。ただし保存は別の置き場の別の枠に置き、
+        // 数えも別にする(Mod のサーバの保存を数の上限から押し出さない —— TooltipStore#MAX_OTHER_SLOTS)
+        boolean other = nonNeoForge(mc.getConnection());
+        Path dir = other ? TooltipStore.otherDir(dir()) : dir();
+        int keep = other ? TooltipStore.MAX_OTHER_SLOTS : TooltipStore.MAX_SLOTS;
+        String pool = other ? POOL_OTHER : POOL_MOD;
         removeLegacy();
         long start = System.nanoTime();
         Map<String, String> key;
@@ -163,14 +167,14 @@ public final class TooltipCacheClient {
         Map<String, Entry> stored = Map.of();
         String outcome;
         // 取れなかった値を含む鍵は、どれとも合わない。保存すると、使える保存を数の上限から押し出すだけなので保存しない
-        Path file = TooltipStore.available(key) ? TooltipStore.slotFile(dir(), key) : null;
+        Path file = TooltipStore.available(key) ? TooltipStore.slotFile(dir, key) : null;
         try {
             TooltipStore.Snapshot snapshot = file == null ? null : TooltipStore.read(file);
             if (file == null) {
                 outcome = "鍵の値を取れなかったので作る(保存しない。取れなかった値: "
                         + String.join(", ", unavailableNames(key)) + ")";
             } else if (snapshot == null) {
-                outcome = "鍵の同じ保存が無いので作る" + missDetail(file, key);
+                outcome = "鍵の同じ保存が無いので作る" + missDetail(dir, file, key);
             } else {
                 List<String> differ = TooltipStore.mismatches(snapshot.key(), key);
                 if (!differ.isEmpty()) {
@@ -195,8 +199,8 @@ public final class TooltipCacheClient {
             // 鍵を作っている間に設定で止めた・動かし直した: この回は作り置きを使わない
             return;
         }
-        session = new Session(generation, key, file, stored, level.registryAccess(), mc.getConnection());
-        LOGGER.info("gomacraft_utility: EMI の検索の作り置き: {}(鍵と読み込み {} ms)", outcome,
+        session = new Session(generation, key, file, dir, keep, pool, stored, level.registryAccess(), mc.getConnection());
+        LOGGER.info("gomacraft_utility: EMI の検索の作り置き[{}]: {}(鍵と読み込み {} ms)", pool, outcome,
                 (System.nanoTime() - start) / 1_000_000L);
     }
 
@@ -248,10 +252,10 @@ public final class TooltipCacheClient {
     }
 
     /** 鍵の同じ保存が無いとき、いちばん新しく使った保存との鍵の違い(ログに出す。読めなければ出さない)。 */
-    private static String missDetail(Path file, Map<String, String> key) {
+    private static String missDetail(Path dir, Path file, Map<String, String> key) {
         List<Path> others;
         try {
-            others = TooltipStore.slots(dir());
+            others = TooltipStore.slots(dir);
         } catch (IOException | RuntimeException e) {
             return "";
         }
@@ -465,7 +469,7 @@ public final class TooltipCacheClient {
             try {
                 TooltipStore.write(s.file, s.key, entries);
                 clearUncheckedMark(s.file);
-                LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 保存した({}。{} バイト。{} ms)", what,
+                LOGGER.info("gomacraft_utility: EMI の検索の作り置き[{}]: 保存した({}。{} バイト。{} ms)", s.pool, what,
                         sizeOf(s.file), (System.nanoTime() - start) / 1_000_000L);
             } catch (IOException e) {
                 // 保存できなくても EMI は困らない(次の起動で作り直す)
@@ -480,10 +484,10 @@ public final class TooltipCacheClient {
             // 数の上限を越えた保存を、いちばん長く使っていないものから消す。消せなくても機能は止めない(次の保存でまた消す。
             // Windows では開いているファイルを消せない)
             try {
-                List<Path> removed = TooltipStore.prune(dir(), TooltipStore.MAX_SLOTS, s.file);
+                List<Path> removed = TooltipStore.prune(s.dir, s.keep, s.file);
                 if (!removed.isEmpty()) {
-                    LOGGER.info("gomacraft_utility: EMI の検索の作り置き: 長く使っていない保存と置き去りのファイルを {} 個消した(残すのは {} 個まで)",
-                            removed.size(), TooltipStore.MAX_SLOTS);
+                    LOGGER.info("gomacraft_utility: EMI の検索の作り置き[{}]: 長く使っていない保存と置き去りのファイルを {} 個消した(残すのは {} 個まで)",
+                            s.pool, removed.size(), s.keep);
                 }
             } catch (IOException | RuntimeException e) {
                 LOGGER.warn("gomacraft_utility: EMI の検索の作り置き: 古い保存を消せない: {}", FeatureRegistry.describe(e));
@@ -845,6 +849,10 @@ public final class TooltipCacheClient {
         final Map<String, String> key;
         /** この鍵の保存(鍵の値を取れなかった回は null。保存しない)。 */
         final Path file;
+        /** この回の保存の置き場・残す数・ログの枠の名前(Mod のサーバと NeoForge でないサーバで別)。 */
+        final Path dir;
+        final int keep;
+        final String pool;
         final Map<String, Entry> stored;
         final RegistryOps<Tag> ops;
         final ClientPacketListener connection;
@@ -859,11 +867,14 @@ public final class TooltipCacheClient {
         String pendingKey;
         long pendingStart;
 
-        Session(int generation, Map<String, String> key, Path file, Map<String, Entry> stored, RegistryAccess access,
-                ClientPacketListener connection) {
+        Session(int generation, Map<String, String> key, Path file, Path dir, int keep, String pool,
+                Map<String, Entry> stored, RegistryAccess access, ClientPacketListener connection) {
             this.generation = generation;
             this.key = key;
             this.file = file;
+            this.dir = dir;
+            this.keep = keep;
+            this.pool = pool;
             this.stored = stored;
             this.ops = access.createSerializationContext(NbtOps.INSTANCE);
             this.connection = connection;

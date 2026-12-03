@@ -131,6 +131,40 @@ class TooltipSlotsTest {
         assertTrue(Files.exists(protectTmp));
     }
 
+    /**
+     * NeoForge でないサーバの保存は別の置き場に 1 つだけ置き、Mod のサーバの保存の数え(と消す順)に入らない。
+     * 互いの prune が相手の保存を消さない。
+     *
+     * <p>残す理由: 数えが混ざると、待ち合わせの場所へ入るたびに Mod のサーバの保存が押し出され、何も赤くならずに
+     * Mod のサーバへ戻るたびの作り直しが戻る。
+     */
+    @Test
+    void otherServersHaveSeparateSlot() throws Exception {
+        Path other = TooltipStore.otherDir(dir);
+        Path[] mods = new Path[TooltipStore.MAX_SLOTS];
+        for (int i = 0; i < mods.length; i++) {
+            Map<String, String> k = key("mod" + i, "1:m");
+            mods[i] = TooltipStore.slotFile(dir, k);
+            TooltipStore.write(mods[i], k, entries("m"));
+            setTime(mods[i], 1_000_000L * (i + 1));
+        }
+        Map<String, String> k1 = key("lobby1", "1:l");
+        Map<String, String> k2 = key("lobby2", "1:l");
+        Path l1 = TooltipStore.slotFile(other, k1);
+        Path l2 = TooltipStore.slotFile(other, k2);
+        TooltipStore.write(l1, k1, entries("l1"));
+        setTime(l1, 1L);
+        TooltipStore.write(l2, k2, entries("l2"));
+
+        // Mod 側の数えに、別の置き場の保存は入らない
+        assertEquals(TooltipStore.MAX_SLOTS, TooltipStore.slots(dir).size());
+        assertTrue(TooltipStore.prune(dir, TooltipStore.MAX_SLOTS, mods[0]).isEmpty());
+        // 別の置き場は 1 つだけ残り、Mod 側の保存には触らない
+        assertEquals(List.of(l1), TooltipStore.prune(other, TooltipStore.MAX_OTHER_SLOTS, l2));
+        assertEquals(List.of(l2), TooltipStore.slots(other));
+        assertEquals(TooltipStore.MAX_SLOTS, TooltipStore.slots(dir).size());
+    }
+
     /** 鍵の値を取れなかった鍵は保存しない側に倒れる。前の形の 1 つだけの保存は印ごと消え、鍵ごとの保存は残る。 */
     @Test
     void unavailableKeysAndLegacyFile() throws Exception {

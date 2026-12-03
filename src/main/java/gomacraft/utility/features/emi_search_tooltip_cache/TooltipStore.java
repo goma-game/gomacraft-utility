@@ -74,6 +74,20 @@ public final class TooltipStore {
      * 表とファイルがずれる形が増える。
      */
     public static final int MAX_SLOTS = 4;
+
+    /**
+     * NeoForge でないサーバ(ロビーなど)の保存の数。別の置き場({@link #otherDir})に 1 つだけ持ち、{@link #MAX_SLOTS} の
+     * 数には入れない(押し合わない)。なぜ別に数えるか: 待ち合わせの場所の保存が、行き来する Mod のサーバの保存を上限から
+     * 押し出すと、Mod のサーバへ戻るたびに作り直しになる。なぜ 1 つ: そういうサーバは 1 つに絞って入る想定で、増える分は
+     * 古い順に消えるだけ(別のサーバへ移ったら作り直す)。
+     */
+    public static final int MAX_OTHER_SLOTS = 1;
+    static final String OTHER_DIR = "non_neoforge";
+
+    /** NeoForge でないサーバの保存の置き場({@code dir} の下の別のフォルダ。{@link #slots} と {@link #prune} は下のフォルダを数えない)。 */
+    public static Path otherDir(Path dir) {
+        return dir.resolve(OTHER_DIR);
+    }
     static final String SLOT_PREFIX = "tooltips-";
     static final String SLOT_SUFFIX = ".bin";
     /** 前の形の、1 つだけの保存の名前({@link #removeLegacy})。 */
