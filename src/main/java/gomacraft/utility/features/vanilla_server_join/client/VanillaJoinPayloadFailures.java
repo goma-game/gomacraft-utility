@@ -2,6 +2,7 @@ package gomacraft.utility.features.vanilla_server_join.client;
 
 import gomacraft.utility.GomacraftUtility;
 import io.netty.channel.Channel;
+import io.netty.util.AttributeKey;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.FriendlyByteBuf;
@@ -32,8 +33,9 @@ import org.slf4j.LoggerFactory;
  *       不具合として今までどおり切断で見せる。</li>
  *   <li>送る側は、この機能が NeoForge の断りを通した接続(印の在る接続)だけ。</li>
  * </ul>
- * 口の名前は並べない(並べなかった口が検査の外に黙って残るため)。失敗は隠さない: 送る側は vanilla の ERROR(stack 付き)が
- * 毎回出たうえで、口ごとに 1 回 WARN を出す。読む側は口ごとに 1 回 WARN を stack 付きで出す。捨てた口の Mod の働きは、
+ * 口の名前は並べない(並べなかった口が検査の外に黙って残るため)。失敗は隠さない: 送る側は初めの 1 通で vanilla の
+ * ERROR(stack 付き)と、口ごとに 1 回の WARN を出し、その接続ではその口へ以後は送らない(符号にする前に捨てる。同じ失敗を
+ * 繰り返して ERROR がログを埋めないため)。読む側は口ごとに 1 回 WARN を stack 付きで出す。捨てた口の Mod の働きは、
  * そのサーバでは動かない(Mod のサーバの側の相手と話せないだけで、入っていることはできる)。
  *
  * <p>⚠ 送る側の絞り({@link VanillaJoinOutbound})と同じく、機能の有効({@code isOn})と {@code Features.guard} では
@@ -45,7 +47,25 @@ public final class VanillaJoinPayloadFailures {
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
     private static final int WARNED_MAX = 256;
 
+    /**
+     * この接続で符号にできなかった口。以後の送信は符号にする前に捨てる({@link VanillaJoinOutbound} の送る前の絞り)。
+     * 符号にできないのは手元の Mod の側の不具合で、送り直しても直らない。毎 tick 送る Mod で、vanilla の ERROR(stack 付き)
+     * がログを埋めないため。接続(channel)が切れれば消える(プロキシの中でサーバを移っても、同じ接続の間は残す)。
+     */
+    private static final AttributeKey<Set<ResourceLocation>> FAILED_ENCODE =
+            AttributeKey.valueOf("gomacraft_utility:vanilla_server_join_failed_encode");
+
     private VanillaJoinPayloadFailures() {
+    }
+
+    /** この接続で、符号にできなかったことの在る口か。投げない。 */
+    public static boolean hasFailedEncode(Channel channel, ResourceLocation id) {
+        try {
+            Set<ResourceLocation> failed = channel == null ? null : channel.attr(FAILED_ENCODE).get();
+            return failed != null && failed.contains(id);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**
@@ -60,9 +80,15 @@ public final class VanillaJoinPayloadFailures {
                 return false;
             }
             ResourceLocation id = custom.payload().type().id();
+            Set<ResourceLocation> failed = channel.attr(FAILED_ENCODE).get();
+            if (failed == null) {
+                channel.attr(FAILED_ENCODE).setIfAbsent(ConcurrentHashMap.newKeySet());
+                failed = channel.attr(FAILED_ENCODE).get();
+            }
+            failed.add(id);
             if (WARNED.size() < WARNED_MAX && WARNED.add("encode:" + id)) {
                 LOGGER.warn("gomacraft_utility: vanilla_server_join: NeoForge でないサーバへ送る通信の口 {} を符号にできなかった。"
-                        + "切断せずに捨てる(上の ERROR が原因。この口は以後も 1 行目だけ出す)", id);
+                        + "切断せずに捨て、この接続ではこの口へ以後は送らない(上の ERROR が原因)", id);
             }
             return true;
         } catch (RuntimeException e) {
