@@ -72,7 +72,7 @@ public final class VanillaServerJoinRegistriesGameTests {
         RegistryAccess.Frozen loaded;
         try (CloseableResourceManager vanilla = open(List.of("vanilla"));
                 CloseableResourceManager mods = ModRegistryFill.openLocalData()) {
-            ResourceManager local = withUnreadableEnchantment(mods);
+            ResourceManager local = withExtraFiles(mods, Map.of(UNREADABLE_FILE, "{ not json"));
             loaded = ModRegistryFill.load(elements, vanilla, registries, local,
                     (e, p, r) -> RegistryDataLoader.load(e, p, staticAccess, r), System.nanoTime());
         }
@@ -135,11 +135,68 @@ public final class VanillaServerJoinRegistriesGameTests {
         return new MultiPackResourceManager(PackType.SERVER_DATA, repository.openAllSelected());
     }
 
-    /** 手元のデータに、JSON として読めないエンチャントを 1 つ足して見せる(読めない項目を外すことの確かめ)。 */
-    private static ResourceManager withUnreadableEnchantment(ResourceManager base) {
+    /**
+     * 前の登録(wolf_variant)に通らない項目が多くても、並びで後ろの登録(enchantment)の Mod の項目が足されること(#158)。
+     * 通らない項目は 2 種類を足す: 足さない biome(自己検査の biome)を id で指すもの(先に分けて後に回す側)と、どこにも無い
+     * biome を指すもの(名指しで外せず、登録を半分ずつ試す狭め方でしか後ろの登録を守れない側)。どちらも、その登録を 1 件
+     * ずつ二分すると読み込みの回数の上限を使い切る数にする。
+     */
+    @GameTest(template = "empty")
+    public static void laterRegistriesSurviveManyFailingEntries(GameTestHelper helper) {
+        List<RegistryDataLoader.RegistryData<?>> registries = RegistryDataLoader.SYNCHRONIZED_REGISTRIES;
+        RegistryAccess server = helper.getLevel().registryAccess();
+        Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements = new HashMap<>();
+        for (RegistryDataLoader.RegistryData<?> data : registries) {
+            server.registry(data.key()).ifPresent(registry -> elements.put(data.key(), vanillaOnly(registry)));
+        }
+        Map<ResourceLocation, String> bad = new HashMap<>();
+        for (int i = 0; i < 12; i++) {
+            bad.put(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
+                    String.format("wolf_variant/selftest_skipped_biome_%02d.json", i)), wolfVariant(PROBE.toString()));
+            bad.put(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
+                    String.format("wolf_variant/selftest_absent_biome_%02d.json", i)),
+                    wolfVariant(GomacraftUtility.MOD_ID + ":selftest_absent"));
+        }
+        RegistryAccess staticAccess = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        RegistryAccess.Frozen loaded;
+        try (CloseableResourceManager vanilla = open(List.of("vanilla"));
+                CloseableResourceManager mods = ModRegistryFill.openLocalData()) {
+            loaded = ModRegistryFill.load(elements, vanilla, registries, withExtraFiles(mods, bad),
+                    (e, p, r) -> RegistryDataLoader.load(e, p, staticAccess, r), System.nanoTime());
+        }
+        helper.assertTrue(loaded != null, "足して読めなかった(null)");
+        helper.assertTrue(registries.indexOf(registryData(registries, Registries.WOLF_VARIANT))
+                        < registries.indexOf(registryData(registries, Registries.ENCHANTMENT)),
+                "前提: wolf_variant が enchantment より前に読まれる");
+        helper.assertTrue(loaded.registryOrThrow(Registries.ENCHANTMENT).containsKey(PROBE),
+                "前の登録の通らない項目のせいで、後ろの登録の Mod のエンチャント " + PROBE + " が足されなかった");
+        for (ResourceLocation file : bad.keySet()) {
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(file.getNamespace(),
+                    file.getPath().substring("wolf_variant/".length(), file.getPath().length() - ".json".length()));
+            helper.assertTrue(!loaded.registryOrThrow(Registries.WOLF_VARIANT).containsKey(id), "通らない項目 " + id + " が入っている");
+        }
+        helper.succeed();
+    }
+
+    private static RegistryDataLoader.RegistryData<?> registryData(List<RegistryDataLoader.RegistryData<?>> registries,
+            ResourceKey<? extends Registry<?>> key) {
+        return registries.stream().filter(d -> d.key().equals(key)).findFirst().orElseThrow();
+    }
+
+    private static String wolfVariant(String biome) {
+        return "{\"wild_texture\": \"minecraft:entity/wolf/wolf\", \"tame_texture\": \"minecraft:entity/wolf/wolf_tame\", "
+                + "\"angry_texture\": \"minecraft:entity/wolf/wolf_angry\", \"biomes\": \"" + biome + "\"}";
+    }
+
+    /**
+     * 手元のデータに、合成のファイルを足して見せる(本物のデータに置くと、このサーバ自身の読み込みが通らなくなるものを、
+     * 補いの読み込みにだけ見せる)。
+     */
+    private static ResourceManager withExtraFiles(ResourceManager base, Map<ResourceLocation, String> files) {
         PackResources pack = base.listPacks().findFirst().orElseThrow();
-        Resource unreadable = new Resource(pack,
-                () -> new ByteArrayInputStream("{ not json".getBytes(StandardCharsets.UTF_8)));
+        Map<ResourceLocation, Resource> extra = new HashMap<>();
+        files.forEach((file, text) -> extra.put(file,
+                new Resource(pack, () -> new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)))));
         return new ResourceManager() {
             @Override
             public Set<String> getNamespaces() {
@@ -148,15 +205,18 @@ public final class VanillaServerJoinRegistriesGameTests {
 
             @Override
             public List<Resource> getResourceStack(ResourceLocation location) {
-                return UNREADABLE_FILE.equals(location) ? List.of(unreadable) : base.getResourceStack(location);
+                Resource r = extra.get(location);
+                return r != null ? List.of(r) : base.getResourceStack(location);
             }
 
             @Override
             public Map<ResourceLocation, Resource> listResources(String path, Predicate<ResourceLocation> filter) {
                 Map<ResourceLocation, Resource> out = new HashMap<>(base.listResources(path, filter));
-                if (UNREADABLE_FILE.getPath().startsWith(path + "/") && filter.test(UNREADABLE_FILE)) {
-                    out.put(UNREADABLE_FILE, unreadable);
-                }
+                extra.forEach((file, r) -> {
+                    if (file.getPath().startsWith(path + "/") && filter.test(file)) {
+                        out.put(file, r);
+                    }
+                });
                 return out;
             }
 
@@ -172,7 +232,8 @@ public final class VanillaServerJoinRegistriesGameTests {
 
             @Override
             public Optional<Resource> getResource(ResourceLocation location) {
-                return UNREADABLE_FILE.equals(location) ? Optional.of(unreadable) : base.getResource(location);
+                Resource r = extra.get(location);
+                return r != null ? Optional.of(r) : base.getResource(location);
             }
         };
     }

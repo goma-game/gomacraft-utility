@@ -6,6 +6,9 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import gomacraft.utility.GomacraftUtility;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -17,6 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -144,9 +149,12 @@ public final class ModRegistryFill {
      * <ol>
      *   <li>全部の登録の項目を足して読む。読めなかった項目(読み解けない・JSON でない)は外して読み直す。</li>
      *   <li>それでも通らない(外す項目を名指しできない —— 足した項目が、読み込みに無い項目を id で直に指していて、
-     *       登録を固める所で落ちるなど)ときは、登録ごとに足し、通らなければその登録の項目を二分して、通らない項目だけを
-     *       外す(登録の並びの順。後の項目を指す項目のために、外れた項目をもう一周試す)。1 件の通らない項目で、その登録の
-     *       Mod の項目が全部消えないようにする(enchantment で起きると、補う前の落ち方がそのまま戻る)。</li>
+     *       登録を固める所で落ちるなど)ときは、足さない biome を id で指す項目(ほぼ通らない)を後に回し、ほかの項目から
+     *       足す。足すときは、登録ごとのまとめを半分ずつ試して通る登録を先に受け入れ、通らない登録だけを項目で二分して、
+     *       通らない項目だけを外す(後の項目を指す項目のために、外れた項目をもう一周試す)。1 件の通らない項目で、その登録の
+     *       Mod の項目が全部消えないようにする(enchantment で起きると、補う前の落ち方がそのまま戻る)。1 つの登録の二分が
+     *       回数を使い切って、並びで後ろの登録が試されずに外れることもないようにする(#158。外れた登録の項目を、Mod が毎 tick
+     *       決め打ちの key で引いて落ちた)。</li>
      * </ol>
      * 読み直しは main の thread で重いので、読み込みの回数に上限({@link #MAX_LOADS})を持つ。使い切ったら、まだ試して
      * いない項目は足さない。2 回目からの読み込みは、バニラの読み込みのエラーの塊をログに出さない({@link #isQuiet}。何を
@@ -169,31 +177,36 @@ public final class ModRegistryFill {
                 logLoaded(all.loaded(), all.tried(), session, List.of(), start);
                 return all.loaded();
             }
-            LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録の項目を全部足すと読み込みが通らないので、登録ごとに"
-                    + "試す({})", all.error());
-            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
-            List<ResourceKey<?>> pending = new ArrayList<>();
+            LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録の項目を全部足すと読み込みが通らないので、登録を"
+                    + "分けて試す({})", all.error());
+            Set<ResourceLocation> unsentBiomes = unsentBiomes(elements, local);
+            List<ResourceKey<?>> first = new ArrayList<>();
+            List<ResourceKey<?>> later = new ArrayList<>();
             for (RegistryDataLoader.RegistryData<?> data : registries) {
+                FileToIdConverter files = FileToIdConverter.json(Registries.elementsDirPath(data.key()));
                 for (ResourceLocation id : extras.getOrDefault(data.key(), List.of())) {
-                    pending.add(ResourceKey.create(castRegistry(data.key()), id));
+                    ResourceKey<?> key = ResourceKey.create(castRegistry(data.key()), id);
+                    (pointsToAny(local, files.idToFile(id), unsentBiomes) ? later : first).add(key);
                 }
             }
-            for (int pass = 0; pass < 2 && !pending.isEmpty(); pass++) {
-                List<ResourceKey<?>> rejected = new ArrayList<>();
-                for (List<ResourceKey<?>> group : byRegistry(pending)) {
-                    session.bisect(accepted, group, rejected);
-                }
-                if (rejected.size() == pending.size()) {
-                    break;
-                }
-                pending = rejected;
+            session.deferred = later.size();
+            // 足さない biome を id で指す項目(ほぼ通らない)は後に回し、ほかの項目を先に足す(回数を先に使わせない)
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
+            List<ResourceKey<?>> rejected = new ArrayList<>();
+            session.fill(accepted, first, rejected);
+            session.fill(accepted, later, rejected);
+            // 後の項目を指す項目のために、通らなかった項目をもう一周試す
+            if (!rejected.isEmpty() && !session.outOfBudget()) {
+                List<ResourceKey<?>> again = new ArrayList<>();
+                session.fill(accepted, rejected, again);
+                rejected = again;
             }
             if (session.last == null) {
                 LOGGER.warn("gomacraft_utility: vanilla_server_join: どの登録に Mod の項目を足しても読み込みが通らないので、"
                         + "足さずに読む(読み込み {} 回)", session.loads);
                 return null;
             }
-            logLoaded(session.last.loaded(), session.last.tried(), session, pending, start);
+            logLoaded(session.last.loaded(), session.last.tried(), session, rejected, start);
             return session.last.loaded();
         } finally {
             QUIET.remove();
@@ -246,29 +259,83 @@ public final class ModRegistryFill {
             this.loader = loader;
         }
 
+        /** 回数の上限で試せなかった項目(試して通らなかった項目とは分けて出す)。 */
+        final Set<ResourceKey<?>> untried = new LinkedHashSet<>();
+        /** 足さない biome を id で指すので後に回した項目の数。 */
+        int deferred;
+
         boolean outOfBudget() {
             return loads >= MAX_LOADS;
         }
 
         /**
-         * {@code accepted} に {@code group}(同じ登録の項目)を足して試し、通れば {@code accepted} に入れる。通らなければ
-         * 二分して、それぞれを試す。1 件で通らない項目と、回数の上限で試せなかった項目は {@code rejectedOut} へ。
+         * {@code keys} を {@code accepted} に足す。登録ごとにまとめ、まとめを半分ずつ試して通る登録を先に受け入れ
+         * ({@link #narrow})、通らない登録だけを項目で二分する({@link #bisect})。通らない項目は {@code rejectedOut} へ、
+         * 回数の上限で試せなかった項目は {@link #untried} へ。
+         *
+         * <p>⚠ 登録を 1 つずつ試すと、登録の数だけ読み込みが要り、1 つの登録の二分が回数を使い切ると、並びで後ろの登録が
+         * 1 度も試されずに外れる(#158)。
          */
-        void bisect(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> group,
+        void fill(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> keys,
                 List<ResourceKey<?>> rejectedOut) {
-            ResourceKey<? extends Registry<?>> registry = registryOf(group.get(0));
-            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = new HashMap<>(accepted);
-            List<ResourceLocation> ids = new ArrayList<>(accepted.getOrDefault(registry, List.of()));
-            group.forEach(k -> ids.add(k.location()));
-            candidate.put(registry, ids);
+            if (keys.isEmpty()) {
+                return;
+            }
+            List<List<ResourceKey<?>>> failing = new ArrayList<>();
+            narrow(accepted, byRegistry(keys), failing);
+            for (List<ResourceKey<?>> group : failing) {
+                bisect(accepted, group, rejectedOut);
+            }
+        }
+
+        /** {@code groups}(登録ごとのまとめ)をまとめて試し、通れば受け入れ、通らなければ半分ずつ試す。1 つで通らないまとめは {@code failingOut} へ。 */
+        void narrow(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted,
+                List<List<ResourceKey<?>>> groups, List<List<ResourceKey<?>>> failingOut) {
+            if (outOfBudget()) {
+                failingOut.addAll(groups);
+                return;
+            }
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = withGroups(accepted, groups);
             Attempt one = attempt(candidate);
             if (one.loaded() != null) {
-                accepted.put(registry, ids);
+                accepted.clear();
+                accepted.putAll(candidate);
                 last = one;
                 return;
             }
-            if (group.size() == 1 || outOfBudget()) {
+            if (groups.size() == 1) {
+                failingOut.addAll(groups);
+                return;
+            }
+            int half = groups.size() / 2;
+            narrow(accepted, new ArrayList<>(groups.subList(0, half)), failingOut);
+            narrow(accepted, new ArrayList<>(groups.subList(half, groups.size())), failingOut);
+        }
+
+        /**
+         * {@code accepted} に {@code group}(同じ登録の項目)を足して試し、通れば {@code accepted} に入れる。通らなければ
+         * 二分して、それぞれを試す。1 件で通らない項目は {@code rejectedOut} へ、回数の上限で試せなかった項目は {@link #untried} へ。
+         */
+        void bisect(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> group,
+                List<ResourceKey<?>> rejectedOut) {
+            if (outOfBudget()) {
+                untried.addAll(group);
+                return;
+            }
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = withGroups(accepted, List.of(group));
+            Attempt one = attempt(candidate);
+            if (one.loaded() != null) {
+                accepted.clear();
+                accepted.putAll(candidate);
+                last = one;
+                return;
+            }
+            if (group.size() == 1) {
                 rejectedOut.addAll(group);
+                return;
+            }
+            if (outOfBudget()) {
+                untried.addAll(group);
                 return;
             }
             int half = group.size() / 2;
@@ -318,9 +385,73 @@ public final class ModRegistryFill {
         }
     }
 
+    /** {@code accepted} の写しに、{@code groups} の項目を登録ごとに後ろへ足したもの。 */
+    private static Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> withGroups(
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<List<ResourceKey<?>>> groups) {
+        Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = new HashMap<>();
+        accepted.forEach((registry, ids) -> candidate.put(registry, new ArrayList<>(ids)));
+        for (List<ResourceKey<?>> group : groups) {
+            for (ResourceKey<?> key : group) {
+                candidate.computeIfAbsent(registryOf(key), k -> new ArrayList<>()).add(key.location());
+            }
+        }
+        return candidate;
+    }
+
     @SuppressWarnings("unchecked")
     private static ResourceKey<? extends Registry<?>> registryOf(ResourceKey<?> key) {
         return (ResourceKey<? extends Registry<?>>) (Object) key.registryKey();
+    }
+
+    /** 引用符で囲んだ名前空間付きの id(JSON の文字列の値。タグの {@code "#…"} は当たらない)。 */
+    private static final Pattern QUOTED_ID = Pattern.compile("\"([a-z0-9_.-]+:[a-z0-9_./-]+)\"");
+
+    /**
+     * 手元のデータに在って、サーバが送らなかった biome の id(足さない biome —— {@link #SKIPPED})。これを id で直に指す項目は、
+     * 登録を固める所で「Unbound values」として落ち、どの項目のせいかを名指しできない。
+     */
+    static Set<ResourceLocation> unsentBiomes(
+            Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
+            ResourceManager local) {
+        Set<ResourceLocation> sent = new HashSet<>();
+        for (RegistrySynchronization.PackedRegistryEntry entry : elements.getOrDefault(Registries.BIOME, List.of())) {
+            sent.add(entry.id());
+        }
+        FileToIdConverter files = FileToIdConverter.json(Registries.elementsDirPath(Registries.BIOME));
+        Set<ResourceLocation> out = new HashSet<>();
+        for (ResourceLocation file : files.listMatchingResources(local).keySet()) {
+            ResourceLocation id = files.fileToId(file);
+            if (!sent.contains(id)) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 手元のファイル {@code file} の中身が、{@code ids} のどれかを引用符つきの文字列で持つか。中身を読めないときは false
+     * (読めない項目は、読み込みが名指しで外す)。
+     */
+    static boolean pointsToAny(ResourceManager local, ResourceLocation file, Set<ResourceLocation> ids) {
+        if (ids.isEmpty()) {
+            return false;
+        }
+        Optional<Resource> resource = local.getResource(file);
+        if (resource.isEmpty()) {
+            return false;
+        }
+        try (BufferedReader reader = resource.get().openAsReader()) {
+            Matcher m = QUOTED_ID.matcher(reader.lines().collect(Collectors.joining("\n")));
+            while (m.find()) {
+                ResourceLocation id = ResourceLocation.tryParse(m.group(1));
+                if (id != null && ids.contains(id)) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (IOException | UncheckedIOException e) {
+            return false;
+        }
     }
 
     /**
@@ -457,12 +588,16 @@ public final class ModRegistryFill {
         Map<String, Long> byRegistry = added.stream().collect(Collectors.groupingBy(
                 k -> k.registry().toString(), TreeMap::new, Collectors.counting()));
         // 足せなかった登録: Mod の項目を 1 件も足せなかった登録(受入では、ここに enchantment が出ないことを見る)
-        String skipped = notAdded.stream().map(k -> k.registry().toString()).filter(r -> !byRegistry.containsKey(r))
+        List<ResourceKey<?>> missing = new ArrayList<>(notAdded);
+        missing.addAll(session.untried);
+        String skipped = missing.stream().map(k -> k.registry().toString()).filter(r -> !byRegistry.containsKey(r))
                 .distinct().collect(Collectors.joining(", "));
         LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバの登録に、手元の Mod の項目を {} 件足した"
-                        + "({})。読めずに外した: {}。通らずに外した: {}。足せなかった登録: {}。読み込み {} 回、{} ms",
-                added.size(), byRegistry, sample(session.dropped), sample(notAdded),
-                skipped.isEmpty() ? "無し" : skipped, session.loads, (System.nanoTime() - start) / 1_000_000);
+                        + "({})。読めずに外した: {}。通らずに外した: {}。回数の上限で試せなかった: {}。"
+                        + "足さない biome を指すので後に回した: {} 件。足せなかった登録: {}。読み込み {} 回、{} ms",
+                added.size(), byRegistry, sample(session.dropped), sample(notAdded), sample(session.untried),
+                session.deferred, skipped.isEmpty() ? "無し" : skipped, session.loads,
+                (System.nanoTime() - start) / 1_000_000);
     }
 
     private static String sample(Collection<ResourceKey<?>> keys) {
