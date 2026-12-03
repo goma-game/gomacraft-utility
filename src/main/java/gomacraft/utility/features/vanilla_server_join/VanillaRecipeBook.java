@@ -1,6 +1,5 @@
 package gomacraft.utility.features.vanilla_server_join;
 
-import java.util.Arrays;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.stats.RecipeBookSettings;
@@ -19,41 +18,56 @@ import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
  *
  * <p>ここでは、通信の buffer が持つ接続の種類({@link RegistryFriendlyByteBuf#getConnectionType}。NeoForge が設定の段の終わりに
  * 決めて、遊びの段の読み取りに載せる)で決める。プレイヤーの有無によらない。読まない Mod の種類は既定の値(閉じる・絞らない)にする
- * (欠けたままだと、レシピ帳の設定を写すところ({@code replaceFrom})で落ちる)。
+ * (NeoForge の絞りのように欠けたままだと、レシピ帳の設定を写すところ({@code replaceFrom})が全部の種類を写そうとして落ちる)。
  */
 public final class VanillaRecipeBook {
     private VanillaRecipeBook() {
     }
 
-    /** NeoForge でない相手との遊びの段の通信か(buffer が接続の種類を持たないときは false = 今までどおり読む)。 */
-    public static boolean isVanillaConnection(FriendlyByteBuf buf) {
+    /**
+     * レシピ帳の設定を素の種類だけで読むか。遊びの段の buffer({@link RegistryFriendlyByteBuf})で、接続の種類が「NeoForge でない」
+     * ときだけ true。それ以外(NeoForge の接続・{@link RegistryFriendlyByteBuf} でない buffer)は false で、NeoForge の読み方のまま。
+     *
+     * <p>⚠ 接続の種類を渡さない(非推奨の 2 引数の)constructor で作った {@link RegistryFriendlyByteBuf} は、NeoForge が種類を
+     * 「NeoForge でない」にするので、true になる。遊びの段の通信は、NeoForge が接続の種類を渡して作る。
+     */
+    public static boolean readsVanillaOnly(FriendlyByteBuf buf) {
         return buf instanceof RegistryFriendlyByteBuf registry && registry.getConnectionType().isOther();
     }
 
-    /** 素の種類の数(Mod が足した種類は、enum の後ろに並ぶ)。拡張が無ければ全部。 */
+    /** 素の種類の数(Mod が足した種類は、enum の後ろに並ぶ)。 */
     public static int vanillaTypeCount() {
-        ExtensionInfo info = RecipeBookType.getExtensionInfo();
-        // ⚠ 拡張が無いときの vanillaCount は 0 なので使わない(NeoForge の ClientHooks と同じ決め方)
-        return info.extended() ? info.vanillaCount() : RecipeBookType.values().length;
+        return vanillaTypeCount(RecipeBookType.getExtensionInfo(), RecipeBookType.values().length);
     }
 
-    /** 素の種類か(NeoForge でないサーバが番号を知っている種類か)。 */
+    /** 拡張の情報から素の種類の数を決める。⚠ 拡張が無いときの vanillaCount は 0 なので、全部の数を使う(NeoForge の ClientHooks と同じ)。 */
+    static int vanillaTypeCount(ExtensionInfo info, int total) {
+        return info.extended() ? Math.min(info.vanillaCount(), total) : total;
+    }
+
+    /** 素の種類か(NeoForge でないサーバが番号を知っている種類か)。送る側の絞りが使う。 */
     public static boolean isVanillaType(RecipeBookType type) {
-        return type.ordinal() < vanillaTypeCount();
+        return isVanillaOrdinal(type.ordinal(), vanillaTypeCount());
     }
 
-    /** NeoForge でない相手から来たレシピ帳の設定を読む。素の種類の分だけ読み、Mod の種類は既定の値のまま。 */
+    static boolean isVanillaOrdinal(int ordinal, int vanillaCount) {
+        return ordinal < vanillaCount;
+    }
+
+    /**
+     * NeoForge でない相手から来たレシピ帳の設定を読む。素の種類の分だけ読み、Mod の種類は既定の値(閉じる・絞らない)にする。
+     *
+     * <p>⚠ 受け入れること: Mod の種類のレシピ帳の開閉・絞りは、レシピの通信が来るたびに既定の値へ戻る(相手はその種類を知らず、
+     * 値を持たない。手元で開いても、次の通信で閉じる)。
+     */
     public static RecipeBookSettings read(FriendlyByteBuf buf) {
         RecipeBookSettings settings = new RecipeBookSettings();
-        for (RecipeBookType type : typesToRead(RecipeBookType.values(), vanillaTypeCount())) {
-            settings.setOpen(type, buf.readBoolean());
-            settings.setFiltering(type, buf.readBoolean());
+        RecipeBookType[] types = RecipeBookType.values();
+        int vanilla = vanillaTypeCount();
+        for (int i = 0; i < vanilla; i++) {
+            settings.setOpen(types[i], buf.readBoolean());
+            settings.setFiltering(types[i], buf.readBoolean());
         }
         return settings;
-    }
-
-    /** 読む種類(前から {@code vanillaCount} 個)。試験のため、種類の型によらない形で持つ。 */
-    static <T> T[] typesToRead(T[] all, int vanillaCount) {
-        return Arrays.copyOfRange(all, 0, Math.min(all.length, Math.max(0, vanillaCount)));
     }
 }

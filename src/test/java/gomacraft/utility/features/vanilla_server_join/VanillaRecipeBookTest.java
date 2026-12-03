@@ -1,9 +1,7 @@
 package gomacraft.utility.features.vanilla_server_join;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
@@ -14,6 +12,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.stats.RecipeBookSettings;
 import net.minecraft.world.inventory.RecipeBookType;
+import net.neoforged.fml.common.asm.enumextension.ExtensionInfo;
+import net.neoforged.fml.common.asm.enumextension.NetworkedEnum;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.junit.jupiter.api.Test;
 
@@ -23,14 +23,10 @@ import org.junit.jupiter.api.Test;
  * <p>残す理由: ここが黙って壊れると、Mod がレシピ帳の種類を足したパックのクライアントが、NeoForge でないサーバへ入った直後に
  * 通信の読み違いで切断され、何も赤くならない。
  *
- * <p>試験の環境では enum の拡張が効かない({@link RecipeBookType} は素の種類だけ)ので、Mod の種類が在るときの読み方は、
- * 種類の型によらない {@link VanillaRecipeBook#typesToRead} と合成の種類で見る。
+ * <p>試験の環境では enum の拡張が効かない({@link RecipeBookType} は素の種類だけ)ので、Mod の種類が在るときの数は、拡張の情報を
+ * 合成して {@link VanillaRecipeBook#vanillaTypeCount(ExtensionInfo, int)} で見る。
  */
 class VanillaRecipeBookTest {
-    /** 合成の種類: 前の 4 つが素の種類、後ろの 2 つが Mod の足した種類。 */
-    enum Kind { CRAFTING, FURNACE, BLAST_FURNACE, SMOKER, MOD_A, MOD_B }
-
-    private static final int VANILLA = 4;
     private static final List<ResourceLocation> RECIPES = List.of(
             ResourceLocation.withDefaultNamespace("000341"), ResourceLocation.withDefaultNamespace("000342"));
 
@@ -38,27 +34,40 @@ class VanillaRecipeBookTest {
         return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, type);
     }
 
-    /** 素のサーバの形: 素の種類ごとに真偽 2 つ(開いている・絞る)、続いてレシピの名前のリスト。 */
-    private static void writeVanillaShape(FriendlyByteBuf buf) {
-        for (int i = 0; i < VANILLA; i++) {
-            buf.writeBoolean(i % 2 == 0);
-            buf.writeBoolean(i == 1);
-        }
-        buf.writeCollection(RECIPES, FriendlyByteBuf::writeResourceLocation);
+    @Test
+    void connectionTypeOfBufferDecides() {
+        assertTrue(VanillaRecipeBook.readsVanillaOnly(buffer(ConnectionType.OTHER)));
+        // NeoForge の接続と、遊びの段の buffer でないものは、元の処理(NeoForge の読み方)
+        assertFalse(VanillaRecipeBook.readsVanillaOnly(buffer(ConnectionType.NEOFORGE)));
+        assertFalse(VanillaRecipeBook.readsVanillaOnly(new FriendlyByteBuf(Unpooled.buffer())));
     }
 
     @Test
-    void connectionTypeOfBufferDecides() {
-        assertTrue(VanillaRecipeBook.isVanillaConnection(buffer(ConnectionType.OTHER)));
-        // NeoForge の接続と、接続の種類を持たない buffer では今までどおり(NeoForge の読み方)
-        assertFalse(VanillaRecipeBook.isVanillaConnection(buffer(ConnectionType.NEOFORGE)));
-        assertFalse(VanillaRecipeBook.isVanillaConnection(new FriendlyByteBuf(Unpooled.buffer())));
+    void vanillaCountExcludesModTypes() {
+        // Mod が 8 種類を足した形: 読むのも送るのも前の 4 つだけ
+        ExtensionInfo extended = new ExtensionInfo(true, 4, 12, NetworkedEnum.NetworkCheck.CLIENTBOUND);
+        assertEquals(4, VanillaRecipeBook.vanillaTypeCount(extended, 12));
+        assertTrue(VanillaRecipeBook.isVanillaOrdinal(3, 4));
+        assertFalse(VanillaRecipeBook.isVanillaOrdinal(4, 4));
+        // 拡張が無いと vanillaCount は 0 になるので、全部の数を使う
+        ExtensionInfo none = new ExtensionInfo(false, 0, 0, null);
+        assertEquals(4, VanillaRecipeBook.vanillaTypeCount(none, 4));
+        // 実物の種類(試験の環境では全部が素の種類)は、全部を送ってよい
+        for (RecipeBookType type : RecipeBookType.values()) {
+            assertTrue(VanillaRecipeBook.isVanillaType(type));
+        }
     }
 
     @Test
     void readsVanillaShapeToTheEnd() {
+        // 素のサーバの形: 素の種類ごとに真偽 2 つ(開いている・絞る)、続いてレシピの名前のリスト
         RegistryFriendlyByteBuf buf = buffer(ConnectionType.OTHER);
-        writeVanillaShape(buf);
+        int vanilla = VanillaRecipeBook.vanillaTypeCount();
+        for (int i = 0; i < vanilla; i++) {
+            buf.writeBoolean(i % 2 == 0);
+            buf.writeBoolean(i == 1);
+        }
+        buf.writeCollection(RECIPES, FriendlyByteBuf::writeResourceLocation);
 
         RecipeBookSettings settings = VanillaRecipeBook.read(buf);
 
@@ -68,31 +77,5 @@ class VanillaRecipeBookTest {
         assertFalse(settings.isOpen(RecipeBookType.FURNACE));
         assertTrue(settings.isFiltering(RecipeBookType.FURNACE));
         assertFalse(settings.isFiltering(RecipeBookType.SMOKER));
-    }
-
-    @Test
-    void readsOnlyVanillaTypesWhenModsAddTypes() {
-        Kind[] read = VanillaRecipeBook.typesToRead(Kind.values(), VANILLA);
-        assertArrayEquals(new Kind[] {Kind.CRAFTING, Kind.FURNACE, Kind.BLAST_FURNACE, Kind.SMOKER}, read);
-
-        // 素の種類の分だけ読めば、後ろのリストを読み切れる
-        RegistryFriendlyByteBuf buf = buffer(ConnectionType.OTHER);
-        writeVanillaShape(buf);
-        skipSettings(buf, read.length);
-        assertEquals(RECIPES, buf.readList(FriendlyByteBuf::readResourceLocation));
-        assertEquals(0, buf.readableBytes());
-
-        // Mod の種類まで読むと(直す前の形)、後ろのリストの読みがずれる
-        RegistryFriendlyByteBuf all = buffer(ConnectionType.OTHER);
-        writeVanillaShape(all);
-        skipSettings(all, Kind.values().length);
-        assertNotEquals(RECIPES.size(), all.readVarInt());
-    }
-
-    private static void skipSettings(FriendlyByteBuf buf, int types) {
-        for (int i = 0; i < types; i++) {
-            buf.readBoolean();
-            buf.readBoolean();
-        }
     }
 }
