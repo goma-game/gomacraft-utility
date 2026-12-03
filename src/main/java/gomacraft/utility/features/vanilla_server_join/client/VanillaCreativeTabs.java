@@ -28,8 +28,13 @@ public final class VanillaCreativeTabs {
         return VanillaBlockStateIds.vanillaSession();
     }
 
-    /** 受けた例外を WARN の 1 行に出す(中身の跡は DEBUG)。 */
-    public static void logFailed(ResourceKey<CreativeModeTab> tab, RuntimeException e) {
+    /**
+     * 受けた例外を WARN の 1 行に出す(中身の跡は DEBUG)。
+     *
+     * <p>⚠ この 1 行の文面({@code クリエイティブのタブ {} を空にする})は、配布側の検証が読む約束。文面を変えるときは、
+     * 配布側の読み手も同時に変える。
+     */
+    public static void logFailed(ResourceKey<CreativeModeTab> tab, Throwable e) {
         LOGGER.warn("gomacraft_utility: vanilla_server_join: NeoForge でないサーバでは、クリエイティブのタブ {} を空にする"
                 + "(組み立てが投げた: {})", tab.location(), describe(e));
         LOGGER.debug("gomacraft_utility: vanilla_server_join: タブ {} の組み立ての例外", tab.location(), e);

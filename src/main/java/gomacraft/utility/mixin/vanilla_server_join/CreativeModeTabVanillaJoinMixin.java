@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Group;
  *   <li>NeoForge はタブの中身を手元の集まりに溜め、全部の listener が終わってから組み手へ渡す。途中で投げると何も渡らず、
  *       この呼び出しの後で、空の組み手がタブの中身に入る(前の接続の中身は残らない)。メソッド全体を包むと、中身が入る前に
  *       抜けて、前の中身のまま残る。</li>
- *   <li>ModernFix(5.27、{@code perf.memoize_creative_tab_build})は {@code buildContents} を {@code @WrapMethod} で
+ *   <li>ModernFix(5.27.27 で読んだ。{@code perf.memoize_creative_tab_build})は {@code buildContents} を {@code @WrapMethod} で
  *       包み、元の処理が普通に返ったときだけ、組んだときの引数を覚えて次の組み立てを飛ばす。こちらは中の呼び出しを
  *       包むので、ModernFix の包みの内側で受ける(空のタブを覚えさせ、同じ接続の間に投げ直させない)。メソッド全体を
  *       こちらも包むと、包みの順で受ける場所が変わる。</li>
@@ -48,7 +48,9 @@ public abstract class CreativeModeTabVanillaJoinMixin {
         }
         try {
             original.call(tab, key, generator, parameters, output);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
+            // LinkageError: タブの中身を作るクラスの static の初期化の失敗(ExceptionInInitializerError・
+            // NoClassDefFoundError)は、包まれずにそのまま出る
             VanillaCreativeTabs.logFailed(key, e);
         }
     }

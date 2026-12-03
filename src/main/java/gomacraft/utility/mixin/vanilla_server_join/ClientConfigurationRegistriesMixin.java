@@ -45,7 +45,8 @@ public abstract class ClientConfigurationRegistriesMixin {
         ModRegistryFill.setWanted(wanted(self));
         try {
             original.call(packet);
-            // サーバがタグを 1 つも送らず、タグを当てる所を通らなかったときは、ここで付ける(付け済みなら何もしない。投げない)
+            // サーバがタグを 1 つも送らず、タグを当てる所を通らなかったときは、ここで付ける(付け済みなら何もしない。投げない)。
+            // ⚠ この道では TagsUpdatedEvent を出さない(タグの更新そのものが無かった。タグを見るのは後の組み立てで、間に合う)
             ModRegistryTags.applyPending();
         } finally {
             ModRegistryFill.setWanted(false);

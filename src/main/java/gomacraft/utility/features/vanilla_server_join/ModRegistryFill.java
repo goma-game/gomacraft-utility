@@ -135,20 +135,24 @@ public final class ModRegistryFill {
 
     /**
      * 手元の Mod のデータを開いて {@link #load} を回し、閉じる。足して読めたら、閉じる前に、サーバが送らなかった登録の
-     * 手元のタグも読んでおく({@link ModRegistryTags#prepare}。付けるのはタグを当てる所)。
+     * 手元のタグも読んでおく({@link ModRegistryTags#read})。「付ける前」に置くのは閉じ終えてから(閉じる所で投げると、
+     * 呼び手は補いを諦めて元の読み込みを回すので、捨てられた登録を指したまま残さない)。付けるのはタグを当てる所。
      */
     @Nullable
     public static RegistryAccess.Frozen loadWithLocalData(
             Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
             ResourceProvider provider, List<RegistryDataLoader.RegistryData<?>> registries, Loader loader) {
         long start = System.nanoTime();
+        RegistryAccess.Frozen loaded;
+        List<ModRegistryTags.Bound<?>> tags = null;
         try (CloseableResourceManager local = openLocalData()) {
-            RegistryAccess.Frozen loaded = load(elements, provider, registries, local, loader, start);
+            loaded = load(elements, provider, registries, local, loader, start);
             if (loaded != null) {
-                ModRegistryTags.prepare(elements, registries, loaded, local);
+                tags = ModRegistryTags.read(elements, registries, loaded, local);
             }
-            return loaded;
         }
+        ModRegistryTags.setPending(tags);
+        return loaded;
     }
 
     /**

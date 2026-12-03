@@ -36,10 +36,14 @@ import org.slf4j.LoggerFactory;
  *       全部「無ければ外す」にする(項目の無い id を指す要素で、タグごと読めなくならないように)。</li>
  *   <li>付けるときは、その登録に在る中身の有るタグを残し、無い key と中身の無い key(読み込みが作った空のタグ)にだけ
  *       付ける。</li>
- *   <li>読むのは補いの直後(手元のデータを開いている間。{@link #prepare})、付けるのはタグを当てる所({@link #applyPending}。
+ *   <li>読むのは補いの直後(手元のデータを開いている間。{@link #read})、付けるのはタグを当てる所({@link #applyPending}。
  *       設定の段の終わりのタグの更新で、{@code TagsUpdatedEvent} を出す前)。どちらも投げない(付けられなければ 1 行出して、
  *       付けずに入る)。</li>
  * </ul>
+ *
+ * <p>⚠ 見ていないこと(未確認): 遊びの段のタグの更新({@code /reload} など)は、{@code NETWORKABLE_REGISTRIES} に入って
+ * いない登録のタグを中身ごと空に戻す。その写しを作った時点で Mod の登録が入っていなければ、付けたタグの中身が空に戻り
+ * うる。key は残るので、{@code orElseThrow} で落ちる形には戻らない。
  */
 public final class ModRegistryTags {
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
@@ -55,17 +59,28 @@ public final class ModRegistryTags {
     }
 
     /**
-     * 補いで読めた登録({@code loaded})のうち、サーバが送らなかった登録の手元のタグを読み、この thread の「付ける前」に置く。
-     * 投げない。
+     * 補いで読めた登録({@code loaded})のうち、サーバが送らなかった登録の手元のタグを読む。投げない(読めなければ 1 行出して
+     * {@code null})。この thread の「付ける前」に置くのは {@link #setPending}(手元のデータを閉じ終えて、補いの結果が使われると
+     * 決まってから置く —— 閉じる所で投げて補いが諦められると、使われない登録を指したまま残るため)。
      */
-    public static void prepare(
+    @Nullable
+    public static List<Bound<?>> read(
             Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
             List<RegistryDataLoader.RegistryData<?>> registries, RegistryAccess loaded, ResourceManager local) {
         try {
-            PENDING.set(collect(elements, registries, loaded, local));
+            return collect(elements, registries, loaded, local);
         } catch (RuntimeException | LinkageError e) {
-            PENDING.remove();
             LOGGER.warn("gomacraft_utility: vanilla_server_join: Mod の登録のタグを手元から読めなかったので、付けずに入る", e);
+            return null;
+        }
+    }
+
+    /** {@link #read} の結果を、この thread の「付ける前」に置く({@code null} なら捨てる)。 */
+    public static void setPending(@Nullable List<Bound<?>> bound) {
+        if (bound == null) {
+            PENDING.remove();
+        } else {
+            PENDING.set(bound);
         }
     }
 
@@ -88,7 +103,10 @@ public final class ModRegistryTags {
         PENDING.remove();
     }
 
-    /** サーバが送らなかった登録(項目が 1 つも無い登録)ごとに、手元のタグを読む。 */
+    /**
+     * サーバが送らなかった登録(項目が 1 つも無い登録)ごとに、手元のタグを読む。空の一覧で送られた登録も「送らなかった」に
+     * 入る(サーバの項目が無いので、付けて困るタグも無い)。
+     */
     public static List<Bound<?>> collect(
             Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements,
             List<RegistryDataLoader.RegistryData<?>> registries, RegistryAccess loaded, ResourceManager local) {
@@ -130,7 +148,10 @@ public final class ModRegistryTags {
         return entry.isTag() ? TagEntry.optionalTag(entry.getId()) : TagEntry.optionalElement(entry.getId());
     }
 
-    /** {@code bound} を付ける。登録に在るタグは残し、無い key だけを足す。足した数を登録ごとに 1 行出す。 */
+    /**
+     * {@code bound} を付ける。登録に在る中身の有るタグは残し、無い key と中身の無い key(読み込みが作った空のタグ)にだけ
+     * 付ける。付けた数を、登録ごとの内訳と合わせて 1 行出す。
+     */
     public static void bind(List<Bound<?>> bound) {
         Map<String, Integer> added = new TreeMap<>();
         for (Bound<?> b : bound) {
