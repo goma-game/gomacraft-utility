@@ -20,7 +20,10 @@ import gomacraft.utility.feature.Feature;
  *   <li>上の 3 つの確かめを通す。相手のサーバはバニラの物しか知らず、Mod の通信の口は 1 つも開かない。</li>
  *   <li>開いていない口への送信は、NeoForge が例外を投げて呼び手(Mod)を落とすので、送らずに捨てる(1 行のログ)。</li>
  *   <li>開いた口(相手のサーバの Mod が名乗った口)でも、手元の Mod の側の不具合で custom payload を符号にできない・
- *       読めないときは、切断せずにその 1 通を捨てる(符号にできなかった口へは、その接続では以後送らない。#169。中身は {@code client/VanillaJoinPayloadFailures})。Fabric の Mod を
+ *       読めないときは、切断せずに捨てる(符号にできなかった口へは、その接続では以後送らない。#169。中身は
+ *       {@code client/VanillaJoinPayloadFailures})。⚠ これは子の機能 {@code vanilla_server_join_send_guard}・
+ *       {@code vanilla_server_join_read_guard} が持つ(当て先が NeoForge の版で変わって当て損ねても、この機能を巻き込まない
+ *       ように分けた)。Fabric の Mod を
  *       NeoForge で動かす層の codec の差し替えが効かず、Servux を載せたサーバへ入ると、MiniHUD などの移植が送る通信で
  *       切れていた。vanilla の通信の失敗と、NeoForge のサーバとの接続では、これまでどおり切断する。</li>
  *   <li>Mod の物(Mod の item、Mod の data component を持つ物、中身に Mod の参照 —— Mod の potion・入れ物の中の

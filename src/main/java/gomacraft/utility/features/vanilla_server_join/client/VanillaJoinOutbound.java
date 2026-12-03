@@ -91,10 +91,6 @@ public final class VanillaJoinOutbound {
                 return packet;
             }
             if (packet instanceof ServerboundCustomPayloadPacket custom) {
-                if (VanillaJoinPayloadFailures.hasFailedEncode(connection.channel(), custom.payload().type().id())) {
-                    // この接続で符号にできなかった口(#169)。送り直しても直らないので、符号にする前に捨てる
-                    return null;
-                }
                 return filterPayload(listener, custom);
             }
             if (packet instanceof ServerboundSetCreativeModeSlotPacket creative) {
