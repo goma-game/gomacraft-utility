@@ -3,6 +3,7 @@ package gomacraft.utility.features.vanilla_server_join.client;
 import gomacraft.utility.GomacraftUtility;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
+import net.neoforged.fml.ModLoadingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,7 +31,25 @@ public final class VanillaCreativeTabs {
     /** 受けた例外を WARN の 1 行に出す(中身の跡は DEBUG)。 */
     public static void logFailed(ResourceKey<CreativeModeTab> tab, RuntimeException e) {
         LOGGER.warn("gomacraft_utility: vanilla_server_join: NeoForge でないサーバでは、クリエイティブのタブ {} を空にする"
-                + "(組み立てが投げた: {})", tab.location(), e.toString());
+                + "(組み立てが投げた: {})", tab.location(), describe(e));
         LOGGER.debug("gomacraft_utility: vanilla_server_join: タブ {} の組み立ての例外", tab.location(), e);
+    }
+
+    /**
+     * 例外を 1 行で: 一番奥の原因(listener の例外は NeoForge が複数行の {@code ModLoadingException} に包む)を、改行を
+     * 詰めて出す。
+     */
+    static String describe(Throwable e) {
+        Throwable root = e;
+        // ModLoadingException は原因を cause に持たず、issue に持つ
+        if (e instanceof ModLoadingException m && !m.getIssues().isEmpty() && m.getIssues().get(0).cause() != null) {
+            root = m.getIssues().get(0).cause();
+        }
+        for (int i = 0; i < 16 && root.getCause() != null && root.getCause() != root; i++) {
+            root = root.getCause();
+        }
+        String text = root == e ? e.toString() : e.getClass().getSimpleName() + " ← " + root;
+        text = text.replaceAll("\\s+", " ").trim();
+        return text.length() > 300 ? text.substring(0, 300) + "…" : text;
     }
 }
