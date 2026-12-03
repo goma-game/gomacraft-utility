@@ -1,5 +1,6 @@
 package gomacraft.utility.features.vanilla_server_join;
 
+import gomacraft.utility.GomacraftUtility;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -7,20 +8,37 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.TagNetworkSerialization;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * NeoForge でないサーバから受け取ったタグの中身の、同じ要素の重なりを除く(#161。使うのは
  * {@code TagNetworkSerializationVanillaJoinMixin}。なぜ重なるかもそちら)。
  */
 public final class VanillaTags {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
+
     private VanillaTags() {
     }
 
-    /** タグの受け手を包み、渡す中身から同じ要素の 2 つ目以降を除く(並びは最初に出た順のまま)。 */
+    /**
+     * タグの受け手を包み、渡す中身から同じ要素の 2 つ目以降を除く(並びは最初に出た順のまま)。除きは投げない: 除けなければ
+     * ログを残し、受け取った中身のまま渡す(元の受け手の例外は、そのまま投げる)。
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static TagNetworkSerialization.TagOutput<?> distinct(TagNetworkSerialization.TagOutput<?> output) {
         TagNetworkSerialization.TagOutput raw = output;
-        return (TagNetworkSerialization.TagOutput) (key, holders) -> raw.accept(key, distinct((List<Holder<Object>>) holders));
+        return (TagNetworkSerialization.TagOutput) (key, holders) -> {
+            List<Holder<Object>> list = (List<Holder<Object>>) holders;
+            List<Holder<Object>> out;
+            try {
+                out = distinct(list);
+            } catch (RuntimeException e) {
+                LOGGER.error("gomacraft_utility: vanilla_server_join: タグ {} の重なりを除けなかった。受け取った中身のまま読む", key, e);
+                out = list;
+            }
+            raw.accept(key, out);
+        };
     }
 
     /**

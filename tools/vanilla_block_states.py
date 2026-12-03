@@ -36,8 +36,8 @@ def main(src, dst):
         props = block.get("properties", {})
         keys = sorted(props)
         states = sorted(block["states"], key=lambda s: s["id"])
-        if states[0]["id"] != next_id:
-            raise SystemExit(f"数の ID が続いていない: {name} は {states[0]['id']} から(期待 {next_id})")
+        if [s["id"] for s in states] != list(range(next_id, next_id + len(states))):
+            raise SystemExit(f"数の ID が続いていない: {name} は {states[0]['id']} から(期待 {next_id} から {len(states)} 個続く)")
         expected = list(itertools.product(*[props[k] for k in keys])) if keys else [()]
         got = [tuple(s.get("properties", {}).get(k) for k in keys) for s in states]
         if expected != got:

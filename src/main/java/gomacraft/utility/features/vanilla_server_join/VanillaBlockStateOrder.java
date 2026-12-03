@@ -1,5 +1,6 @@
 package gomacraft.utility.features.vanilla_server_join;
 
+import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.core.IdMap;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
@@ -58,9 +60,10 @@ public final class VanillaBlockStateOrder {
 
     /**
      * 引き当ての結果。{@code byVanillaId} は素の数の ID ごとの手元の状態(寄せた所は同じ状態が重なる)、{@code all} はその後ろに
-     * 素の並びに入らなかった手元の状態を足した、組み直しの通しの並び。
+     * 素の並びに入らなかった手元の状態を足した、組み直しの通しの並び。{@code aliased} は、寄せたために前の数の ID と同じ状態に
+     * 重なった素の数の ID の数。
      */
-    public record Order(List<BlockState> byVanillaId, List<BlockState> all, List<String> mismatches) {
+    public record Order(List<BlockState> byVanillaId, List<BlockState> all, List<String> mismatches, int aliased) {
     }
 
     /** 同梱の基準の定義を読む(一度だけ)。読めない・数が合わないときは投げる。 */
@@ -171,6 +174,7 @@ public final class VanillaBlockStateOrder {
         }
         Set<BlockState> placed = Collections.newSetFromMap(new IdentityHashMap<>());
         placed.addAll(byVanilla);
+        int aliased = byVanilla.size() - placed.size();
         List<BlockState> all = new ArrayList<>(byVanilla);
         for (Block block : blocks) {
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
@@ -179,7 +183,44 @@ public final class VanillaBlockStateOrder {
                 }
             }
         }
-        return new Order(Collections.unmodifiableList(byVanilla), Collections.unmodifiableList(all), List.copyOf(mismatches));
+        return new Order(Collections.unmodifiableList(byVanilla), Collections.unmodifiableList(all), List.copyOf(mismatches),
+                aliased);
+    }
+
+    /** 手元の並び(NeoForge の焼き直しと同じ: ブロックの登録の順に、各ブロックの状態を並べる)。 */
+    public static List<BlockState> localOrder(Registry<Block> blocks) {
+        List<BlockState> local = new ArrayList<>();
+        for (Block block : blocks) {
+            local.addAll(block.getStateDefinition().getPossibleStates());
+        }
+        return local;
+    }
+
+    /**
+     * 数の ID の対応の中身({@code IdMapper} の 2 つの欄)を {@code order} の並びで入れ直し、次の数の ID を返す。同じ状態が
+     * 重なる所(寄せた所)は、数の ID → 状態だけを引けるようにし、状態 → 数の ID は最初の 1 つにする。
+     */
+    public static int fill(List<Object> byId, Reference2IntMap<Object> toId, List<BlockState> order) {
+        toId.clear();
+        byId.clear();
+        for (int id = 0; id < order.size(); id++) {
+            BlockState state = order.get(id);
+            byId.add(state);
+            if (!toId.containsKey(state)) {
+                toId.put(state, id);
+            }
+        }
+        return order.size();
+    }
+
+    /**
+     * 区画の状態の global palette の幅を決める数({@code PalettedContainer.Strategy.SECTION_STATES} が
+     * {@code Mth.ceillog2(registry.size())} で幅を決める)。組み直している間({@code vanillaSize} が正)は、状態の通し番号に
+     * ついて素の状態の数を返す。手元の状態の数のままだと、サーバ(素の数で幅を決める)と幅がずれ、その区画を読み捨てて空気に
+     * 化ける。ほかの対応(biome など)と組み直していない間は、{@code size} をそのまま返す。
+     */
+    public static int globalPaletteSize(IdMap<?> map, int size, int vanillaSize) {
+        return vanillaSize > 0 && map == Block.BLOCK_STATE_REGISTRY ? vanillaSize : size;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

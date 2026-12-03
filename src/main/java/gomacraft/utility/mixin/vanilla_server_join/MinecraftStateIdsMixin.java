@@ -14,7 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * シングルプレイ・NeoForge のサーバは、手元の並びで話す。
  *
  * <p>終わり(TAIL)で戻す: 元の処理がワールドを外し、NeoForge が登録を手元の固定の対応へ戻した後。ほかの形の
- * {@code disconnect} はこの形へ渡る。⚠ 機能の有効では分けない。戻しは投げない。
+ * {@code disconnect} はこの形へ渡る。⚠ {@code Features.guard} を通さず、機能の有効でも分けない: 組み直しは接続の印で
+ * 決めたので、戻しも組み直しの状態だけで決める(機能を切った・FAILED になった後に戻さないと、シングルプレイや次のサーバで
+ * 通し番号がずれたまま読む)。戻しは投げない。
  */
 @Mixin(Minecraft.class)
 public abstract class MinecraftStateIdsMixin {

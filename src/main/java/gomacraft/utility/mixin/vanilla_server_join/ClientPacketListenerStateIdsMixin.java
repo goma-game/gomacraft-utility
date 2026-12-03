@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>終わり(TAIL)で戻す: 元の処理がワールドを外した後(チャンクを持つ物が無くなった後)。元の処理は netty の thread で
  * 入ると main の thread へ送り直して抜ける(例外で抜けるので TAIL に来ない)ため、ここは main の thread だけが通る。
- * ⚠ 機能の有効では分けない(組み直したのは接続の印で決めたので、戻すのも印の側の都合で決める)。戻しは投げない。
+ * ⚠ {@code Features.guard} を通さず、機能の有効でも分けない: 組み直しは接続の印で決めたので、戻しも組み直しの状態だけで
+ * 決める(機能を切った・FAILED になった後に戻さないと、次のサーバで通し番号がずれたまま読む)。戻しは投げない。
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerStateIdsMixin {

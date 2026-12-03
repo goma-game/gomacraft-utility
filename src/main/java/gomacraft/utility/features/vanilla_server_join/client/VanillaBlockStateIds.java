@@ -3,10 +3,9 @@ package gomacraft.utility.features.vanilla_server_join.client;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.features.vanilla_server_join.VanillaBlockStateOrder;
 import gomacraft.utility.mixin.vanilla_server_join.IdMapperVanillaJoinAccessor;
-import it.unimi.dsi.fastutil.objects.Reference2IntMap;
-import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl;
+import net.minecraft.core.IdMap;
 import net.minecraft.core.IdMapper;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
@@ -40,11 +39,18 @@ public final class VanillaBlockStateIds {
 
     private static volatile boolean applied;
     private static volatile boolean vanillaSession;
+    /** 組み直している間の素の状態の数(global palette の幅を決める数)。組み直していなければ 0。 */
+    private static volatile int vanillaSize;
 
     private VanillaBlockStateIds() {
     }
 
-    /** 組み直すか: NeoForge でない、内蔵でない接続で、NeoForge の断りを通した印({@link VanillaJoinOutbound#isMarked})が在る。 */
+    /**
+     * 組み直すか: NeoForge でない、内蔵でない接続で、NeoForge の断りを通した印({@link VanillaJoinOutbound#isMarked})が在る。
+     * 接続の種類は、設定の段ごとに作り直す受け手が NeoForge でない(OTHER)から始め、NeoForge のサーバの問い合わせで
+     * NeoForge に変わる。だから、プロキシの中で NeoForge のサーバから移ったときも、移った先で決め直される(レシピ帳の読みが
+     * 見る接続の種類も、この受け手の種類を引き継ぐ)。
+     */
     public static boolean wanted(ClientConfigurationPacketListenerImpl listener) {
         return listener.getConnectionType().isOther() && !listener.getConnection().isMemoryConnection()
                 && VanillaJoinOutbound.isMarked(listener.getConnection());
@@ -53,6 +59,11 @@ public final class VanillaBlockStateIds {
     /** NeoForge でないサーバとつないでいる間か(設定の段の終わりから、切断・設定の段のやり直しまで)。 */
     public static boolean vanillaSession() {
         return vanillaSession;
+    }
+
+    /** 区画の状態の global palette の幅を決める数({@link VanillaBlockStateOrder#globalPaletteSize})。 */
+    public static int globalPaletteSize(IdMap<?> map, int size) {
+        return VanillaBlockStateOrder.globalPaletteSize(map, size, vanillaSize);
     }
 
     /** 素の並びで組み直す(main の thread で、ワールドの無い間に呼ぶ)。 */
@@ -64,10 +75,12 @@ public final class VanillaBlockStateIds {
                     VanillaBlockStateOrder.build(VanillaBlockStateOrder.definitions(), BuiltInRegistries.BLOCK);
             applied = true;
             fill(order.all());
+            vanillaSize = order.byVanillaId().size();
             if (!order.mismatches().isEmpty()) {
                 List<String> shown = order.mismatches().subList(0, Math.min(MISMATCH_LOG_LIMIT, order.mismatches().size()));
                 LOGGER.warn("gomacraft_utility: vanilla_server_join: 素の状態の並びと手元のブロックが合わない所を、手元の既定値に"
-                        + "寄せた({} 件): {}", order.mismatches().size(), String.join(", ", shown));
+                        + "寄せた({} 件。前の数の ID と同じ状態に重なった素の数の ID は {} 個): {}", order.mismatches().size(),
+                        order.aliased(), String.join(", ", shown));
             }
             LOGGER.info("gomacraft_utility: vanilla_server_join: NeoForge でないサーバへ入る前に、ブロックの状態の通し番号を素の"
                     + "並びで組み直した(素 {} / 全 {}、{} ms)", order.byVanillaId().size(), order.all().size(),
@@ -86,15 +99,12 @@ public final class VanillaBlockStateIds {
      */
     public static void restore() {
         vanillaSession = false;
+        vanillaSize = 0;
         if (!applied) {
             return;
         }
         try {
-            List<BlockState> local = new ArrayList<>();
-            for (Block block : BuiltInRegistries.BLOCK) {
-                local.addAll(block.getStateDefinition().getPossibleStates());
-            }
-            fill(local);
+            fill(VanillaBlockStateOrder.localOrder(BuiltInRegistries.BLOCK));
             applied = false;
             LOGGER.info("gomacraft_utility: vanilla_server_join: ブロックの状態の通し番号を手元の並びへ戻した");
         } catch (RuntimeException | LinkageError e) {
@@ -102,24 +112,11 @@ public final class VanillaBlockStateIds {
         }
     }
 
-    /**
-     * 通し番号を {@code order} の並びで入れ直す。同じ状態が重なる所(寄せた所)は、数の ID → 状態だけを引けるようにし、
-     * 状態 → 数の ID は最初の 1 つにする。
-     */
+    /** 状態の通し番号({@code Block.BLOCK_STATE_REGISTRY})の中身を入れ直す({@link VanillaBlockStateOrder#fill})。 */
     private static void fill(List<BlockState> order) {
         IdMapper<BlockState> registry = Block.BLOCK_STATE_REGISTRY;
         IdMapperVanillaJoinAccessor accessor = (IdMapperVanillaJoinAccessor) (Object) registry;
-        Reference2IntMap<Object> toId = accessor.gomacraftUtility$tToId();
-        List<Object> byId = accessor.gomacraftUtility$idToT();
-        toId.clear();
-        byId.clear();
-        for (int id = 0; id < order.size(); id++) {
-            BlockState state = order.get(id);
-            byId.add(state);
-            if (!toId.containsKey(state)) {
-                toId.put(state, id);
-            }
-        }
-        accessor.gomacraftUtility$setNextId(order.size());
+        int next = VanillaBlockStateOrder.fill(accessor.gomacraftUtility$idToT(), accessor.gomacraftUtility$tToId(), order);
+        accessor.gomacraftUtility$setNextId(next);
     }
 }

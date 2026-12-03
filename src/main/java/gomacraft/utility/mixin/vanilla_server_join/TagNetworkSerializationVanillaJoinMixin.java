@@ -18,7 +18,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  *
  * <p>タグを読む口(設定の段の終わりと、遊びの段のタグの更新)は、どちらもここを通る。NeoForge でないサーバとつないでいる
  * 間かは {@link VanillaBlockStateIds#vanillaSession} で決める(設定の段の終わりの、タグを読む前に立つ)。
- * ⚠ 機能の有効では分けない(接続の印の側で決める)。除きは投げない(失敗したら、元の受け手のまま読む)。
+ * ⚠ {@code Features.guard} を通さず、機能の有効でも分けない: NeoForge でないサーバとつないでいる間かは接続の印の側で決まり、
+ * 機能を切った・FAILED になった後も、訳す層が重ねたタグは届き続ける(guard で止めると、Mod が落ちる形に戻る)。除きは
+ * 投げない(除けなければログを残し、受け取った中身のまま読む。{@link VanillaTags#distinct})。
  */
 @Mixin(TagNetworkSerialization.class)
 public abstract class TagNetworkSerializationVanillaJoinMixin {

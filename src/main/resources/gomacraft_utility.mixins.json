@@ -99,6 +99,7 @@
     "vanilla_server_join.ClientPacketListenerStateIdsMixin",
     "vanilla_server_join.MinecraftStateIdsMixin",
     "vanilla_server_join.TagNetworkSerializationVanillaJoinMixin",
+    "vanilla_server_join.PalettedContainerStatesVanillaJoinMixin",
     "ae2_repo_sort_cache.RepoSortCacheMixin",
     "ae2_repo_update_batch.RepoUpdateBatchMixin",
     "ars_emi_enchantable_cache.EmiArsNouveauPluginPassMixin",
