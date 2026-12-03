@@ -2,6 +2,7 @@ package gomacraft.utility.selftest;
 
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.features.vanilla_server_join.ModRegistryFill;
+import gomacraft.utility.features.vanilla_server_join.ModRegistryTags;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -30,6 +31,9 @@ import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.animal.WolfVariant;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -190,6 +194,75 @@ public final class VanillaServerJoinRegistriesGameTests {
         helper.succeed();
     }
 
+    /**
+     * サーバが送らなかった登録(ここでは wolf_variant を送らない形にする。Mod の項目だけで出来る)に、手元のタグが付くこと
+     * (#164)。項目の無い id を指す要素は外れてタグは残り、{@code #} の先も解け、サーバが送った同じ key のタグは上書き
+     * しない(中身の無いまま作られていたタグには付ける)。サーバが送った登録(enchantment)には付けない。タグのファイルは合成で見せる(本物のデータに置くと、この
+     * サーバ自身のタグの読み込みが、項目の無い id でエラーを出す)。
+     */
+    @GameTest(template = "empty")
+    public static void modRegistryTagsAreBoundWhereTheServerSentNothing(GameTestHelper helper) {
+        List<RegistryDataLoader.RegistryData<?>> registries = RegistryDataLoader.SYNCHRONIZED_REGISTRIES;
+        RegistryAccess server = helper.getLevel().registryAccess();
+        Map<ResourceKey<? extends Registry<?>>, List<RegistrySynchronization.PackedRegistryEntry>> elements = new HashMap<>();
+        for (RegistryDataLoader.RegistryData<?> data : registries) {
+            if (!data.key().equals(Registries.WOLF_VARIANT)) {
+                server.registry(data.key()).ifPresent(registry -> elements.put(data.key(), vanillaOnly(registry)));
+            }
+        }
+        String ns = GomacraftUtility.MOD_ID;
+        Map<ResourceLocation, String> tags = Map.of(
+                file("tags/wolf_variant/selftest_start.json"),
+                values("\"" + PROBE_OK_A + "\"", "\"" + ns + ":selftest_absent\""),
+                file("tags/wolf_variant/selftest_all.json"),
+                values("\"#" + ns + ":selftest_start\"", "\"" + PROBE_OK_B + "\"", "\"#" + ns + ":selftest_absent_tag\""),
+                file("tags/wolf_variant/selftest_server.json"), values("\"" + PROBE_OK_A + "\""),
+                file("tags/enchantment/selftest_not_bound.json"), values("\"" + PROBE + "\""));
+        RegistryAccess staticAccess = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        try (CloseableResourceManager vanilla = open(List.of("vanilla"));
+                CloseableResourceManager mods = ModRegistryFill.openLocalData()) {
+            ResourceManager local = withExtraFiles(mods, tags);
+            RegistryAccess.Frozen loaded = ModRegistryFill.load(elements, vanilla, registries, local,
+                    (e, p, r) -> RegistryDataLoader.load(e, p, staticAccess, r), System.nanoTime());
+            helper.assertTrue(loaded != null, "足して読めなかった(null)");
+            Registry<WolfVariant> wolves = loaded.registryOrThrow(Registries.WOLF_VARIANT);
+            helper.assertTrue(wolves.containsKey(PROBE_OK_A) && wolves.containsKey(PROBE_OK_B),
+                    "前提: 送らなかった wolf_variant に Mod の項目が足されていない");
+            // サーバが同じ key のタグを送っていた形(上書きしないこと)
+            wolves.bindTags(Map.of(wolfTag("selftest_server"),
+                    List.of(wolves.getHolderOrThrow(ResourceKey.create(Registries.WOLF_VARIANT, PROBE_OK_B)))));
+            // 登録の読み込みが、項目から # で指されたタグを中身の無いまま作った形(これには付けること)
+            wolves.getOrCreateTag(wolfTag("selftest_start"));
+
+            ModRegistryTags.bind(ModRegistryTags.collect(elements, registries, loaded, local));
+
+            helper.assertTrue(List.of(PROBE_OK_A).equals(ModRegistryTags.contents(wolves, wolfTag("selftest_start"))),
+                    "selftest_start が [ok_a] でない(項目の無い id で外れた?): " + ModRegistryTags.contents(wolves, wolfTag("selftest_start")));
+            List<ResourceLocation> all = ModRegistryTags.contents(wolves, wolfTag("selftest_all"));
+            helper.assertTrue(all != null && all.size() == 2 && all.containsAll(List.of(PROBE_OK_A, PROBE_OK_B)),
+                    "selftest_all が # の先を解いた [ok_a, ok_b] でない: " + all);
+            helper.assertTrue(List.of(PROBE_OK_B).equals(ModRegistryTags.contents(wolves, wolfTag("selftest_server"))),
+                    "サーバが送った selftest_server を手元のタグで上書きした: " + ModRegistryTags.contents(wolves, wolfTag("selftest_server")));
+            Registry<Enchantment> enchantments = loaded.registryOrThrow(Registries.ENCHANTMENT);
+            helper.assertTrue(ModRegistryTags.contents(enchantments,
+                            TagKey.create(Registries.ENCHANTMENT, ResourceLocation.fromNamespaceAndPath(ns, "selftest_not_bound"))) == null,
+                    "サーバが送った登録(enchantment)に手元のタグを付けた");
+        }
+        helper.succeed();
+    }
+
+    private static ResourceLocation file(String path) {
+        return ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, path);
+    }
+
+    private static String values(String... entries) {
+        return "{\"values\": [" + String.join(", ", entries) + "]}";
+    }
+
+    private static TagKey<WolfVariant> wolfTag(String path) {
+        return TagKey.create(Registries.WOLF_VARIANT, ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, path));
+    }
+
     private static RegistryDataLoader.RegistryData<?> registryData(List<RegistryDataLoader.RegistryData<?>> registries,
             ResourceKey<? extends Registry<?>> key) {
         return registries.stream().filter(d -> d.key().equals(key)).findFirst().orElseThrow();
@@ -234,7 +307,13 @@ public final class VanillaServerJoinRegistriesGameTests {
 
             @Override
             public Map<ResourceLocation, List<Resource>> listResourceStacks(String path, Predicate<ResourceLocation> filter) {
-                return base.listResourceStacks(path, filter);
+                Map<ResourceLocation, List<Resource>> out = new HashMap<>(base.listResourceStacks(path, filter));
+                extra.forEach((file, r) -> {
+                    if (file.getPath().startsWith(path + "/") && filter.test(file)) {
+                        out.put(file, List.of(r));
+                    }
+                });
+                return out;
             }
 
             @Override
