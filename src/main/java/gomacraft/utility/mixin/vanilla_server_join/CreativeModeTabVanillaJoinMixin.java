@@ -10,18 +10,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Group;
 
 /**
- * NeoForge でないサーバとつないでいる間だけ、クリエイティブのタブ 1 つの組み立てが投げた例外を受けて、そのタブは組めた所
- * までで続ける(#164。理由は {@link VanillaCreativeTabs})。
+ * NeoForge でないサーバとつないでいる間だけ、クリエイティブのタブ 1 つの組み立てが投げた例外を受けて、そのタブは空にして
+ * 続ける(#164。理由は {@link VanillaCreativeTabs})。
  *
  * <p>当て先の選び方: {@code CreativeModeTab#buildContents} の中の、NeoForge の
  * {@code EventHooks.onCreativeModeTabBuildContents} の呼び出し(タブの {@code displayItemsGenerator} と
  * {@code BuildCreativeModeTabContentsEvent} の listener を回す所)を包む。
  * <ul>
- *   <li>その呼び出しの後で、組めた分(組み手の中身)がタブの中身に入る。呼び出しだけを包むと、例外の前に組めた物は残る。
- *       メソッド全体を包むと、中身が入る前に抜けて、前の中身のまま残る。</li>
+ *   <li>NeoForge はタブの中身を手元の集まりに溜め、全部の listener が終わってから組み手へ渡す。途中で投げると何も渡らず、
+ *       この呼び出しの後で、空の組み手がタブの中身に入る(前の接続の中身は残らない)。メソッド全体を包むと、中身が入る前に
+ *       抜けて、前の中身のまま残る。</li>
  *   <li>ModernFix(5.27、{@code perf.memoize_creative_tab_build})は {@code buildContents} を {@code @WrapMethod} で
  *       包み、元の処理が普通に返ったときだけ、組んだときの引数を覚えて次の組み立てを飛ばす。こちらは中の呼び出しを
- *       包むので、ModernFix の包みの内側で受ける(組めた所までを覚えさせ、同じ接続の間に投げ直させない)。メソッド全体を
+ *       包むので、ModernFix の包みの内側で受ける(空のタブを覚えさせ、同じ接続の間に投げ直させない)。メソッド全体を
  *       こちらも包むと、包みの順で受ける場所が変わる。</li>
  *   <li>{@code CreativeModeTabs#tryRebuildTabContents} は、組む前に引数を覚える。途中のタブで投げると、後ろのタブは
  *       組まれないまま次から飛ばされる。タブ 1 つの所で受けるので、後ろのタブも組まれる。</li>

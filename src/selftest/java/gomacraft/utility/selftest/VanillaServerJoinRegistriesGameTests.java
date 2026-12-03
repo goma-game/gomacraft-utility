@@ -197,7 +197,7 @@ public final class VanillaServerJoinRegistriesGameTests {
     /**
      * サーバが送らなかった登録(ここでは wolf_variant を送らない形にする。Mod の項目だけで出来る)に、手元のタグが付くこと
      * (#164)。項目の無い id を指す要素は外れてタグは残り、{@code #} の先も解け、サーバが送った同じ key のタグは上書き
-     * しない。サーバが送った登録(enchantment)には付けない。タグのファイルは合成で見せる(本物のデータに置くと、この
+     * しない(中身の無いまま作られていたタグには付ける)。サーバが送った登録(enchantment)には付けない。タグのファイルは合成で見せる(本物のデータに置くと、この
      * サーバ自身のタグの読み込みが、項目の無い id でエラーを出す)。
      */
     @GameTest(template = "empty")
@@ -231,6 +231,8 @@ public final class VanillaServerJoinRegistriesGameTests {
             // サーバが同じ key のタグを送っていた形(上書きしないこと)
             wolves.bindTags(Map.of(wolfTag("selftest_server"),
                     List.of(wolves.getHolderOrThrow(ResourceKey.create(Registries.WOLF_VARIANT, PROBE_OK_B)))));
+            // 登録の読み込みが、項目から # で指されたタグを中身の無いまま作った形(これには付けること)
+            wolves.getOrCreateTag(wolfTag("selftest_start"));
 
             ModRegistryTags.bind(ModRegistryTags.collect(elements, registries, loaded, local));
 

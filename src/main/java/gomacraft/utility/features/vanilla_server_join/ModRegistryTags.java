@@ -34,7 +34,8 @@ import org.slf4j.LoggerFactory;
  *       送る登録(組み込みの登録・サーバの項目に Mod の項目を足した登録)には付けない(理由は #164)。</li>
  *   <li>手元のタグは、バニラのタグの読み込み({@link TagLoader})で読み、{@code #} の先も同じ解き方で解く。ただし要素は
  *       全部「無ければ外す」にする(項目の無い id を指す要素で、タグごと読めなくならないように)。</li>
- *   <li>付けるときは、その登録に在るタグ(サーバが送ったもの)を残し、無い key だけを足す。</li>
+ *   <li>付けるときは、その登録に在る中身の有るタグを残し、無い key と中身の無い key(読み込みが作った空のタグ)にだけ
+ *       付ける。</li>
  *   <li>読むのは補いの直後(手元のデータを開いている間。{@link #prepare})、付けるのはタグを当てる所({@link #applyPending}。
  *       設定の段の終わりのタグの更新で、{@code TagsUpdatedEvent} を出す前)。どちらも投げない(付けられなければ 1 行出して、
  *       付けずに入る)。</li>
@@ -151,7 +152,11 @@ public final class ModRegistryTags {
         registry.getTags().forEach(pair -> merged.put(pair.getFirst(), pair.getSecond().stream().toList()));
         int added = 0;
         for (Map.Entry<TagKey<T>, List<Holder<T>>> e : bound.tags().entrySet()) {
-            if (merged.putIfAbsent(e.getKey(), e.getValue()) == null) {
+            // 空のタグは、サーバが送ったものと見ない: 登録の読み込みで、項目が # で指したタグは、中身の無いまま
+            // 作られて残る(付けるのはサーバが送らなかった登録だけなので、サーバの送った空のタグは無い)
+            List<Holder<T>> existing = merged.get(e.getKey());
+            if (existing == null || existing.isEmpty()) {
+                merged.put(e.getKey(), e.getValue());
                 added++;
             }
         }
