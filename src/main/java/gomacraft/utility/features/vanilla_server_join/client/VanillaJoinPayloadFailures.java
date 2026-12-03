@@ -74,12 +74,19 @@ public final class VanillaJoinPayloadFailures {
         try {
             if (!(packet instanceof ServerboundCustomPayloadPacket custom) || channel == null
                     || !Features.registry().isOn(VanillaServerJoinSendGuard.ID)
-                    || !VanillaJoinOutbound.isMarked(channel)) {
+                    || !VanillaJoinOutbound.isMarked(channel)
+                    // 印と失敗の記録は接続が続く間は残る。プロキシの中で NeoForge のサーバへ移った後は捨てない
+                    // (NeoForge のサーバとの接続は、今までどおり切断で見せる —— skipsFailedEncode と同じ条件)
+                    || channel.attr(ChannelAttributes.CONNECTION_TYPE).get() != ConnectionType.OTHER) {
                 return false;
             }
             Set<ResourceLocation> failed = channel.attr(FAILED_ENCODE).get();
             return failed != null && failed.contains(custom.payload().type().id());
         } catch (RuntimeException e) {
+            // 判定が落ちたら捨てない(送って、符号にできなければ vanilla の扱いへ)
+            if (WARNED.size() < WARNED_MAX && WARNED.add("judge:drop")) {
+                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinSendGuard.ID + ": 送る前に捨てるかの判定が落ちた", e);
+            }
             return false;
         }
     }
@@ -123,6 +130,10 @@ public final class VanillaJoinPayloadFailures {
                     && registry.getConnectionType().isOther()
                     && Features.registry().isOn(VanillaServerJoinReadGuard.ID);
         } catch (RuntimeException e) {
+            // 判定が落ちたら捨てない(vanilla の扱いのまま)
+            if (WARNED.size() < WARNED_MAX && WARNED.add("judge:decode")) {
+                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinReadGuard.ID + ": 読めなかった通信を捨てるかの判定が落ちた", e);
+            }
             return false;
         }
     }
