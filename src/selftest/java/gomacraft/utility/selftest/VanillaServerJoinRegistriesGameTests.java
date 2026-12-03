@@ -137,9 +137,15 @@ public final class VanillaServerJoinRegistriesGameTests {
 
     /**
      * 前の登録(wolf_variant)に通らない項目が多くても、並びで後ろの登録(enchantment)の Mod の項目が足されること(#158)。
-     * 通らない項目は 2 種類を足す: 足さない biome(自己検査の biome)を id で指すもの(先に分けて後に回す側)と、どこにも無い
-     * biome を指すもの(名指しで外せず、登録を半分ずつ試す狭め方でしか後ろの登録を守れない側)。どちらも、その登録を 1 件
-     * ずつ二分すると読み込みの回数の上限を使い切る数にする。
+     * 同じ登録の通る項目({@code selftest_probe_ok_a}・{@code _b})も足されること。
+     *
+     * <p>通らない項目は 2 種類を足す。足さない biome(自己検査の biome)を id で指すもの 12 件は、先に分けて後に回す側が
+     * 受け持つ(後に回さずに二分すると、通る項目に届く前に回数を使い切り、{@code _ok_a}・{@code _b} が落ちる —— 手元で
+     * 確かめた)。どこにも無い biome を指すもの 6 件は名指しで外せず、通らない登録の二分が受け持つ(直す前の、登録を
+     * 1 つずつ深く二分する形では、並びで後ろの enchantment が試されずに落ちる —— 手元で確かめた)。
+     *
+     * <p>⚠ 見ていないこと: 登録を半分ずつまとめて試す狭め方だけを、登録を 1 つずつ試す形に戻しても、この試験は落ちない
+     * (この場面の登録の数では、回数が足りる)。その狭め方が減らすのは、登録の多いパックでの読み込みの回数。
      */
     @GameTest(template = "empty")
     public static void laterRegistriesSurviveManyFailingEntries(GameTestHelper helper) {
@@ -153,6 +159,8 @@ public final class VanillaServerJoinRegistriesGameTests {
         for (int i = 0; i < 12; i++) {
             bad.put(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
                     String.format("wolf_variant/selftest_skipped_biome_%02d.json", i)), wolfVariant(PROBE.toString()));
+        }
+        for (int i = 0; i < 6; i++) {
             bad.put(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
                     String.format("wolf_variant/selftest_absent_biome_%02d.json", i)),
                     wolfVariant(GomacraftUtility.MOD_ID + ":selftest_absent"));
@@ -170,6 +178,10 @@ public final class VanillaServerJoinRegistriesGameTests {
                 "前提: wolf_variant が enchantment より前に読まれる");
         helper.assertTrue(loaded.registryOrThrow(Registries.ENCHANTMENT).containsKey(PROBE),
                 "前の登録の通らない項目のせいで、後ろの登録の Mod のエンチャント " + PROBE + " が足されなかった");
+        for (ResourceLocation ok : List.of(PROBE_OK_A, PROBE_OK_B)) {
+            helper.assertTrue(loaded.registryOrThrow(Registries.WOLF_VARIANT).containsKey(ok),
+                    "同じ登録の通る wolf_variant " + ok + " まで外れた");
+        }
         for (ResourceLocation file : bad.keySet()) {
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath(file.getNamespace(),
                     file.getPath().substring("wolf_variant/".length(), file.getPath().length() - ".json".length()));

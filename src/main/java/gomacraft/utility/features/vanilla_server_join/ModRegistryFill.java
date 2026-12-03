@@ -9,8 +9,10 @@ import gomacraft.utility.GomacraftUtility;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -56,7 +58,8 @@ import org.slf4j.LoggerFactory;
  *   <li>biome は足さない({@link #SKIPPED})。</li>
  *   <li>足す項目は中身を持たせず(「既知のパック」の項目と同じ形)、読み込みが手元のデータから読む。手元のデータは、
  *       NeoForge がクライアントの「信頼するパック」に入れている Mod のデータ({@link #openLocalData})。</li>
- *   <li>読めない項目は外して読み直し、それでも通らなければ登録ごとに足して、通らない項目だけを二分で外す({@link #load})。
+ *   <li>読めない項目は外して読み直し、それでも通らなければ、登録を半分ずつまとめて試して通る登録を受け入れ、通らない登録
+ *       だけを項目で二分して外す。足さない biome を id で指す項目は後に回し、登録ごとに 1 回だけ試す({@link #load})。
  *       どう足しても通らなければ、何も足さずに諦める({@code null} を返し、呼び手は元の読み込みをそのまま回す ——
  *       今までの動き)。</li>
  * </ul>
@@ -151,7 +154,9 @@ public final class ModRegistryFill {
      *   <li>それでも通らない(外す項目を名指しできない —— 足した項目が、読み込みに無い項目を id で直に指していて、
      *       登録を固める所で落ちるなど)ときは、足さない biome を id で指す項目(ほぼ通らない)を後に回し、ほかの項目から
      *       足す。足すときは、登録ごとのまとめを半分ずつ試して通る登録を先に受け入れ、通らない登録だけを項目で二分して、
-     *       通らない項目だけを外す(後の項目を指す項目のために、外れた項目をもう一周試す)。1 件の通らない項目で、その登録の
+     *       通らない項目だけを外す(二分は段ごとに全部の登録を回し、回数を登録の間で分け合う)。後に回した項目は、登録ごとに
+     *       1 回だけ試す。後の項目を指す項目のために、通らなかった後に何かを受け入れたときだけ、外れた項目を登録ごとにもう
+     *       1 回試す。1 件の通らない項目で、その登録の
      *       Mod の項目が全部消えないようにする(enchantment で起きると、補う前の落ち方がそのまま戻る)。1 つの登録の二分が
      *       回数を使い切って、並びで後ろの登録が試されずに外れることもないようにする(#158。外れた登録の項目を、Mod が毎 tick
      *       決め打ちの key で引いて落ちた)。</li>
@@ -190,15 +195,21 @@ public final class ModRegistryFill {
                 }
             }
             session.deferred = later.size();
-            // 足さない biome を id で指す項目(ほぼ通らない)は後に回し、ほかの項目を先に足す(回数を先に使わせない)
+            // 足さない biome を id で指す項目(ほぼ通らない)は後に回し、ほかの項目を先に足す(回数を先に使わせない)。
+            // 後に回す項目が無ければ、ほかの項目の全部は 1 回目と同じ形なので、まとめて読み直さずに半分から始める
             Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted = new HashMap<>();
             List<ResourceKey<?>> rejected = new ArrayList<>();
-            session.fill(accepted, first, rejected);
-            session.fill(accepted, later, rejected);
-            // 後の項目を指す項目のために、通らなかった項目をもう一周試す
-            if (!rejected.isEmpty() && !session.outOfBudget()) {
+            session.fill(accepted, first, rejected, !later.isEmpty());
+            // 後に回した項目は、登録ごとに 1 回だけ試す(項目の二分はしない —— 1 件ずつ全部通らない形で、回数を使い切る)
+            for (List<ResourceKey<?>> group : byRegistry(later)) {
+                session.tryOnce(accepted, group, rejected);
+            }
+            // 後の項目を指す項目のために、通らなかった項目を登録ごとにもう 1 回だけ試す(通らなかった後に何かを受け入れたときだけ)
+            if (!rejected.isEmpty() && session.accepts > session.acceptsAtFirstReject) {
                 List<ResourceKey<?>> again = new ArrayList<>();
-                session.fill(accepted, rejected, again);
+                for (List<ResourceKey<?>> group : byRegistry(rejected)) {
+                    session.retry(accepted, group, again);
+                }
                 rejected = again;
             }
             if (session.last == null) {
@@ -213,7 +224,10 @@ public final class ModRegistryFill {
         }
     }
 
-    /** 読み込みの回数の上限(全部を足す 1 回目・読めない項目を外す読み直し・登録ごとと二分の試しを合わせて)。 */
+    /**
+     * 読み込みの回数の上限(全部を足す 1 回目・読めない項目を外す読み直し・登録を半分ずつ試す狭め・通らない登録の二分・後に
+     * 回した項目の試し・もう一周を合わせて)。
+     */
     static final int MAX_LOADS = 24;
 
     /** この thread の読み込みのエラーの塊をログに出さないか(狭める途中の試しの間だけ立つ)。 */
@@ -235,6 +249,9 @@ public final class ModRegistryFill {
     /** 1 回の試し(足した形で読めたもの、試した項目、読めなかったときの理由)。 */
     private record Attempt(@Nullable RegistryAccess.Frozen loaded, Collection<ResourceKey<?>> tried, String error) {
     }
+
+    /** 1 回の足し方の結果(通った・読んで通らなかった・回数が尽きて読まなかった)。 */
+    private enum Result { ACCEPTED, FAILED, NOT_RUN }
 
     /** 1 回の補いの間の状態(読めずに外した項目・読み込みの回数・最後に通った試し)。 */
     private static final class Session {
@@ -263,6 +280,9 @@ public final class ModRegistryFill {
         final Set<ResourceKey<?>> untried = new LinkedHashSet<>();
         /** 足さない biome を id で指すので後に回した項目の数。 */
         int deferred;
+        /** 受け入れた(通った)試しの数と、最初に項目を通らずに外した時点のその数(もう一周の要否に使う)。 */
+        int accepts;
+        int acceptsAtFirstReject = -1;
 
         boolean outOfBudget() {
             return loads >= MAX_LOADS;
@@ -270,77 +290,141 @@ public final class ModRegistryFill {
 
         /**
          * {@code keys} を {@code accepted} に足す。登録ごとにまとめ、まとめを半分ずつ試して通る登録を先に受け入れ
-         * ({@link #narrow})、通らない登録だけを項目で二分する({@link #bisect})。通らない項目は {@code rejectedOut} へ、
-         * 回数の上限で試せなかった項目は {@link #untried} へ。
+         * ({@link #narrow})、通らない登録だけを項目で二分する({@link #bisect})。{@code tryWhole} が偽なら、全部のまとめは
+         * 通らないと分かっている(読み直さずに半分から始める)。
          *
          * <p>⚠ 登録を 1 つずつ試すと、登録の数だけ読み込みが要り、1 つの登録の二分が回数を使い切ると、並びで後ろの登録が
          * 1 度も試されずに外れる(#158)。
          */
         void fill(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> keys,
-                List<ResourceKey<?>> rejectedOut) {
+                List<ResourceKey<?>> rejectedOut, boolean tryWhole) {
             if (keys.isEmpty()) {
                 return;
             }
+            List<List<ResourceKey<?>>> groups = byRegistry(keys);
             List<List<ResourceKey<?>>> failing = new ArrayList<>();
-            narrow(accepted, byRegistry(keys), failing);
-            for (List<ResourceKey<?>> group : failing) {
-                bisect(accepted, group, rejectedOut);
+            if (tryWhole || groups.size() == 1) {
+                narrow(accepted, groups, failing, tryWhole);
+            } else {
+                int half = groups.size() / 2;
+                narrow(accepted, new ArrayList<>(groups.subList(0, half)), failing, true);
+                narrow(accepted, new ArrayList<>(groups.subList(half, groups.size())), failing, true);
             }
+            bisect(accepted, failing, rejectedOut);
         }
 
-        /** {@code groups}(登録ごとのまとめ)をまとめて試し、通れば受け入れ、通らなければ半分ずつ試す。1 つで通らないまとめは {@code failingOut} へ。 */
+        /**
+         * {@code groups}(登録ごとのまとめ)をまとめて試し、通れば受け入れ、通らなければ半分ずつ試す。1 つで通らないまとめは
+         * {@code failingOut} へ(そのまとめだけで通らないと分かっている)。{@code tryIt} が偽なら、まとめは試し済みで通らない。
+         */
         void narrow(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted,
-                List<List<ResourceKey<?>>> groups, List<List<ResourceKey<?>>> failingOut) {
+                List<List<ResourceKey<?>>> groups, List<List<ResourceKey<?>>> failingOut, boolean tryIt) {
             if (outOfBudget()) {
-                failingOut.addAll(groups);
+                groups.forEach(untried::addAll);
                 return;
             }
-            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = withGroups(accepted, groups);
-            Attempt one = attempt(candidate);
-            if (one.loaded() != null) {
-                accepted.clear();
-                accepted.putAll(candidate);
-                last = one;
-                return;
+            if (tryIt) {
+                Result result = tryAdd(accepted, groups);
+                if (result != Result.FAILED) {
+                    if (result == Result.NOT_RUN) {
+                        groups.forEach(untried::addAll);
+                    }
+                    return;
+                }
             }
             if (groups.size() == 1) {
                 failingOut.addAll(groups);
                 return;
             }
             int half = groups.size() / 2;
-            narrow(accepted, new ArrayList<>(groups.subList(0, half)), failingOut);
-            narrow(accepted, new ArrayList<>(groups.subList(half, groups.size())), failingOut);
+            narrow(accepted, new ArrayList<>(groups.subList(0, half)), failingOut, true);
+            narrow(accepted, new ArrayList<>(groups.subList(half, groups.size())), failingOut, true);
         }
 
         /**
-         * {@code accepted} に {@code group}(同じ登録の項目)を足して試し、通れば {@code accepted} に入れる。通らなければ
-         * 二分して、それぞれを試す。1 件で通らない項目は {@code rejectedOut} へ、回数の上限で試せなかった項目は {@link #untried} へ。
+         * 通らないと分かっている登録のまとめ({@code failing}。どれも、それだけで通らない)を、項目で二分して、通らない項目だけを
+         * {@code rejectedOut} へ外す。段ごとに全部の登録を順に回し(小さい登録から)、回数を登録の間で分け合う(深さ優先だと、
+         * 前の登録の二分が回数を使い切り、後ろの登録が 1 度も試されない)。試す前に回数が尽きた項目は {@link #untried} へ。
          */
-        void bisect(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> group,
+        void bisect(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted,
+                List<List<ResourceKey<?>>> failing, List<ResourceKey<?>> rejectedOut) {
+            ArrayDeque<List<ResourceKey<?>>> queue = new ArrayDeque<>();
+            List<List<ResourceKey<?>>> sorted = new ArrayList<>(failing);
+            sorted.sort(Comparator.comparingInt(List::size));
+            for (List<ResourceKey<?>> group : sorted) {
+                splitInto(group, queue, rejectedOut);
+            }
+            while (!queue.isEmpty()) {
+                List<ResourceKey<?>> piece = queue.poll();
+                if (outOfBudget()) {
+                    untried.addAll(piece);
+                    continue;
+                }
+                Result result = tryAdd(accepted, List.of(piece));
+                if (result == Result.NOT_RUN) {
+                    untried.addAll(piece);
+                } else if (result == Result.FAILED) {
+                    splitInto(piece, queue, rejectedOut);
+                }
+            }
+        }
+
+        /** 通らないと分かった {@code piece} を半分ずつ列に積む。1 件なら、その項目を外す。 */
+        private void splitInto(List<ResourceKey<?>> piece, ArrayDeque<List<ResourceKey<?>>> queue,
+                List<ResourceKey<?>> rejectedOut) {
+            if (piece.size() == 1) {
+                reject(piece, rejectedOut);
+                return;
+            }
+            int half = piece.size() / 2;
+            queue.add(new ArrayList<>(piece.subList(0, half)));
+            queue.add(new ArrayList<>(piece.subList(half, piece.size())));
+        }
+
+        /** 後に回した項目を、登録ごとに 1 回だけ試す。通らなければ全部を外す(二分しない)。 */
+        void tryOnce(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> group,
                 List<ResourceKey<?>> rejectedOut) {
             if (outOfBudget()) {
                 untried.addAll(group);
                 return;
             }
-            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = withGroups(accepted, List.of(group));
+            Result result = tryAdd(accepted, List.of(group));
+            if (result == Result.NOT_RUN) {
+                untried.addAll(group);
+            } else if (result == Result.FAILED) {
+                reject(group, rejectedOut);
+            }
+        }
+
+        /** 通らずに外した項目を、もう 1 回だけまとめて試す。試せない・通らないなら外したまま({@code stillOut})。 */
+        void retry(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted, List<ResourceKey<?>> group,
+                List<ResourceKey<?>> stillOut) {
+            if (outOfBudget() || tryAdd(accepted, List.of(group)) != Result.ACCEPTED) {
+                stillOut.addAll(group);
+            }
+        }
+
+        private void reject(List<ResourceKey<?>> keys, List<ResourceKey<?>> rejectedOut) {
+            if (acceptsAtFirstReject < 0) {
+                acceptsAtFirstReject = accepts;
+            }
+            rejectedOut.addAll(keys);
+        }
+
+        /** {@code accepted} に {@code groups} を足して試し、通れば {@code accepted} を置き換える。 */
+        private Result tryAdd(Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> accepted,
+                List<List<ResourceKey<?>>> groups) {
+            Map<ResourceKey<? extends Registry<?>>, List<ResourceLocation>> candidate = withGroups(accepted, groups);
+            int before = loads;
             Attempt one = attempt(candidate);
             if (one.loaded() != null) {
                 accepted.clear();
                 accepted.putAll(candidate);
                 last = one;
-                return;
+                accepts++;
+                return Result.ACCEPTED;
             }
-            if (group.size() == 1) {
-                rejectedOut.addAll(group);
-                return;
-            }
-            if (outOfBudget()) {
-                untried.addAll(group);
-                return;
-            }
-            int half = group.size() / 2;
-            bisect(accepted, new ArrayList<>(group.subList(0, half)), rejectedOut);
-            bisect(accepted, new ArrayList<>(group.subList(half, group.size())), rejectedOut);
+            return loads == before ? Result.NOT_RUN : Result.FAILED;
         }
 
         /** {@code extras} を足して読む。読めなかった項目を外して、外す項目が増える間だけ読み直す。 */
