@@ -1,6 +1,7 @@
 package gomacraft.utility.features.vanilla_server_join_map_read;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.netty.buffer.Unpooled;
@@ -23,7 +24,7 @@ import org.junit.jupiter.api.Test;
  * 何も赤くならない。
  *
  * <p>地図の通信のクラスは、初期化に組み込みの registry の準備(Bootstrap)が要り、試験の環境では初期化できない。
- * だから振り分けは数の codec で見て、素の並びは初期化せずに読める record の欄で見る。
+ * だから振り分けは数の codec と本物の判定({@code usesVanilla} の本体)で見て、素の並びは初期化せずに読める record の欄で見る。
  */
 class VanillaMapPacketCodecTest {
     private static RegistryFriendlyByteBuf buffer(ConnectionType type) {
@@ -39,7 +40,8 @@ class VanillaMapPacketCodecTest {
                 ByteBufCodecs.optional(ByteBufCodecs.VAR_INT), v -> Optional.empty(),
                 (v, extra) -> v);
         StreamCodec<RegistryFriendlyByteBuf, Integer> codec =
-                VanillaMapPacketCodec.dispatch(extended, () -> vanilla, buf -> buf.getConnectionType().isOther());
+                VanillaMapPacketCodec.dispatch(extended, () -> vanilla,
+                        buf -> VanillaMapPacketCodec.usesVanilla(buf, () -> true));
 
         // 素のサーバが書いた形(素の欄だけ)を、NeoForge でない接続では読み切れる
         RegistryFriendlyByteBuf fromVanilla = buffer(ConnectionType.OTHER);
@@ -51,6 +53,9 @@ class VanillaMapPacketCodecTest {
         RegistryFriendlyByteBuf neoforge = buffer(ConnectionType.NEOFORGE);
         vanilla.encode(neoforge, 7);
         assertThrows(RuntimeException.class, () -> codec.decode(neoforge));
+
+        // 機能を止めていれば、NeoForge でない接続でも包んだ側のまま(これまでどおり)
+        assertFalse(VanillaMapPacketCodec.usesVanilla(buffer(ConnectionType.OTHER), () -> false));
     }
 
     @Test

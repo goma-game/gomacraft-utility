@@ -18,9 +18,12 @@ import org.spongepowered.asm.mixin.injection.Group;
  * 置き換える(範囲と理由は {@code VanillaMapPacketCodec})。
  *
  * <p>当てるのは {@code <clinit>} の {@code STREAM_CODEC} への {@code PUTSTATIC}。代入する値は、ほかの Mod が
- * {@code StreamCodec#composite} の戻りを包んだ後のもの(包む順を争わない)。包むのは guard の中で、落ちたら
+ * {@code StreamCodec#composite} の戻りを包んだ後のもの(包む順を争わない)。
+ *
+ * <p>包むかは {@code isLoaded} で決める({@code isOn} でない)。クラスの初期化はセッションに 1 回だけなので、その前に
+ * 設定の画面で止めていたときに包まないと、動かし直しても起動し直すまで効かない。止めている間は、振り分けが読み書きの
+ * たびに機能の有効を問うて代入された codec を使う({@code VanillaMapPacketCodec#usesVanilla})。包むのが落ちたら
  * この機能だけが FAILED になり、代入する値はそのまま。代入({@code original.call})は guard の外で呼ぶ。
- * 振り分けは読み書きのたびに機能の有効を問う({@code VanillaMapPacketCodec#usesVanilla})。
  */
 @Mixin(ClientboundMapItemDataPacket.class)
 public abstract class MapItemDataPacketCodecMixin {
@@ -32,6 +35,6 @@ public abstract class MapItemDataPacketCodecMixin {
             require = 0)
     private static void gomacraftUtility$wrapCodec(StreamCodec<RegistryFriendlyByteBuf, ClientboundMapItemDataPacket> codec,
             Operation<Void> original) {
-        original.call(Features.guard(VanillaServerJoinMapRead.ID, () -> VanillaMapPacketCodec.wrap(codec), codec));
+        original.call(Features.registry().guardLoaded(VanillaServerJoinMapRead.ID, () -> VanillaMapPacketCodec.wrap(codec), codec));
     }
 }

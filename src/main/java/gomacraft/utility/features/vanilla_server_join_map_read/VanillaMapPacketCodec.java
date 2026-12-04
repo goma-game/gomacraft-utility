@@ -4,6 +4,7 @@ import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -91,19 +92,24 @@ public final class VanillaMapPacketCodec {
 
     /** 素の形で読み書きするか(NeoForge でない接続の buffer で、機能が有効)。投げない。 */
     static boolean usesVanilla(RegistryFriendlyByteBuf buf) {
+        return usesVanilla(buf, () -> Features.registry().isOn(VanillaServerJoinMapRead.ID));
+    }
+
+    /** {@link #usesVanilla(RegistryFriendlyByteBuf)} の本体。機能の有効は {@code isOn} で問う(試験が差し替える)。投げない。 */
+    static boolean usesVanilla(RegistryFriendlyByteBuf buf, BooleanSupplier isOn) {
         try {
-            if (!buf.getConnectionType().isOther() || !Features.registry().isOn(VanillaServerJoinMapRead.ID)) {
+            if (!buf.getConnectionType().isOther() || !isOn.getAsBoolean()) {
                 return false;
             }
             if (WARNED.size() < WARNED_MAX && WARNED.add("vanilla")) {
-                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinMapRead.ID + ": NeoForge でないサーバとの地図の通信を、"
+                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinMapRead.ID + ": NeoForge でない相手との接続で、地図の通信を"
                         + "素の形で読み書きする(ほかの Mod が地図の通信に足した欄は使わない)");
             }
             return true;
         } catch (RuntimeException e) {
             // 判定が落ちたら、代入された codec のまま(これまでどおり)
             if (WARNED.size() < WARNED_MAX && WARNED.add("judge")) {
-                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinMapRead.ID + ": 地図の通信を素の形で読むかの判定が落ちた", e);
+                LOGGER.warn("gomacraft_utility: " + VanillaServerJoinMapRead.ID + ": 地図の通信を素の形で読み書きするかの判定が落ちた", e);
             }
             return false;
         }
