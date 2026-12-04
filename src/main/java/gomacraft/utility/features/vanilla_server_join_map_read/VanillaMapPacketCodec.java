@@ -17,7 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * NeoForge でないサーバとの接続で、地図の通信({@code map_item_data})を素の 5 項目の形で読み書きする。
+ * NeoForge でないサーバとの接続で、地図の通信({@code map_item_data})を素の 5 項目の形で読み書きする(#171)。
  *
  * <p>なぜ要るか: Moonlight Lib(確かめた版: 1.21.1-3.8.3-neoforge)は {@code ClientboundMapItemDataPacket} の
  * {@code STREAM_CODEC} を、素の 5 項目の後ろに自前の欄(印の一覧・地図のデータの差分・次元・中心)を足した codec に

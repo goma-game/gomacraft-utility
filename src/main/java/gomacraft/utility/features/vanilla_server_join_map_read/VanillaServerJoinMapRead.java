@@ -3,7 +3,7 @@ package gomacraft.utility.features.vanilla_server_join_map_read;
 import gomacraft.utility.feature.Feature;
 
 /**
- * NeoForge でないサーバから来た地図の通信({@code map_item_data})を、素の形で読む(範囲と理由は
+ * NeoForge でないサーバから来た地図の通信({@code map_item_data})を、素の形で読む(#171。範囲と理由は
  * {@link VanillaMapPacketCodec})。
  *
  * <p>{@code vanilla_server_join} の子の手当て。別の機能に分けたのは、当て先(素の地図の通信の codec の代入)が
