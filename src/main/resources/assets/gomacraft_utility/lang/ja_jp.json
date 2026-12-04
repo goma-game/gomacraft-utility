@@ -201,6 +201,8 @@
   "gomacraft_utility.feature.vanilla_server_join_send_guard.tooltip": "NeoForge 以外のサーバーで、送れない Mod の通信を、切断せずに捨てます。",
   "gomacraft_utility.feature.vanilla_server_join_read_guard": "読めない Mod の通信を無視",
   "gomacraft_utility.feature.vanilla_server_join_read_guard.tooltip": "NeoForge 以外のサーバーで、読めない Mod の通信を、切断せずに捨てます。",
+  "gomacraft_utility.feature.vanilla_server_join_map_read": "地図をバニラの形で読む",
+  "gomacraft_utility.feature.vanilla_server_join_map_read.tooltip": "NeoForge 以外のサーバーで、地図の更新をバニラの形で読み、ほかの Mod の地図の拡張で切断されないようにします。",
   "gomacraft_utility.feature.ae2_repo_sort_cache": "AE2 一覧の並べ替えを速くする",
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "AE2 ターミナルのアイテム一覧の並べ替えを速くします。",
   "gomacraft_utility.feature.ae2_repo_update_batch": "AE2 ターミナル更新を軽くする",

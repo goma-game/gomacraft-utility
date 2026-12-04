@@ -201,6 +201,8 @@
   "gomacraft_utility.feature.vanilla_server_join_send_guard.tooltip": "On non-NeoForge servers, drops mod network messages that cannot be sent instead of disconnecting.",
   "gomacraft_utility.feature.vanilla_server_join_read_guard": "Ignore unreadable mod messages",
   "gomacraft_utility.feature.vanilla_server_join_read_guard.tooltip": "On non-NeoForge servers, drops mod network messages that cannot be read instead of disconnecting.",
+  "gomacraft_utility.feature.vanilla_server_join_map_read": "Vanilla map reading",
+  "gomacraft_utility.feature.vanilla_server_join_map_read.tooltip": "On non-NeoForge servers, reads map updates in the vanilla format so other mods' map extensions do not cause a disconnect.",
   "gomacraft_utility.feature.ae2_repo_sort_cache": "Faster AE2 list sorting",
   "gomacraft_utility.feature.ae2_repo_sort_cache.tooltip": "Speeds up sorting the AE2 terminal item list.",
   "gomacraft_utility.feature.ae2_repo_update_batch": "Smoother AE2 terminal updates",

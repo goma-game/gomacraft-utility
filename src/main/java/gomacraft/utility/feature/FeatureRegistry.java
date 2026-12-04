@@ -316,6 +316,22 @@ public final class FeatureRegistry {
         }
     }
 
+    /**
+     * {@link #guardLoaded(String, Runnable)} の値を返す形。当たっていないか例外なら {@code fallback}。一度きりの
+     * 組み立て(クラスの初期化の中の包みなど)に使う。止めていても組み立て、中身は {@link #isOn} で分ける。
+     */
+    public <T> T guardLoaded(String id, java.util.function.Supplier<T> body, T fallback) {
+        if (!isLoaded(id)) {
+            return fallback;
+        }
+        try {
+            return body.get();
+        } catch (Throwable t) {
+            markFailed(id, describe(t));
+            return fallback;
+        }
+    }
+
     /** 起動時の 1 行を出す。 */
     public synchronized void emit() {
         emitted = true;

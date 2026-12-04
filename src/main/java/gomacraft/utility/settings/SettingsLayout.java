@@ -20,6 +20,7 @@ import gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiF
 import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
+import gomacraft.utility.features.vanilla_server_join_map_read.VanillaServerJoinMapRead;
 import gomacraft.utility.features.vanilla_server_join_read_guard.VanillaServerJoinReadGuard;
 import gomacraft.utility.features.vanilla_server_join_send_guard.VanillaServerJoinSendGuard;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
@@ -282,7 +283,8 @@ public final class SettingsLayout {
                         group("connection", List.of(),
                                 feature(VanillaServerJoin.ID),
                                 feature(VanillaServerJoinSendGuard.ID),
-                                feature(VanillaServerJoinReadGuard.ID)))));
+                                feature(VanillaServerJoinReadGuard.ID),
+                                feature(VanillaServerJoinMapRead.ID)))));
     }
 
     /**
