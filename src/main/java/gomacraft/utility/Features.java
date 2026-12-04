@@ -83,6 +83,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.vanilla_server_join_read_guard.VanillaServerJoinReadGuard());
         // その子の手当て(#171)。地図の通信を、ほかの Mod が広げた形でなく素の形で読み書きする(当て先が別なので機能を分けた)
         features.add(new gomacraft.utility.features.vanilla_server_join_map_read.VanillaServerJoinMapRead());
+        // その子の手当て。Ad Astra の重力を、惑星のデータが届かない間は地球の値にする(地上で跳べない件)
+        features.add(new gomacraft.utility.features.vanilla_server_join_adastra_gravity.VanillaServerJoinAdAstraGravity());
         // 段 3(重さ)。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());

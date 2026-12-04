@@ -29,7 +29,7 @@ import org.objectweb.asm.tree.MethodNode;
  * エラーの扱い({@code MixinFailureHandler})に届かない。group の不足は検証の例外になり、警告に落として
  * その機能だけを FAILED にできる(起動の自己検査の {@code selftest_at} で確かめている)。
  *
- * <p>もう 1 つ、field の書き込み({@code PUTSTATIC})を {@code @Inject} 以外の injector で当て先にしない。
+ * <p>もう 1 つ、field の書き込み({@code PUTSTATIC}・{@code PUTFIELD})を {@code @Inject} 以外の injector で当て先にしない。
  * {@code @WrapOperation}・{@code @Redirect} は書き込みを別のメソッドへ移すので、{@code static final} の field だと
  * {@code <clinit>} の外からの書き込みになり、JVM が {@code IllegalAccessError} を投げて起動ごと落ちる(0.7.16 の
  * 地図の通信の手当てで起きた。group では拾えない)。{@code opcode} を書かない FIELD も書き込みに当たりうるので断る。
@@ -65,7 +65,7 @@ class MixinContractTest {
 
     /**
      * field の書き込みを包み・差し替えうる当て方か({@link #KEEPS_FIELD_WRITES} の外の injector の、{@code opcode} が
-     * {@code PUTSTATIC} か書いていない FIELD の {@code @At})。
+     * {@code PUTSTATIC}・{@code PUTFIELD} か書いていない FIELD の {@code @At})。
      */
     static boolean targetsStaticWrite(AnnotationNode injector) {
         if (KEEPS_FIELD_WRITES.contains(injector.desc)) {
@@ -76,7 +76,7 @@ class MixinContractTest {
         for (Object a : ats) {
             if (a instanceof AnnotationNode node && "FIELD".equals(value(node, "value"))) {
                 Object opcode = value(node, "opcode");
-                if (!(opcode instanceof Integer op) || op < 0 || op == Opcodes.PUTSTATIC) {
+                if (!(opcode instanceof Integer op) || op < 0 || op == Opcodes.PUTSTATIC || op == Opcodes.PUTFIELD) {
                     return true;
                 }
             }
@@ -109,6 +109,7 @@ class MixinContractTest {
         // static final の field への書き込みを包む形は断り、読みの値を替える形と @Inject は通す
         String wrap = MIXINEXTRAS + "injector/wrapoperation/WrapOperation;";
         assertTrue(targetsStaticWrite(injector(wrap, at("FIELD", Opcodes.PUTSTATIC))));
+        assertTrue(targetsStaticWrite(injector(wrap, at("FIELD", Opcodes.PUTFIELD))), "final の instance の field も同じ");
         assertTrue(targetsStaticWrite(injector(INJECTION + "Redirect;", at("FIELD", null))), "opcode の無い FIELD も断る");
         assertTrue(!targetsStaticWrite(injector(MIXINEXTRAS + "injector/ModifyExpressionValue;", at("FIELD", null))));
         assertTrue(!targetsStaticWrite(injector(wrap, at("FIELD", Opcodes.GETSTATIC))));
@@ -159,7 +160,7 @@ class MixinContractTest {
                     injectors++;
                     String where = name + "#" + method.name;
                     assertEquals(0, value(injector, "require"), where + ": require = 0 で書く(Error で起動ごと止まる)");
-                    assertTrue(!targetsStaticWrite(injector), where + ": field の書き込み(PUTSTATIC か opcode の無い FIELD)を"
+                    assertTrue(!targetsStaticWrite(injector), where + ": field の書き込み(PUTSTATIC・PUTFIELD か opcode の無い FIELD)を"
                             + " @WrapOperation・@Redirect などで当て先にしない(final の field への <clinit> の外からの書き込みで起動ごと落ちる)");
                     assertNotNull(group, where + ": @Group(min = 1) が無い(当て損ねを拾えない)");
                     Object min = value(group, "min");
