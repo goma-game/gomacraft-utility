@@ -94,6 +94,7 @@
     "vanilla_server_join_send_guard.PacketEncoderSendGuardMixin",
     "vanilla_server_join_send_guard.ConnectionSendGuardMixin",
     "vanilla_server_join_read_guard.CustomPayloadCodecReadGuardMixin",
+    "vanilla_server_join_map_read.MapItemDataPacketCodecMixin",
     "vanilla_server_join.ClientConfigurationRegistriesMixin",
     "vanilla_server_join.RegistryDataCollectorRegistriesMixin",
     "vanilla_server_join.RegistryDataLoaderQuietMixin",
