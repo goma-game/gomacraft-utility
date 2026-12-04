@@ -25,15 +25,16 @@ import org.slf4j.LoggerFactory;
  * 包み替える。相手が同じ Mod を積んだ NeoForge のサーバなら書く側も同じ形で合うが、素のサーバは素の 5 項目しか
  * 書かないので、クライアントは素の分を読み切った後の欄で buffer の終わりを越えて投げ、切断される。
  *
- * <p>形: 代入される codec(ほかの Mod が包んだ後のもの)を、振り分ける codec で包む。遊びの段の buffer の接続の種類が
- * NeoForge でない({@code ConnectionType#isOther})ときだけ、公開の部品で組み直した素の codec を使い、ほかは代入された
- * codec のまま。ほかの Mod の名前・版は見ない(当てるのは素のクラスの代入なので、Mod の版が変わっても当たり方は
+ * <p>形: 遊びの段の通信の一覧({@code GameProtocols})へ登録される codec(ほかの Mod が包んだ後のもの)を、振り分ける
+ * codec で包む。遊びの段の buffer の接続の種類が NeoForge でない({@code ConnectionType#isOther})ときだけ、公開の部品で
+ * 組み直した素の codec を使い、ほかは登録される codec のまま。ほかの Mod の名前・版は見ない(当てるのは素のクラスの
+ * 登録の読みなので、Mod の版が変わっても当たり方は
  * 変わらない。包む Mod が無ければ、どちらの codec も同じ形)。ほかの Mod が足した欄は、素のサーバは元々送らないので、
  * 素の形で読んで失う中身は無い。内蔵サーバ(LAN に開いたとき)が NeoForge でない相手へ書くときも素の形にする
  * (相手は足された欄を読めない)。
  *
- * <p>機能の有効({@code isOn})で分け、毎回問う。切った・FAILED のときは代入された codec のまま(これまでどおり)。
- * 判定は投げない(落ちたら代入された codec の側に倒し、1 回 WARN を出す)。素の形で読んだ最初の 1 回にも WARN を
+ * <p>機能の有効({@code isOn})で分け、毎回問う。切った・FAILED のときは登録される codec のまま(これまでどおり)。
+ * 判定は投げない(落ちたら登録される codec の側に倒し、1 回 WARN を出す)。素の形で読んだ最初の 1 回にも WARN を
  * 1 行出す(素のサーバでほかの Mod の地図の手当てが働かないことの印)。
  */
 public final class VanillaMapPacketCodec {
@@ -65,7 +66,7 @@ public final class VanillaMapPacketCodec {
         return Holder.VANILLA;
     }
 
-    /** 代入される codec を、振り分ける codec で包む(mixin が {@code STREAM_CODEC} の代入で呼ぶ)。 */
+    /** 登録される codec を、振り分ける codec で包む(mixin が通信の一覧への登録で {@code STREAM_CODEC} を読む所で呼ぶ)。 */
     public static StreamCodec<RegistryFriendlyByteBuf, ClientboundMapItemDataPacket> wrap(
             StreamCodec<RegistryFriendlyByteBuf, ClientboundMapItemDataPacket> installed) {
         return dispatch(installed, VanillaMapPacketCodec::vanilla, VanillaMapPacketCodec::usesVanilla);
@@ -107,7 +108,7 @@ public final class VanillaMapPacketCodec {
             }
             return true;
         } catch (RuntimeException e) {
-            // 判定が落ちたら、代入された codec のまま(これまでどおり)
+            // 判定が落ちたら、登録される codec のまま(これまでどおり)
             if (WARNED.size() < WARNED_MAX && WARNED.add("judge")) {
                 LOGGER.warn("gomacraft_utility: " + VanillaServerJoinMapRead.ID + ": 地図の通信を素の形で読み書きするかの判定が落ちた", e);
             }
