@@ -96,6 +96,8 @@
     "vanilla_server_join_read_guard.CustomPayloadCodecReadGuardMixin",
     "vanilla_server_join_map_read.GameProtocolsMapCodecMixin",
     "vanilla_server_join_adastra_gravity.ClientDataEarthMixin",
+    "server_switch_logout.ClientPacketListenerSwitchLogoutMixin",
+    "server_switch_channels.ClientPacketListenerSwitchChannelsMixin",
     "vanilla_server_join.ClientConfigurationRegistriesMixin",
     "vanilla_server_join.RegistryDataCollectorRegistriesMixin",
     "vanilla_server_join.RegistryDataLoaderQuietMixin",

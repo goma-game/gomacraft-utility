@@ -85,6 +85,10 @@ public final class Features {
         features.add(new gomacraft.utility.features.vanilla_server_join_map_read.VanillaServerJoinMapRead());
         // その子の手当て。Ad Astra の重力を、惑星のデータが届かない間は地球の値にする(地上で跳べない件)
         features.add(new gomacraft.utility.features.vanilla_server_join_adastra_gravity.VanillaServerJoinAdAstraGravity());
+        // 接続。プロキシの中でサーバを移るとき、前のサーバについての状態を持ち越さない(ログアウトの event と、名乗られた
+        // 口の記録)。サーバの種類によらず効く。片方だけ切れるよう機能を分けた
+        features.add(new gomacraft.utility.features.server_switch_logout.ServerSwitchLogout());
+        features.add(new gomacraft.utility.features.server_switch_channels.ServerSwitchChannels());
         // 段 3(重さ)。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());
