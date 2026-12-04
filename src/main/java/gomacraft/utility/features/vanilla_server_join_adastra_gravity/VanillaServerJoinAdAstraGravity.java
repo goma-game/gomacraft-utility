@@ -13,8 +13,11 @@ import java.util.List;
  * 値のまま)。Ad Astra を積まないサーバはこのデータを送らないので、手元は重力を 9.807 倍と見て、縦の速さを
  * {@code dy + 0.08 - 0.08 * 9.807} に書き換える。跳んだ tick の 0.42 は {@code -0.2846} になり、地面から離れない。
  *
- * <p>直し方: 惑星のデータが無いときだけ、地球のデータ(酸素あり・重力 1.0)を返す(中身は
- * {@code mixin/vanilla_server_join_adastra_gravity})。Ad Astra を積んだサーバが送ったデータは、そのまま使う。
+ * <p>直し方: NeoForge でないサーバとつないでいる間は、手元の惑星のデータの有無によらず、地球のデータ(酸素あり・
+ * 重力 1.0)を返す(中身は {@code mixin/vanilla_server_join_adastra_gravity})。データが在っても使わないのは、手元の
+ * データ({@code ClientData} の static の field)を Ad Astra が消さないため: 前に Ad Astra を積んだサーバ(月など)に
+ * 居たクライアントは、そのデータを持ったまま移ってくる。NeoForge のサーバとつないでいる間は、サーバが送ったデータを
+ * そのまま使う(Ad Astra のサーバは tick ごとに送り直す)。
  *
  * <p>{@code vanilla_server_join} の子の手当て。別の機能に分けたのは、当て先(Ad Astra のクラス)が Ad Astra の版で
  * 変わって当て損ねても、ほかの手当てを巻き込んで FAILED にしないため。版の幅は確かめた 1.16 の系列だけ(外れれば
