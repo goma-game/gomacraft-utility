@@ -133,6 +133,8 @@ dependencies {
     compileOnly "maven.modrinth:natures-compass:${natures_compass_version}"
     compileOnly "maven.modrinth:explorers-compass:${explorers_compass_version}"
     compileOnly "maven.modrinth:mcjtylib:${mcjtylib_version}"
+    // vanilla_server_join_adastra_gravity: 惑星のデータの型(PlanetData)と読み口(ClientData)だけを使う
+    compileOnly "maven.modrinth:ad-astra:${adastra_version}"
     // 当て先の試験(MixinTargetsTest)が、当て先のクラスとメソッドが組み立ての版に在ることを ASM で読む
     testRuntimeOnly "org.appliedenergistics:appliedenergistics2:${ae2_version}"
     // ae2_repo_sort_cache: 並べ方の試験が AE2 の品の型(AEKey)と並べ方(KeySorters)を使う
@@ -141,6 +143,9 @@ dependencies {
     testRuntimeOnly "maven.modrinth:natures-compass:${natures_compass_version}"
     testRuntimeOnly "maven.modrinth:explorers-compass:${explorers_compass_version}"
     testRuntimeOnly "maven.modrinth:mcjtylib:${mcjtylib_version}"
+    // 当て先の試験と、地球のデータの試験(PlanetData)
+    testRuntimeOnly "maven.modrinth:ad-astra:${adastra_version}"
+    testCompileOnly "maven.modrinth:ad-astra:${adastra_version}"
     // 段 3(動作まわり)mekagun_server: 型(SoundEventRegistryObject・IEnergyContainer)だけを使う。
     // MekaWeapons は CurseForge のプロジェクト 929829。自己検査で専用サーバの例外を再現・確かめる
     // emi_qio_*(#121): QIO の画面の写し・作業台の窓の欄・取り出しの通信の型を使う(当て先の試験も、この jar で見る)

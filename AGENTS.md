@@ -51,6 +51,7 @@
     - 当てる先の Mod は `build.gradle` の `compileOnly`(と当て先の試験のための `testRuntimeOnly`)に足し、版は `gradle.properties` の 1 か所に置く(パックが積む版。上げるときはパックの jar を見てから)。
     - L1 の `MixinTargetsTest` が、当て先のクラス・メソッド・`@At` の呼び出しと field・`@Shadow`・`@Accessor` が組み立ての版の jar に在るかを見る。読める `@At` は HEAD・RETURN・TAIL・INVOKE・FIELD だけで、ほかは落とす(見方を足すまで通さない)。クライアントの機能が実際に当たったかは、gametest のサーバでは見られず、配布側のクライアントの起動の検証が起動時の 1 行で見る。
   - injector(`@Inject`・`@Redirect`・`@ModifyArg`、MixinExtras の `@WrapOperation` など)は全部 `require = 0` と `@Group(name = "gomacraft_utility$<機能>$<injector の名前>", min = 1)` で書く。group の名前は injector ごとに分ける。
+    - field の書き込みは包まない(`@WrapOperation`・`@Redirect` は書き込みを別のメソッドへ移し、final の field だと JVM が `IllegalAccessError` を投げて起動ごと落ちる)。値を替えたいときは、その field を読む所を `@ModifyExpressionValue` で包む(L1 の `MixinContractTest` が書き込みを当て先にする形を断る)。
     - `require` の不足は Mixin が Error を投げて起動ごと止まり、この Mod では拾えない。group の不足は、その機能だけの FAILED に落とせる。
     - group は中の成功を合計で数えるので、2 つの injector で共有すると、片方が当て損ねても `on` のままになる。
     - L1 の `MixinContractTest` が、書き忘れと group の名前の重なりを落とす。mixin と MixinExtras の注釈は、`@At`・`@Slice`・`@Group` などの決まった部品を除いて、全部 injector として見る(知らない注釈を素通りさせない)。

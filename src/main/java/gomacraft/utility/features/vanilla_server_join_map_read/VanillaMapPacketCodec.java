@@ -28,10 +28,9 @@ import org.slf4j.LoggerFactory;
  * <p>形: 遊びの段の通信の一覧({@code GameProtocols})へ登録される codec(ほかの Mod が包んだ後のもの)を、振り分ける
  * codec で包む。遊びの段の buffer の接続の種類が NeoForge でない({@code ConnectionType#isOther})ときだけ、公開の部品で
  * 組み直した素の codec を使い、ほかは登録される codec のまま。ほかの Mod の名前・版は見ない(当てるのは素のクラスの
- * 登録の読みなので、Mod の版が変わっても当たり方は
- * 変わらない。包む Mod が無ければ、どちらの codec も同じ形)。ほかの Mod が足した欄は、素のサーバは元々送らないので、
- * 素の形で読んで失う中身は無い。内蔵サーバ(LAN に開いたとき)が NeoForge でない相手へ書くときも素の形にする
- * (相手は足された欄を読めない)。
+ * 登録の読みなので、Mod の版が変わっても当たり方は変わらない。包む Mod が無ければ、どちらの codec も同じ形)。
+ * ほかの Mod が足した欄は、素のサーバは元々送らないので、素の形で読んで失う中身は無い。内蔵サーバ(LAN に開いたとき)が
+ * NeoForge でない相手へ書くときも素の形にする(相手は足された欄を読めない)。
  *
  * <p>機能の有効({@code isOn})で分け、毎回問う。切った・FAILED のときは登録される codec のまま(これまでどおり)。
  * 判定は投げない(落ちたら登録される codec の側に倒し、1 回 WARN を出す)。素の形で読んだ最初の 1 回にも WARN を
@@ -48,7 +47,7 @@ public final class VanillaMapPacketCodec {
 
     /**
      * 素の 5 項目の codec(Minecraft 1.21.1 の {@code ClientboundMapItemDataPacket.STREAM_CODEC} と同じ並び)。
-     * 当て先のクラスの初期化の中から呼ばれるので、初めて使うときに作る。
+     * 通信の一覧の組み立て({@code GameProtocols} の初期化)の中で包むときには要らないので、初めて読み書きするときに作る。
      */
     private static final class Holder {
         static final StreamCodec<RegistryFriendlyByteBuf, ClientboundMapItemDataPacket> VANILLA = StreamCodec.composite(
@@ -74,7 +73,7 @@ public final class VanillaMapPacketCodec {
 
     /**
      * 振り分ける codec。{@code usesVanilla} が真の buffer は {@code vanilla} の codec、ほかは {@code installed}。
-     * 素の codec は、当て先のクラスの初期化が済んでから初めて要るので、使うときに引く。
+     * 素の codec は、初めて読み書きするときに要るので、使うときに引く。
      */
     static <T> StreamCodec<RegistryFriendlyByteBuf, T> dispatch(StreamCodec<RegistryFriendlyByteBuf, T> installed,
             Supplier<StreamCodec<RegistryFriendlyByteBuf, T>> vanilla, Predicate<RegistryFriendlyByteBuf> usesVanilla) {

@@ -15,11 +15,14 @@ import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCac
 import gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders;
 import gomacraft.utility.features.emi_tag_ingredient_index.EmiTagIngredientIndex;
 import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
+import gomacraft.utility.features.server_switch_channels.ServerSwitchChannels;
+import gomacraft.utility.features.server_switch_logout.ServerSwitchLogout;
 import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
 import gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache;
 import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
+import gomacraft.utility.features.vanilla_server_join_adastra_gravity.VanillaServerJoinAdAstraGravity;
 import gomacraft.utility.features.vanilla_server_join_map_read.VanillaServerJoinMapRead;
 import gomacraft.utility.features.vanilla_server_join_read_guard.VanillaServerJoinReadGuard;
 import gomacraft.utility.features.vanilla_server_join_send_guard.VanillaServerJoinSendGuard;
@@ -284,7 +287,10 @@ public final class SettingsLayout {
                                 feature(VanillaServerJoin.ID),
                                 feature(VanillaServerJoinSendGuard.ID),
                                 feature(VanillaServerJoinReadGuard.ID),
-                                feature(VanillaServerJoinMapRead.ID)))));
+                                feature(VanillaServerJoinMapRead.ID),
+                                feature(VanillaServerJoinAdAstraGravity.ID),
+                                feature(ServerSwitchLogout.ID),
+                                feature(ServerSwitchChannels.ID)))));
     }
 
     /**
