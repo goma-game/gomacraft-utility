@@ -65,6 +65,11 @@
   - 専用サーバだけで要る直し(クライアントの部品をサーバで呼ぶ不具合など)は、mixin の設定の `server` の一覧に置く(シングルプレイの内蔵サーバには当てない)。
   - 通信を足すときは payload を全部 `optional()` にし、送る前に相手がその channel を持つかを確かめる(`hasChannel`。この Mod の無い相手もいる)。
 - 起動時の状態の 1 行の形(`StatusLine`)は配布側の起動の検証との約束。変えるときは配布側の読み手(クライアントとサーバの起動のログを読む部品)と同時に変える(見本の文字列を両方の試験に置いてある)。jar の名前(`gomacraft_utility-<mod_version>.jar`)も約束(`check-build.sh jar` が固定する)。
+- 版の上げ方(持ち主の決定、2026-12-05 —— #177):
+  - 不具合の直しと小さな変更(使う人から見た機能が増えないもの —— 訳の直し・内部の作り替えなど)は、いちばん下(`0.7.x` の x)を上げる。
+  - 機能の追加(機能や設定の項目を足すもの)は、真ん中(`0.x.0` の x)を上げ、下を 0 に戻す。1.0 より前は、設定や約束(起動の 1 行の形・jar の名前・通信の口など)を変える変更も、真ん中を上げる。
+  - 1.0.0 は、正式版にするとき(いつにするかは持ち主が決める)。以後は、大きな機能の追加や仕様の変更で、いちばん上を上げる。
+  - 1 つの release に直しと機能の追加が混ざるなら、上の段を上げる。出した版は作り直さない(配布側が sha256 で固定する)。
 - release: `gradle.properties` の `mod_version` を上げた PR をマージしてから、main の commit に `v<mod_version>` の tag を付けて `git push origin refs/tags/v<mod_version>` で押す(`git push origin v<mod_version>` の形は、作業場のフックが恒久の枝への push として止める)。release の workflow が検査を回し、jar と sha256 を GitHub Release に置く(同じ tag の作り直しはしない —— 配布側が sha256 をピンする)。release の本文にも、上の「公開のリポジトリであること」の線が掛かる。
 
 ## fabric 版(`fabric/`)
@@ -77,4 +82,5 @@
   - 版の範囲(`Requirement`)は Fabric の書き方(`>=1.2 <2`)で、Fabric Loader の部品が読む(`ModLookup#matches`)。
   - event と通信の口は Fabric API。Fabric の payload は、もともと optional で、送る前に `canSend` で相手の受け口を確かめる(受け手を登録した channel だけが相手に名乗られる)。
 - CI は `.github/workflows/build-fabric.yml`(`fabric/` を触ったときだけ。組み立てと JUnit・配る jar・起動の自己検査)。起動の自己検査は Fabric API の gametest のサーバ(`runSelftestServer`)で、わざと壊した 3 つの機能が最初の 1 行で FAILED になることを見る(forge 版と同じ壊し方。何を確かめるかの正は `.github/scripts/check-fabric-build.sh`)。クライアントの mixin が当たったかは、forge 版と同じく配布側のクライアントの起動の検証が見る。
+- 版の上げ方は forge 版と同じ決まりで、forge 版とは別に数える。
 - release: `fabric/gradle.properties` の `mod_version` を上げた PR をマージしてから、main の commit に `fabric-v<mod_version>` の tag を付けて `git push origin refs/tags/fabric-v<mod_version>` で押す(`release-fabric.yml`。forge 版の `v*` の release とは別。公開は GitHub の Release だけ)。
