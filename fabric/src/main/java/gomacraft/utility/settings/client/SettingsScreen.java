@@ -102,8 +102,11 @@ public final class SettingsScreen extends Screen {
                 addRenderableWidget(choiceButton(choice, x, y));
                 y += HEIGHT + GAP;
             } else if (setting instanceof ClientSettings.Bool bool) {
-                addRenderableWidget(CycleButton.onOffBuilder((Boolean) values.get(bool))
-                        .create(x, y, WIDTH, HEIGHT, label(bool), (b, value) -> values.put(bool, value)));
+                CycleButton<Boolean> button = CycleButton.onOffBuilder((Boolean) values.get(bool))
+                        .create(x, y, WIDTH, HEIGHT, label(bool), (b, value) -> values.put(bool, value));
+                button.setTooltip(Tooltip.create(
+                        Component.translatableWithFallback(bool.translationKey() + ".tooltip", "")));
+                addRenderableWidget(button);
                 y += HEIGHT + GAP;
             }
             // 整数の項目は fabric 版の機能にまだ無い(足すときにここへ並べる)

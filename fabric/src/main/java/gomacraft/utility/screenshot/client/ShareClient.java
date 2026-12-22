@@ -47,7 +47,8 @@ import net.minecraft.util.Util;
 /**
  * クライアントの側: 撮ったときのチャット欄の行に「投稿」の文字を足し、押された 1 枚だけをサーバへ送る。
  *
- * <p>⚠ 同意は 1 枚ごとのクリック。押さなければ何も送らない。送れるのはこの起動の中で撮ったものだけ
+ * <p>⚠ 同意は 1 枚ごとのクリック。押さなければ何も送らない(本人が {@code auto_post} を入れている間は、撮った
+ * 1 枚をすぐに送る。送れなかったときは、同じ行のボタンで押し直せる)。送れるのはこの起動の中で撮ったものだけ
  * (押した文字は乱数の札を持ち、札 → ファイルの表は手元のメモリだけ。1 枚 1 回)。
  * 文字を出すのは、つないだサーバが受ける口を開いているときだけ(シングルや Mod の無いサーバでは出ない)。
  *
@@ -87,6 +88,8 @@ public final class ShareClient {
 
     /** 各自の手元の設定(普通に押したときの行き先・選ぶ画面を出す修飾キー)。撮った thread からも読む。 */
     private static volatile ShareSettings settings = ShareSettings.defaults();
+    /** 撮ったらすぐに投稿するか(各自の手元の設定)。撮った thread からも読む。 */
+    private static volatile boolean autoPost;
     /** つないだサーバが受けるか(主スレッドが tick ごとに書き、撮った thread が読む)。 */
     private static volatile boolean accepting;
 
@@ -98,8 +101,9 @@ public final class ShareClient {
         ClientSettings client = Settings.client();
         client.register(ShareSettings.DEFAULT_TARGET);
         client.register(ShareSettings.CHOOSER_MODIFIER);
+        client.register(ShareSettings.AUTO_POST);
         client.onChange(() -> Features.guard(ScreenshotFeatures.SHARE, () -> {
-            settings = ShareSettings.from(client);
+            read(client);
         }));
         // 返事の受け手。受け手を登録した channel だけがサーバに名乗られる(サーバの canSend がこれを見る)
         ClientPlayNetworking.registerGlobalReceiver(ScreenshotPayloads.Outcome.TYPE,
@@ -116,9 +120,14 @@ public final class ShareClient {
         Features.registry().onActiveChange(ScreenshotFeatures.SHARE, active -> {
             FLOW.reset();
             if (active) {
-                settings = ShareSettings.from(client);
+                read(client);
             }
         });
+    }
+
+    private static void read(ClientSettings client) {
+        settings = ShareSettings.from(client);
+        autoPost = client.get(ShareSettings.AUTO_POST);
     }
 
     /** つないだサーバが受けるか(専用サーバで、口を開いているときだけ)。 */
@@ -135,10 +144,13 @@ public final class ShareClient {
      * 包んだ受け手そのものの例外は飲まない(guard の外で呼ぶ)。
      */
     public static Consumer<Component> wrap(Consumer<Component> delegate) {
-        return message -> delegate.accept(Features.guard(ScreenshotFeatures.SHARE, () -> decorate(message), message));
+        // すぐに投稿するときに結び付ける、撮ったときの接続(書き終わるまでに替わることがある)
+        ClientPacketListener taken = Minecraft.getInstance().getConnection();
+        return message -> delegate.accept(
+                Features.guard(ScreenshotFeatures.SHARE, () -> decorate(message, taken), message));
     }
 
-    private static Component decorate(Component message) {
+    private static Component decorate(Component message, ClientPacketListener taken) {
         Optional<Path> file = savedFile(message);
         if (file.isEmpty() || !accepting) {
             return message;
@@ -146,6 +158,10 @@ public final class ShareClient {
         String token = HexFormat.of().toHexDigits(RANDOM.nextInt());
         synchronized (TOKENS) {
             TOKENS.put(token, file.get());
+        }
+        if (autoPost) {
+            Minecraft.getInstance().execute(() -> Features.guard(ScreenshotFeatures.SHARE,
+                    () -> post(token, settings.defaultTarget(), taken)));
         }
         return message.copy().append(" ").append(button(token));
     }
@@ -216,7 +232,7 @@ public final class ShareClient {
         };
     }
 
-    /** @param clicked 「投稿」を押したときの接続 */
+    /** @param clicked 「投稿」を押した(すぐに投稿するなら、撮った)ときの接続 */
     private static void post(String token, Target target, ClientPacketListener clicked) {
         Minecraft mc = Minecraft.getInstance();
         if (clicked != mc.getConnection()) {

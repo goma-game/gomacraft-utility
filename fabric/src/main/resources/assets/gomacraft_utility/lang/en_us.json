@@ -4,6 +4,8 @@
   "gomacraft_utility.settings.unavailable": "Unavailable: a required mod is missing or its version does not match.",
   "gomacraft_utility.settings.failed": "Broken and stopped.",
   "gomacraft_utility.settings.suspended": "(stopped)",
+  "gomacraft_utility.settings.screenshot_share.auto_post": "Post automatically",
+  "gomacraft_utility.settings.screenshot_share.auto_post.tooltip": "Posts each screenshot to the \"Post to\" channel as soon as you take it.",
   "gomacraft_utility.settings.screenshot_share.default_target": "Post to",
   "gomacraft_utility.settings.screenshot_share.default_target.tooltip": "Where \"Post to Discord\" sends a screenshot.",
   "gomacraft_utility.settings.screenshot_share.default_target.chat": "Chat",

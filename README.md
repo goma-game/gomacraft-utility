@@ -5,7 +5,7 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 ## 主な機能
 
 - **ストレージ・EMI 連携と検索（NeoForge 版）**: Applied Energistics 2・Refined Storage・Integrated Terminals・Ars Nouveau・Mekanism QIO・Occultism・Create Stock Keeper・RFTools Storage に対応した英語名検索、共有検索履歴、F キー検索・検索同期切替、EMI 上での在庫数表示や取り出し・クラフト・注文連携など。Nature's Compass / Explorer's Compass の検索拡張にも対応しています
-- **Discord 連携・チャット機能（NeoForge / Fabric 共通）**: スクリーンショットの Discord 投稿、チャット内の Discord 画像プレビュー・ゲーム内拡大表示、チャット内 URL（http / https）のリンク化
+- **Discord 連携・チャット機能（NeoForge / Fabric 共通）**: スクリーンショットの Discord 投稿（ボタンを押して投稿。設定で、撮影時に自動で投稿することもできます）、チャット内の Discord 画像プレビュー・ゲーム内拡大表示、チャット内 URL（http / https）のリンク化
 - **軽量化・不具合修正（NeoForge 版）**: AE2 ターミナルの並べ替え最適化、EMI / JEI 読み込みのキャッシュ最適化、Refined Storage のツールチップエラー修正、TTF フォント読み込み保護など
 
 ## Fabric 版（`fabric/`）
