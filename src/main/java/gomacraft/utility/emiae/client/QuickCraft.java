@@ -21,6 +21,7 @@ import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.mixin.emi_ae_quick_craft.CraftAmountScreenAccessor;
 import gomacraft.utility.search.client.SearchHistoryOverlay;
 import gomacraft.utility.settings.Settings;
+import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -174,7 +175,7 @@ public final class QuickCraft {
         if (craftable) {
             int amount = bulk ? stackSize(key) : unit(key);
             boolean autoStart = Settings.client().get(QuickCraftSettings.SKIP_CONFIRM);
-            pending = new Pending(key, amount, autoStart, System.currentTimeMillis() + PENDING_MS, null);
+            pending = new Pending(key, amount, autoStart, Util.getMillis() + PENDING_MS, null);
             menu.handleInteraction(entry.getSerial(), InventoryAction.AUTO_CRAFT);
             return true;
         }
@@ -218,7 +219,7 @@ public final class QuickCraft {
         if (p == null) {
             return;
         }
-        if (System.currentTimeMillis() > p.deadline()) {
+        if (Util.getMillis() > p.deadline()) {
             pending = null;
             return;
         }

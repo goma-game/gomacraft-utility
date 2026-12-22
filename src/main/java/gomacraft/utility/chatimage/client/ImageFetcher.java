@@ -123,7 +123,7 @@ final class ImageFetcher {
             }
             // ⚠ Content-Length を信じず、読んだ量を数える。頭の後の読み込みにも期限を置く(止まった読み込みは、
             // 期限で流れを閉じて起こす —— 頭の期限 REQUEST_TIMEOUT は中身の読み込みに効かない)
-            long deadline = System.currentTimeMillis() + READ_DEADLINE_MS;
+            long started = System.nanoTime();
             ScheduledFuture<?> watchdog = WATCHDOG.schedule(() -> {
                 try {
                     body.close();
@@ -139,12 +139,12 @@ final class ImageFetcher {
                     if (out.size() + n > MAX_BYTES) {
                         throw new FetchException(Failure.TOO_LARGE, "body over " + MAX_BYTES);
                     }
-                    if (System.currentTimeMillis() > deadline) {
+                    if (System.nanoTime() - started > READ_DEADLINE_MS * 1_000_000L) {
                         throw new FetchException(Failure.FAILED, "read timeout");
                     }
                     out.write(buffer, 0, n);
                 }
-                if (System.currentTimeMillis() > deadline) {
+                if (System.nanoTime() - started > READ_DEADLINE_MS * 1_000_000L) {
                     throw new FetchException(Failure.FAILED, "read timeout");
                 }
                 return out.toByteArray();

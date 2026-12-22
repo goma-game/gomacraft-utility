@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import gomacraft.utility.emiae.QueryGate;
 import gomacraft.utility.emiae.RemoteStockTiming;
+import net.minecraft.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,7 +90,7 @@ public final class ServerStock {
         if (!GATE.hasPending()) {
             return;
         }
-        GATE.takeDue(System.currentTimeMillis()).forEach((player, keys) -> {
+        GATE.takeDue(Util.getMillis()).forEach((player, keys) -> {
             if (!player.hasDisconnected() && player.connection.hasChannel(StockPayloads.Reply.TYPE)) {
                 PacketDistributor.sendToPlayer(player, answer(player, keys));
             }
@@ -115,7 +116,7 @@ public final class ServerStock {
                     || !player.connection.hasChannel(StockPayloads.Reply.TYPE)) {
                 return;
             }
-            List<AEKey> keys = GATE.offer(player, query.keys(), System.currentTimeMillis());
+            List<AEKey> keys = GATE.offer(player, query.keys(), Util.getMillis());
             if (keys != null) {
                 context.reply(answer(player, keys));
             }

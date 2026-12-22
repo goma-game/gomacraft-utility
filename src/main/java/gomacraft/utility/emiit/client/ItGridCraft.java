@@ -15,6 +15,7 @@ import gomacraft.utility.settings.Settings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -160,7 +161,7 @@ public final class ItGridCraft {
         pending = null;
         if (craft) {
             pending = new Pending(menu, menu.getSelectedTab(), menu.getSelectedChannel(), output.copy(),
-                    !Screen.hasShiftDown(), System.currentTimeMillis() + PENDING_MS);
+                    !Screen.hasShiftDown(), Util.getMillis() + PENDING_MS);
         }
         return true;
     }
@@ -180,7 +181,7 @@ public final class ItGridCraft {
             pending = null;
             return;
         }
-        if (System.currentTimeMillis() > p.deadline()) {
+        if (Util.getMillis() > p.deadline()) {
             pending = null;
             say(mc, "gomacraft_utility.ae_grid_craft.timeout", p.output());
             return;

@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 
 /**
  * 取りにいった画像の作り置き(少しだけ、古いものから捨てる)。主スレッドだけが触る。
@@ -87,7 +88,7 @@ final class ChatImageCache {
         String key = url.fetchUri().toString();
         Entry entry = ENTRIES.get(key);
         if (entry != null) {
-            if (entry.state == State.FAILED && System.currentTimeMillis() - entry.failedAt > RETRY_MS) {
+            if (entry.state == State.FAILED && Util.getMillis() - entry.failedAt > RETRY_MS) {
                 ENTRIES.remove(key);
             } else {
                 return entry;
@@ -146,7 +147,7 @@ final class ChatImageCache {
             } else {
                 entry.state = State.FAILED;
             }
-            entry.failedAt = System.currentTimeMillis();
+            entry.failedAt = Util.getMillis();
             return;
         }
         DynamicTexture texture;
@@ -174,7 +175,7 @@ final class ChatImageCache {
 
     private static void fail(Entry entry) {
         entry.state = State.FAILED;
-        entry.failedAt = System.currentTimeMillis();
+        entry.failedAt = Util.getMillis();
     }
 
     /** 古いものから捨てる。読み込み中のものは後回しにし、それしか残らなければ取り消して捨てる。 */

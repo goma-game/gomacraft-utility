@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import net.minecraft.Util;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -173,7 +174,7 @@ public final class NetworkListServer<N> {
     public void handle(ServerPlayer player, NetworkListChannel.Query query, Function<ServerPlayer, List<N>> networks,
             Function<N, List<NetworkListChannel.Entry>> contents) {
         try {
-            long now = System.currentTimeMillis();
+            long now = Util.getMillis();
             if (!allow(player, now)) {
                 return;
             }
@@ -207,7 +208,7 @@ public final class NetworkListServer<N> {
                             server.execute(() -> send(player, payloads));
                         }
                     } catch (RuntimeException e) {
-                        handleFailures.failed(e, System.currentTimeMillis());
+                        handleFailures.failed(e, Util.getMillis());
                     }
                 });
                 submitted = true;
@@ -218,7 +219,7 @@ public final class NetworkListServer<N> {
                 }
             }
         } catch (RuntimeException e) {
-            handleFailures.failed(e, System.currentTimeMillis());
+            handleFailures.failed(e, Util.getMillis());
         }
     }
 
@@ -311,7 +312,7 @@ public final class NetworkListServer<N> {
                 PacketDistributor.sendToPlayer(player, payload);
             }
         } catch (RuntimeException e) {
-            sendFailures.failed(e, System.currentTimeMillis());
+            sendFailures.failed(e, Util.getMillis());
         }
     }
 

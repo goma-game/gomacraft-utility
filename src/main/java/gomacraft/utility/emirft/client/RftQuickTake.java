@@ -16,6 +16,7 @@ import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerContainer;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerTileEntity;
 import mcjty.rftoolsstorage.modules.scanner.network.PacketRequestItem;
 import mcjty.rftoolsstorage.setup.RFToolsStorageMessages;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -93,7 +94,7 @@ public final class RftQuickTake {
         if (key == null) {
             return false;
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         if (!queryable(mc) || RftRemoteStock.unreachable()) {
             // 在庫を問えない(在庫数・問いの口の機能を切ってある・サーバにこの Mod が無い・サーバがスキャナーに届かないと
             // 答えた): 在るかを分けられないので、取り出しだけを頼む(無ければサーバは何もしない)。出口の欄は先に見る
