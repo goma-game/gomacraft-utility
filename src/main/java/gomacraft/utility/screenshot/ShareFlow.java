@@ -54,6 +54,8 @@ public final class ShareFlow {
     private Post current;
     /** 送り終えて返事を待っている送り → 札。 */
     private final Map<Integer, String> awaiting = new LinkedHashMap<>();
+    /** この接続で最後に受け取られた時刻(単調な時計のミリ秒)。まだ無ければ null。 */
+    private Long acceptedAt;
 
     /** 今の接続に合わせる。前と違う接続(無いときは null)なら、途中のものを捨てる。 */
     private void sync(Object now) {
@@ -68,6 +70,22 @@ public final class ShareFlow {
         connection = null;
         current = null;
         awaiting.clear();
+        acceptedAt = null;
+    }
+
+    /** サーバが 1 枚を受け取った。 */
+    public void accepted(long millis) {
+        acceptedAt = millis;
+    }
+
+    /**
+     * 撮ったものを自動で始めてよいか。前の 1 枚の途中・返事の待ち・受け取られてから決まりの間隔の内は始めない
+     * (サーバが断ると分かっている画像を流さない)。手で押したときは見ない(サーバが決める)。
+     */
+    public boolean readyForAuto(Object now, long millis) {
+        sync(now);
+        return current == null && awaiting.isEmpty()
+                && (acceptedAt == null || millis - acceptedAt >= ScreenshotRules.COOLDOWN_MILLIS);
     }
 
     /** 1 枚を始める。途中の 1 枚が在るか、同じ札の返事を待っていれば空。 */

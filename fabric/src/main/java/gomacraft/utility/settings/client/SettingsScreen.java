@@ -130,6 +130,15 @@ public final class SettingsScreen extends Screen {
         return Component.translatableWithFallback(setting.translationKey(), setting.key());
     }
 
+    /**
+     * ⚠ ホイールを部品へ渡さない。26.x の {@code CycleButton} は、押さなくてもホイールだけで値が替わる(画面を送る
+     * つもりで回すと、すぐに投稿する設定などが知らないうちに入る)。この画面に送るものは無い。
+     */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return true;
+    }
+
     // ---- 書く(forge 版の SettingsScreen の commit と同じ形)----
 
     @Override
