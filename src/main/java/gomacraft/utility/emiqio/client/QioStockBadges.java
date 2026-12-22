@@ -25,6 +25,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import mekanism.common.inventory.container.QIOItemViewerContainer;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -123,7 +124,7 @@ public final class QioStockBadges {
         if (space.pageSize <= 0 || space.getType() == SidebarType.CHESS) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         QIOItemViewerContainer menu = openMenu();
         boolean remote = false;
         if (menu == null) {
@@ -252,7 +253,7 @@ public final class QioStockBadges {
         }
         remoteDrawn = false;
         if (Features.registry().isOn(EmiQioFeatures.STOCK_QUERY)) {
-            QioRemoteStock.flush(System.currentTimeMillis());
+            QioRemoteStock.flush(Util.getMillis());
         }
     }
 

@@ -23,6 +23,7 @@ import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -116,7 +117,7 @@ public final class OccStockBadges {
         if (space.pageSize <= 0 || space.getType() == SidebarType.CHESS) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         StorageControllerContainerBase menu = openMenu();
         boolean remote = false;
         if (menu == null) {
@@ -246,7 +247,7 @@ public final class OccStockBadges {
         }
         remoteDrawn = false;
         if (Features.registry().isOn(EmiOccFeatures.STOCK_QUERY)) {
-            OccRemoteStock.flush(System.currentTimeMillis());
+            OccRemoteStock.flush(Util.getMillis());
         }
     }
 

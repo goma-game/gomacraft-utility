@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerContainer;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -84,7 +85,7 @@ public final class RftStockBadges {
         }
         drawn = false;
         if (Features.registry().isOn(EmiRftFeatures.STOCK_QUERY)) {
-            RftRemoteStock.flush(System.currentTimeMillis());
+            RftRemoteStock.flush(Util.getMillis());
         }
     }
 
@@ -118,7 +119,7 @@ public final class RftStockBadges {
             return;
         }
         boolean askedAny = !closed;
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         GuiGraphics graphics = context.raw();

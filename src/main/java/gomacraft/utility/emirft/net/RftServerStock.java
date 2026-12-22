@@ -36,6 +36,7 @@ import net.neoforged.fml.ModList;
 import mcjty.rftoolsstorage.modules.scanner.StorageScannerConfiguration;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerContainer;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerTileEntity;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -125,7 +126,7 @@ public final class RftServerStock {
         if (!GATE.hasPending()) {
             return;
         }
-        GATE.takeDue(System.currentTimeMillis()).forEach((player, keys) -> {
+        GATE.takeDue(Util.getMillis()).forEach((player, keys) -> {
             if (!player.hasDisconnected() && player.connection.hasChannel(RftStockPayloads.Reply.TYPE)) {
                 PacketDistributor.sendToPlayer(player, answer(player, keys));
             }
@@ -138,7 +139,7 @@ public final class RftServerStock {
                     || !player.connection.hasChannel(RftStockPayloads.Reply.TYPE)) {
                 return;
             }
-            List<RftStockPayloads.Key> keys = GATE.offer(player, query.keys(), System.currentTimeMillis());
+            List<RftStockPayloads.Key> keys = GATE.offer(player, query.keys(), Util.getMillis());
             if (keys != null) {
                 context.reply(answer(player, keys));
             }
@@ -155,7 +156,7 @@ public final class RftServerStock {
         if (scanners.isEmpty()) {
             return RftStockPayloads.Reply.unreachable();
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         List<Table> tables = new ArrayList<>(scanners.size());
         List<Set<BlockPos>> allowed = new ArrayList<>(scanners.size());
         for (StorageScannerTileEntity scanner : scanners) {
@@ -274,7 +275,7 @@ public final class RftServerStock {
      * 品は、作れるものの判定に入ることがある —— 数の札は人ごとに見る)。
      */
     static List<NetworkListChannel.Entry> contents(StorageScannerTileEntity scanner) {
-        Table table = table(scanner, System.currentTimeMillis());
+        Table table = table(scanner, Util.getMillis());
         Map<RftStockPayloads.Key, Long> total = new HashMap<>();
         for (Map<RftStockPayloads.Key, Long> inventory : table.byInventory.values()) {
             inventory.forEach((key, n) -> total.merge(key, n, Long::sum));

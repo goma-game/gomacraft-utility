@@ -1,5 +1,6 @@
 package gomacraft.utility.gridcraft.client;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -50,7 +51,7 @@ public final class ResultClickCraft {
     /** 枠を詰めた後に呼ぶ。出来上がりの欄に {@code output} が出たら作る。 */
     public void start(AbstractContainerMenu menu, Slot result, ItemStack output) {
         pending = new Pending(menu, result, output.copy(), stackRequested() ? Step.CRAFT_STACK : Step.CRAFT_ONE,
-                System.currentTimeMillis() + PENDING_MS);
+                Util.getMillis() + PENDING_MS);
     }
 
     /** 作った 1 回分を持ち物へ移している途中なら、知らせて true(その間の操作は断る)。 */
@@ -58,7 +59,7 @@ public final class ResultClickCraft {
         Pending p = pending;
         Minecraft mc = Minecraft.getInstance();
         if (p == null || p.step() != Step.MOVE_TO_INVENTORY || mc.player == null
-                || mc.player.containerMenu != p.menu() || System.currentTimeMillis() > p.deadline()) {
+                || mc.player.containerMenu != p.menu() || Util.getMillis() > p.deadline()) {
             return false;
         }
         GridCraftSupport.say("gomacraft_utility.ae_grid_craft.moving", p.output());
@@ -89,7 +90,7 @@ public final class ResultClickCraft {
             pending = null;
             return;
         }
-        if (System.currentTimeMillis() > p.deadline()) {
+        if (Util.getMillis() > p.deadline()) {
             pending = null;
             GridCraftSupport.say(p.step() == Step.MOVE_TO_INVENTORY ? "gomacraft_utility.ae_grid_craft.left_on_cursor"
                     : "gomacraft_utility.ae_grid_craft.timeout", p.output());
@@ -125,7 +126,7 @@ public final class ResultClickCraft {
         }
         mc.gameMode.handleInventoryMouseClick(p.menu().containerId, p.result().index, 0, ClickType.PICKUP, mc.player);
         pending = new Pending(p.menu(), p.result(), made.copy(), Step.MOVE_TO_INVENTORY,
-                System.currentTimeMillis() + PENDING_MS);
+                Util.getMillis() + PENDING_MS);
     }
 
     private static boolean refuse(AbstractContainerMenu menu, ItemStack output, Step step) {

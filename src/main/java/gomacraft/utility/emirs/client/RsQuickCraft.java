@@ -22,6 +22,7 @@ import gomacraft.utility.search.client.SearchHistoryOverlay;
 import gomacraft.utility.settings.Settings;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -147,7 +148,7 @@ public final class RsQuickCraft {
             long amount = bulk ? stackSize(key) : unit(key);
             if (Settings.client().get(RsQuickCraftSettings.SKIP_CONFIRM)) {
                 UUID id = UUID.randomUUID();
-                pending = new Pending(id, key, amount, System.currentTimeMillis() + PENDING_MS);
+                pending = new Pending(id, key, amount, Util.getMillis() + PENDING_MS);
                 C2SPackets.sendAutocraftingRequest(id, key, amount, false);
             } else {
                 openPreview(key, amount);
@@ -175,7 +176,7 @@ public final class RsQuickCraft {
             return;
         }
         pending = null;
-        if (!success && System.currentTimeMillis() <= p.deadline()) {
+        if (!success && Util.getMillis() <= p.deadline()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null && mc.player.containerMenu instanceof AbstractGridContainerMenu) {
                 openPreview(p.key(), p.amount());

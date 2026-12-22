@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -114,7 +115,7 @@ public final class StockBadges {
         }
         remoteDrawn = false;
         if (Features.registry().isOn(EmiAeFeatures.STOCK_QUERY)) {
-            RemoteStock.flush(System.currentTimeMillis());
+            RemoteStock.flush(Util.getMillis());
         }
     }
 
@@ -131,7 +132,7 @@ public final class StockBadges {
         if (space.pageSize <= 0 || space.getType() == SidebarType.CHESS) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         Function<AEKey, StockIndex.Stock> lookup;
         boolean remote = false;
         if (refresh(now)) {

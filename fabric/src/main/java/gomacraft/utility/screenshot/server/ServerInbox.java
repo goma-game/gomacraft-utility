@@ -50,7 +50,7 @@ public final class ServerInbox {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 20 == 0) {
                 Features.guard(ScreenshotFeatures.INBOX, () -> {
-                    for (InboxState.Dropped d : STATE.prune(System.currentTimeMillis())) {
+                    for (InboxState.Dropped d : STATE.prune(Util.getMillis())) {
                         ServerPlayer player = server.getPlayerList().getPlayer(d.player());
                         if (player != null) {
                             reply(player, d.upload(), Result.BROKEN);
@@ -92,7 +92,7 @@ public final class ServerInbox {
             }
         }
         InboxState.Step step = STATE.accept(player.getUUID(), chunk.upload(), chunk.total(), chunk.index(),
-                chunk.target(), chunk.data(), System.currentTimeMillis(), spoolFull);
+                chunk.target(), chunk.data(), Util.getMillis(), spoolFull);
         if (step.result() != null) {
             reply(player, chunk.upload(), step.result());
         }
