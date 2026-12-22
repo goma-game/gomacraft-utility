@@ -98,6 +98,9 @@ public record MapLinks(String base, Map<String, String> maps) {
             throw new IllegalArgumentException(FILE_NAME + " に url が無い");
         }
         maps.values().removeIf(String::isEmpty);
+        if (maps.isEmpty()) {
+            throw new IllegalArgumentException(FILE_NAME + " の [maps] に地図が 1 つも無い(リンクが付かない)");
+        }
         return of(base, maps);
     }
 
