@@ -52,13 +52,13 @@ class SpoolTest {
     @Test
     void isFullAtTheFileLimit() throws IOException {
         Path dir = Spool.dir(game);
-        assertFalse(Spool.full(dir));
+        assertFalse(Spool.full(dir, 1));
         for (int i = 0; i < ScreenshotRules.SPOOL_MAX_FILES; i++) {
-            assertFalse(Spool.full(dir));
+            assertFalse(Spool.full(dir, 1));
             Spool.write(dir, InboxStateTest.png(10), ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT,
                     "p", UUID.randomUUID(), Instant.now(), i);
         }
-        assertTrue(Spool.full(dir));
+        assertTrue(Spool.full(dir, 1));
     }
 
     @Test
@@ -70,7 +70,7 @@ class SpoolTest {
         for (int i = 0; i < ScreenshotRules.SPOOL_MAX_FILES - 1; i++) {
             Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "p", player, now, i);
         }
-        assertFalse(Spool.full(dir));
+        assertFalse(Spool.full(dir, 1));
         CountDownLatch start = new CountDownLatch(1);
         try (var workers = Executors.newFixedThreadPool(2)) {
             var first = workers.submit(() -> tryWrite(dir, image, player, now, 100, start));

@@ -28,9 +28,14 @@ public final class Spool {
         return gameDir.resolve("gomacraft_utility").resolve("screenshots");
     }
 
-    /** 上限に達しているか(数と大きさ。途中の一時ファイルも数える)。置き場が無ければ空。 */
-    public static boolean full(Path dir) throws IOException {
-        return !hasRoom(dir, 1);
+    /**
+     * もう 1 枚({@code imageBytes})が上限に入らないか(数と大きさ。途中の一時ファイルも数える)。置き場が無ければ空。
+     *
+     * <p>⚠ 受け始めに渡す大きさは送る側の申告なので、断るためだけに使う。書いてよいかは {@link #write} が実際の
+     * 大きさで見る。
+     */
+    public static boolean full(Path dir, long imageBytes) throws IOException {
+        return !hasRoom(dir, Math.max(1, imageBytes));
     }
 
     private static boolean hasRoom(Path dir, long imageBytes) throws IOException {

@@ -59,8 +59,9 @@ public final class ServerInbox {
                 });
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Features.guard(ScreenshotFeatures.INBOX,
-                () -> STATE.forget(handler.getPlayer().getUUID())));
+        // ⚠ 切断の知らせは通信の thread から来うる。STATE は主スレッドだけが触る
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> Features.guard(
+                ScreenshotFeatures.INBOX, () -> STATE.forget(handler.getPlayer().getUUID()))));
     }
 
     static Path spool() {
@@ -83,7 +84,7 @@ public final class ServerInbox {
         boolean spoolFull = false;
         if (chunk.index() == 0) {
             try {
-                spoolFull = Spool.full(spool());
+                spoolFull = Spool.full(spool(), chunk.total());
             } catch (Exception e) {
                 LOGGER.warn("gomacraft_utility: スクショの置き場を読めない: {}", FeatureRegistry.describe(e));
                 reply(player, chunk.upload(), Result.ERROR);

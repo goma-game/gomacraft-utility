@@ -82,7 +82,7 @@ public final class ServerInbox {
         boolean spoolFull = false;
         if (chunk.index() == 0) {
             try {
-                spoolFull = Spool.full(spool());
+                spoolFull = Spool.full(spool(), chunk.total());
             } catch (Exception e) {
                 LOGGER.warn("gomacraft_utility: スクショの置き場を読めない: {}", FeatureRegistry.describe(e));
                 reply(player, chunk.upload(), Result.ERROR);

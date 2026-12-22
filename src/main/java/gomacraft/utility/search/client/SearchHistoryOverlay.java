@@ -329,8 +329,11 @@ public final class SearchHistoryOverlay {
         if (store == null) {
             return;
         }
-        if (store.record(player(), text, Settings.client().get(SearchHistorySettings.KEEP)) || unsaved) {
+        if (store.record(player(), text, Settings.client().get(SearchHistorySettings.KEEP))) {
             save();
+        } else if (unsaved && !text.isBlank()) {
+            // 変わっていないが、前に書けなかった分が残っている。検索していないのに機能を止めないよう、失敗を数えない
+            retrySave();
         }
     }
 
@@ -351,6 +354,18 @@ public final class SearchHistoryOverlay {
             }
             LOGGER.warn("gomacraft_utility: 検索語の履歴を書けない(続けて {} 回目。次に語を記すときに書き直す): {}",
                     writeFailures, FeatureRegistry.describe(e));
+        }
+    }
+
+    /** 書けなかった分だけの書き直し。失敗は警告だけにし、{@link #writeFailures} に数えない。 */
+    private void retrySave() {
+        try {
+            store.save(file);
+            unsaved = false;
+            writeFailures = 0;
+        } catch (Exception e) {
+            LOGGER.warn("gomacraft_utility: 検索語の履歴を書き直せない(次に語を記すときに、また書き直す): {}",
+                    FeatureRegistry.describe(e));
         }
     }
 
