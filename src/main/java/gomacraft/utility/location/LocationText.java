@@ -25,15 +25,12 @@ public final class LocationText {
 
     /**
      * 送る発言に JourneyMap の共有の文が在れば、後ろに座標の値と地図のリンクを足す。{@code […]} は残す(受け手の
-     * JourneyMap がウェイポイントとして読む)。次のときは同じ文を返す: 共有の文が無い・その次元の地図が無い・もう
-     * リンクが在る・座標の値も入らない長さ。
+     * JourneyMap がウェイポイントとして読む)。その次元の地図が無ければ、座標の値だけを足す。次のときは同じ文を返す:
+     * 共有の文が無い・もう座標の値が在る(送った文を写して送り直したとき)・座標の値も入らない長さ。
      *
      * @param dimension 今いる次元(文に dim が無いときに使う)
      */
     public static String append(String message, MapLinks links, String dimension) {
-        if (links.maps().isEmpty() || message.contains(links.base() + "#")) {
-            return message;
-        }
         Matcher shared = SHARED.matcher(message);
         if (!shared.find()) {
             return message;
@@ -41,8 +38,11 @@ public final class LocationText {
         int x = Integer.parseInt(shared.group(1));
         int y = Integer.parseInt(shared.group(2));
         int z = Integer.parseInt(shared.group(3));
-        String link = links.link(shared.group(4) == null ? dimension : shared.group(4), x, y, z);
-        return link == null ? message : fit(message, " " + x + " " + y + " " + z, link);
+        String place = " " + x + " " + y + " " + z;
+        if (message.contains(place)) {
+            return message;
+        }
+        return fit(message, place, links.link(shared.group(4) == null ? dimension : shared.group(4), x, y, z));
     }
 
     /**
