@@ -48,5 +48,12 @@
   "gomacraft_utility.chat_image.too_large": "This image is too large to show.",
   "gomacraft_utility.chat_image.failed": "Could not load the image.",
   "gomacraft_utility.chat_image.open_browser": "Open in browser",
-  "gomacraft_utility.chat_image.close": "Close"
+  "gomacraft_utility.chat_image.close": "Close",
+  "key.gomacraft_utility.share_location": "Put your coordinates in chat",
+  "gomacraft_utility.feature.location_share": "Location sharing",
+  "gomacraft_utility.feature.location_share.tooltip": "Adds copy-friendly coordinates and a map link when you share a JourneyMap location in chat. To share where you are, assign a key in Controls.",
+  "gomacraft_utility.location.overworld": "Overworld",
+  "gomacraft_utility.location.the_nether": "Nether",
+  "gomacraft_utility.location.the_end": "End",
+  "key.category.gomacraft_utility.main": "gomacraft utility"
 }

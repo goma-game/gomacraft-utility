@@ -117,6 +117,8 @@ public final class Features {
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
+        // 座標の共有に、写しやすい値と Web の地図のリンクを足す(#183)
+        features.addAll(gomacraft.utility.location.LocationFeatures.all());
         if (selftest) {
             for (String id : SELFTEST_FEATURES) {
                 features.add(() -> id);
