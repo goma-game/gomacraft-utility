@@ -16,6 +16,9 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,28 +52,64 @@ class SpoolTest {
     @Test
     void isFullAtTheFileLimit() throws IOException {
         Path dir = Spool.dir(game);
-        assertFalse(Spool.full(dir));
+        assertFalse(Spool.full(dir, 1));
         for (int i = 0; i < ScreenshotRules.SPOOL_MAX_FILES; i++) {
-            assertFalse(Spool.full(dir));
+            assertFalse(Spool.full(dir, 1));
             Spool.write(dir, InboxStateTest.png(10), ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT,
                     "p", UUID.randomUUID(), Instant.now(), i);
         }
-        assertTrue(Spool.full(dir));
+        assertTrue(Spool.full(dir, 1));
     }
 
     @Test
-    void cleansTempFileWhenMoveFails() throws IOException {
+    void admissionBeforeTheWritesDoesNotAllowBothToUseTheLastSlot() throws Exception {
+        Path dir = Spool.dir(game);
+        byte[] image = InboxStateTest.png(10);
+        UUID player = UUID.randomUUID();
+        Instant now = Instant.EPOCH;
+        for (int i = 0; i < ScreenshotRules.SPOOL_MAX_FILES - 1; i++) {
+            Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "p", player, now, i);
+        }
+        assertFalse(Spool.full(dir, 1));
+        CountDownLatch start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> tryWrite(dir, image, player, now, 100, start));
+            var second = workers.submit(() -> tryWrite(dir, image, player, now, 101, start));
+            start.countDown();
+            assertTrue(first.get(5, TimeUnit.SECONDS) ^ second.get(5, TimeUnit.SECONDS),
+                    "空きが 1 件のときは片方だけを保存");
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            assertEquals(ScreenshotRules.SPOOL_MAX_FILES,
+                    files.filter(file -> file.getFileName().toString().endsWith(".png")).count());
+        }
+    }
+
+    private static boolean tryWrite(Path dir, byte[] image, UUID player, Instant now, int random, CountDownLatch start)
+            throws Exception {
+        start.await();
+        try {
+            Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "p", player, now, random);
+            return true;
+        } catch (Spool.FullException full) {
+            return false;
+        }
+    }
+
+    @Test
+    void aMetaWriteFailureRemovesTheJustWrittenImage() throws IOException {
         Path dir = Spool.dir(game);
         Files.createDirectories(dir);
         byte[] image = InboxStateTest.png(100);
         UUID id = UUID.fromString("0123abcd-0000-0000-0000-000000000000");
         Instant now = Instant.parse("2026-11-22T01:02:03Z");
         String stem = ScreenshotRules.stem(now, id, 1);
-        // 移動先に同名ディレクトリを置いて move を失敗させる
-        Files.createDirectory(dir.resolve(stem + ".png"));
-
+        // メタの一時ファイルと同じ名前のディレクトリで、画像の設置後の書き込みを失敗させる。
+        Files.createDirectory(dir.resolve("." + stem + ".json.tmp"));
         assertThrows(IOException.class, () -> Spool.write(
                 dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.BOTH, "p", id, now, 1));
-        assertFalse(Files.exists(dir.resolve("." + stem + ".png.tmp")), "失敗時に .tmp を残さない");
+        assertFalse(Files.exists(dir.resolve(stem + ".png")), "メタが失敗したときは画像を残さない");
+        assertFalse(Files.exists(dir.resolve(stem + ".json")));
+        assertFalse(Files.exists(dir.resolve("." + stem + ".png.tmp")));
     }
 }

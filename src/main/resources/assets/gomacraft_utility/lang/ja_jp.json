@@ -246,7 +246,7 @@
   "gomacraft_utility.screenshot.unavailable": "このサーバーはスクリーンショット投稿に対応していません。",
   "gomacraft_utility.screenshot.unreadable": "スクリーンショットを読み込めないか、サイズが大きすぎて送信できません。",
   "gomacraft_utility.screenshot.sending": "スクリーンショットを送信しています…",
-  "gomacraft_utility.screenshot.result.accepted": "サーバーがスクリーンショットを受け取りました。まもなく Discord に投稿されます。",
+  "gomacraft_utility.screenshot.result.accepted": "サーバーがスクリーンショットを受け取りました。Discord への投稿を待っています。",
   "gomacraft_utility.screenshot.result.off": "このサーバーではスクリーンショット投稿が無効になっています。",
   "gomacraft_utility.screenshot.result.busy": "サーバーが別のスクリーンショットを処理中です。少し待ってからもう一度お試しください。",
   "gomacraft_utility.screenshot.result.cooldown": "少し待ってから次のスクリーンショットを投稿してください。",

@@ -109,6 +109,8 @@ public final class SearchHistoryOverlay {
     // ファイルは 1 つ(ウィンドウがいくつあっても同じ帳を読み書きする)
     private static SearchHistoryStore store;
     private static Path file;
+    /** 書けなかった変更が手元に残っているか(次に語を記したとき、中身が同じでも書き直す)。 */
+    private static boolean unsaved;
 
     private final String feature;
     private final String scope;
@@ -225,6 +227,7 @@ public final class SearchHistoryOverlay {
         try {
             store.save(file);
         } catch (Exception e) {
+            unsaved = true;
             LOGGER.warn("gomacraft_utility: 検索語の履歴を書けない(帳を分けた分は次に記すときに書く): {}",
                     FeatureRegistry.describe(e));
         }
@@ -326,27 +329,43 @@ public final class SearchHistoryOverlay {
         if (store == null) {
             return;
         }
-        store.setMaxRecent(Settings.client().get(SearchHistorySettings.KEEP));
-        if (store.record(player(), text)) {
+        if (store.record(player(), text, Settings.client().get(SearchHistorySettings.KEEP))) {
             save();
+        } else if (unsaved && !text.isBlank()) {
+            // 変わっていないが、前に書けなかった分が残っている。検索していないのに機能を止めないよう、失敗を数えない
+            retrySave();
         }
     }
 
     /**
      * 書く。一時の失敗(ほかの道具がファイルを掴んでいる、など)は、続けて {@link #MAX_WRITE_FAILURES} 回までは警告だけに
-     * して次の変化で書き直す(履歴は手元の覚えにあるので失わない)。続けて越えたら、呼んだ機能を FAILED にする。
+     * して次に語を記すときに書き直す(履歴は手元の覚えにあるので失わない)。続けて越えたら、呼んだ機能を FAILED にする。
      */
     private void save() {
         try {
             store.save(file);
+            unsaved = false;
             writeFailures = 0;
         } catch (Exception e) {
+            unsaved = true;
             writeFailures++;
             if (writeFailures >= MAX_WRITE_FAILURES) {
                 throw new IllegalStateException("search history unwritable: " + FeatureRegistry.describe(e), e);
             }
-            LOGGER.warn("gomacraft_utility: 検索語の履歴を書けない(続けて {} 回目。次の変化で書き直す): {}",
+            LOGGER.warn("gomacraft_utility: 検索語の履歴を書けない(続けて {} 回目。次に語を記すときに書き直す): {}",
                     writeFailures, FeatureRegistry.describe(e));
+        }
+    }
+
+    /** 書けなかった分だけの書き直し。失敗は警告だけにし、{@link #writeFailures} に数えない。 */
+    private void retrySave() {
+        try {
+            store.save(file);
+            unsaved = false;
+            writeFailures = 0;
+        } catch (Exception e) {
+            LOGGER.warn("gomacraft_utility: 検索語の履歴を書き直せない(次に語を記すときに、また書き直す): {}",
+                    FeatureRegistry.describe(e));
         }
     }
 

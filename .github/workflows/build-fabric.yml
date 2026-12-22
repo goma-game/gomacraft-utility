@@ -12,6 +12,7 @@ on:
       - '.github/workflows/build-fabric.yml'
       - '.github/workflows/release-fabric.yml'
       - '.github/scripts/check-fabric-build.sh'
+      - '.github/scripts/check-selftest.sh'
   push:
     branches: [main]
     paths:
@@ -21,6 +22,7 @@ on:
       - '.github/workflows/build-fabric.yml'
       - '.github/workflows/release-fabric.yml'
       - '.github/scripts/check-fabric-build.sh'
+      - '.github/scripts/check-selftest.sh'
 
 permissions:
   contents: read
