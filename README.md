@@ -5,13 +5,13 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 ## 主な機能
 
 - **ストレージ・EMI 連携と検索（NeoForge 版）**: Applied Energistics 2・Refined Storage・Integrated Terminals・Ars Nouveau・Mekanism QIO・Occultism・Create Stock Keeper・RFTools Storage に対応した英語名検索、共有検索履歴、F キー検索・検索同期切替、EMI 上での在庫数表示や取り出し・クラフト・注文連携など。Nature's Compass / Explorer's Compass の検索拡張にも対応しています
-- **Discord 連携・チャット機能（NeoForge / Fabric 共通）**: スクリーンショットの Discord 投稿（ボタンを押して投稿。設定で、撮影時に自動で投稿することもできます）、チャット内の Discord 画像プレビュー・ゲーム内拡大表示、チャット内 URL（http / https）のリンク化
-- **座標の共有（NeoForge / Fabric 共通）**: JourneyMap の座標をチャットで共有すると、コピーしやすい座標と、Web の地図（BlueMap）があればそのリンクを付けます。今いる場所を共有するキーもあります（既定では割り当てなし）。ネザーと他のディメンションをまたいで共有したときは、JourneyMap の座標が今いるディメンションの値に換算されるため、何も付けません。地図の URL は、サーバー側の設定（`map_links` 機能と `config/gomacraft_utility-map_links.toml`）で指定します
+- **Discord 連携・チャット機能（NeoForge / Fabric 共通）**: スクリーンショットの Discord 投稿（チャット上のボタンから手動投稿、または設定による撮影時の自動投稿）、チャット内の Discord 画像プレビュー・ゲーム内拡大表示、URL（http / https）のリンク化
+- **座標共有（NeoForge / Fabric 共通）**: JourneyMap で座標をチャット共有した際に、コピーしやすい形式の座標と Web マップ（BlueMap）のリンクを自動で付与します。操作設定からキーを割り当てれば、現在地の座標をチャット欄へ入力することも可能です（マップリンクの URL はサーバー側の `config/gomacraft_utility-map_links.toml` で設定します）。
 - **軽量化・不具合修正（NeoForge 版）**: AE2 ターミナルの並べ替え最適化、EMI / JEI 読み込みのキャッシュ最適化、Refined Storage のツールチップエラー修正、TTF フォント読み込み保護など
 
 ## Fabric 版（`fabric/`）
 
-バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標の共有）のみを移植した版です。
+バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。
 
 - 配布ファイルは `gomacraft_utility-fabric-<バージョン>.jar` として GitHub Release に公開します（NeoForge 版の `gomacraft_utility-<バージョン>.jar` とは別タグで管理します）。
 
