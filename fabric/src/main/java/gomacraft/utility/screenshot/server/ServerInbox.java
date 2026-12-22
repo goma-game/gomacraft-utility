@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -105,6 +106,8 @@ public final class ServerInbox {
         // 名前と誰かは接続から決める(payload の中の値は使わない)
         String name = player.getGameProfile().name();
         UUID id = player.getUUID();
+        // 送ってきた接続。プレイヤーの実体は復活でも替わるので、接続の受け手で見分ける
+        ServerGamePacketListenerImpl origin = player.connection;
         Util.ioPool().execute(() -> {
             Result result;
             Optional<Result> bad = ScreenshotRules.check(image);
@@ -115,6 +118,8 @@ public final class ServerInbox {
                     ScreenshotRules.Format format = ScreenshotRules.sniff(image).orElseThrow();
                     Spool.write(spool(), image, format, target, name, id, Instant.now(), RANDOM.nextInt());
                     result = Result.ACCEPTED;
+                } catch (Spool.FullException e) {
+                    result = Result.SPOOL_FULL;
                 } catch (Exception e) {
                     LOGGER.warn("gomacraft_utility: スクショを書けない: {}", FeatureRegistry.describe(e));
                     result = Result.ERROR;
@@ -127,7 +132,8 @@ public final class ServerInbox {
                     LOGGER.info(QUEUED_LINE);
                 }
                 ServerPlayer still = server.getPlayerList().getPlayer(id);
-                if (still != null) {
+                // 書いている間に入り直した人の新しい接続へは、前の接続の結果を返さない
+                if (still != null && still.connection == origin) {
                     reply(still, upload, outcome);
                 }
             });
