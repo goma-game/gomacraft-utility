@@ -370,5 +370,12 @@
   "gomacraft_utility.feature.rft_search_sync_toggle": "RFTools Storage",
   "gomacraft_utility.feature.rft_search_sync_toggle.tooltip": "Double-click the search box to temporarily mirror queries to EMI. A blue outline shows while active.",
   "gomacraft_utility.feature.rft_search_history": "RFTools Storage",
-  "gomacraft_utility.feature.rft_search_history.tooltip": "Shows search history shared with EMI next to the Storage Scanner search box."
+  "gomacraft_utility.feature.rft_search_history.tooltip": "Shows search history shared with EMI next to the Storage Scanner search box.",
+  "key.gomacraft_utility.share_location": "Put your coordinates in chat",
+  "gomacraft_utility.feature.location_share": "Location sharing",
+  "gomacraft_utility.feature.location_share.tooltip": "Adds copy-friendly coordinates, and a map link if there is a map, when you share a JourneyMap location in chat. To share where you are, assign a key in Controls.",
+  "gomacraft_utility.location.overworld": "Overworld",
+  "gomacraft_utility.location.the_nether": "Nether",
+  "gomacraft_utility.location.the_end": "End",
+  "gomacraft_utility.settings.group.location": "Location"
 }

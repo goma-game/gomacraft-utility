@@ -370,5 +370,12 @@
   "gomacraft_utility.feature.rft_search_sync_toggle": "RFTools Storage",
   "gomacraft_utility.feature.rft_search_sync_toggle.tooltip": "検索欄をダブルクリックすると、入力した語を一時的に EMI へ反映します。有効な間は青い枠が表示されます。",
   "gomacraft_utility.feature.rft_search_history": "RFTools Storage",
-  "gomacraft_utility.feature.rft_search_history.tooltip": "ストレージスキャナーの検索欄の横に、EMI と共通の検索履歴を表示します。"
+  "gomacraft_utility.feature.rft_search_history.tooltip": "ストレージスキャナーの検索欄の横に、EMI と共通の検索履歴を表示します。",
+  "key.gomacraft_utility.share_location": "今いる場所の座標をチャットに入力",
+  "gomacraft_utility.feature.location_share": "座標の共有",
+  "gomacraft_utility.feature.location_share.tooltip": "JourneyMap の座標をチャットで共有すると、コピーしやすい座標と、地図があればそのリンクを付けます。今いる場所を共有するキーは、操作設定で割り当てられます。",
+  "gomacraft_utility.location.overworld": "地上",
+  "gomacraft_utility.location.the_nether": "ネザー",
+  "gomacraft_utility.location.the_end": "エンド",
+  "gomacraft_utility.settings.group.location": "座標"
 }
