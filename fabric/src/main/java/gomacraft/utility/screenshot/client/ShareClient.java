@@ -7,6 +7,7 @@ import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
+import gomacraft.utility.screenshot.ShareFlow;
 import gomacraft.utility.screenshot.ShareSettings;
 import gomacraft.utility.screenshot.net.ScreenshotPayloads;
 import gomacraft.utility.mixin.screenshot_share.ConnectionAccessor;
@@ -81,22 +82,13 @@ public final class ShareClient {
         }
     };
 
-    /** 送っている途中の 1 枚(主スレッドだけが触る)。 */
-    private static Sending sending;
-    /** 画像を読んでいる途中か(主スレッドだけが触る)。 */
-    private static boolean loading;
-    /** 送り終えて返事を待っている送り → 札(主スレッドだけが触る)。 */
-    private static final Map<Integer, String> AWAITING = new LinkedHashMap<>();
-    /** 止めた・動かし直した回数(その前に始めた読み込みの終わりを捨てる。主スレッドだけが触る)。 */
-    private static int generation;
+    /** 途中の 1 枚と返事の待ち(主スレッドだけが触る)。押したときの接続に結び付く。 */
+    private static final ShareFlow FLOW = new ShareFlow();
 
     /** 各自の手元の設定(普通に押したときの行き先・選ぶ画面を出す修飾キー)。撮った thread からも読む。 */
     private static volatile ShareSettings settings = ShareSettings.defaults();
     /** つないだサーバが受けるか(主スレッドが tick ごとに書き、撮った thread が読む)。 */
     private static volatile boolean accepting;
-
-    private record Sending(int upload, byte[] data, int next, String token, Target target) {
-    }
 
     private ShareClient() {
     }
@@ -122,10 +114,7 @@ public final class ShareClient {
         // guard の中で受けられず、残すと「送っている途中」のまま次を断り続ける)。動かし直したら設定を読み直す
         // (止めている間の設定の変更は、上の onChange が受けていない)
         Features.registry().onActiveChange(ScreenshotFeatures.SHARE, active -> {
-            generation++;
-            sending = null;
-            loading = false;
-            AWAITING.clear();
+            FLOW.reset();
             if (active) {
                 settings = ShareSettings.from(client);
             }
@@ -208,14 +197,15 @@ public final class ShareClient {
 
     /** 修飾キーを押しながらなら行き先を選ぶ画面を出し、そうでなければ設定の既定の行き先へ送る。 */
     private static void choose(String token) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientPacketListener clicked = mc.getConnection();
         if (!modifierDown()) {
-            post(token, settings.defaultTarget());
+            post(token, settings.defaultTarget(), clicked);
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
         // チャット欄のクリックの処理が終わってから開く(チャット欄が閉じる順と重ねない)
         mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE, () -> mc.gui.setScreen(new TargetScreen(
-                target -> Features.guard(ScreenshotFeatures.SHARE, () -> post(token, target))))));
+                target -> Features.guard(ScreenshotFeatures.SHARE, () -> post(token, target, clicked))))));
     }
 
     private static boolean modifierDown() {
@@ -226,7 +216,13 @@ public final class ShareClient {
         };
     }
 
-    private static void post(String token, Target target) {
+    /** @param clicked 「投稿」を押したときの接続 */
+    private static void post(String token, Target target, ClientPacketListener clicked) {
+        Minecraft mc = Minecraft.getInstance();
+        if (clicked != mc.getConnection()) {
+            // 行き先を選ぶ画面を出している間に、接続が替わった
+            return;
+        }
         // ⚠ 札は受け付けられる(ACCEPTED)まで残す(COOLDOWN・BUSY・BROKEN のあとで押し直せるように)
         Path file;
         synchronized (TOKENS) {
@@ -236,40 +232,39 @@ public final class ShareClient {
             say("gomacraft_utility.screenshot.expired", "This screenshot can no longer be posted.");
             return;
         }
-        if (sending != null || loading || AWAITING.containsValue(token)) {
-            say("gomacraft_utility.screenshot.busy", "Another screenshot is still being sent. Try again shortly.");
-            return;
-        }
         if (!serverAccepts()) {
             say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
             return;
         }
-        loading = true;
-        int started = generation;
-        Minecraft mc = Minecraft.getInstance();
+        Optional<ShareFlow.Post> begun = FLOW.begin(clicked, token, target);
+        if (begun.isEmpty()) {
+            say("gomacraft_utility.screenshot.busy", "Another screenshot is still being sent. Try again shortly.");
+            return;
+        }
+        ShareFlow.Post post = begun.get();
         CompletableFuture.supplyAsync(() -> load(file), Util.backgroundExecutor())
-                .whenComplete((data, error) -> mc.execute(() -> {
-                    // 止める・動かし直すより前に始めた読み込みの終わりは捨てる(印はそのときに下ろした。ここで触ると、
-                    // 動かし直した後の新しい読み込みの印を下ろし、送りを上書きする)
-                    if (started != generation) {
-                        return;
-                    }
-                    // 止めている間に終わっても、読み込みの印は下ろす(guard の外。残すと次の投稿を断り続ける)
-                    loading = false;
-                    Features.guard(ScreenshotFeatures.SHARE, () -> {
-                    if (error != null || data == null || data.isEmpty()) {
-                        say("gomacraft_utility.screenshot.unreadable",
-                                "Could not read the screenshot, or it is too large to send.");
-                        return;
-                    }
-                    if (!serverAccepts()) {
-                        say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
-                        return;
-                    }
-                    sending = new Sending(RANDOM.nextInt(Integer.MAX_VALUE), data.get(), 0, token, target);
-                    say("gomacraft_utility.screenshot.sending", "Sending the screenshot...");
-                    });
-                }));
+                .whenComplete((data, error) -> mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE,
+                        () -> onLoaded(post, error == null && data != null ? data : Optional.empty()))));
+    }
+
+    private static void onLoaded(ShareFlow.Post post, Optional<byte[]> data) {
+        // 接続が替わる前・止める(動かし直す)前に始めた読み込みの終わりは、何も出さずに捨てる
+        if (!FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
+            return;
+        }
+        if (data.isEmpty()) {
+            FLOW.cancel();
+            say("gomacraft_utility.screenshot.unreadable",
+                    "Could not read the screenshot, or it is too large to send.");
+            return;
+        }
+        if (!serverAccepts()) {
+            FLOW.cancel();
+            say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
+            return;
+        }
+        FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
+        say("gomacraft_utility.screenshot.sending", "Sending the screenshot...");
     }
 
     /**
@@ -320,20 +315,14 @@ public final class ShareClient {
 
     private static void tick() {
         accepting = serverAccepts();
-        if (Minecraft.getInstance().getConnection() == null) {
-            // 抜けたら返事は来ない(待ちを残すと、その札が「送っている」のまま押せなくなる)
-            AWAITING.clear();
-        }
-        Sending current = sending;
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        // 接続が替わっていたら、途中の 1 枚と返事の待ちはここで捨てられる
+        ShareFlow.Post current = FLOW.sending(connection).orElse(null);
         if (current == null) {
             return;
         }
         if (!serverAccepts()) {
-            sending = null;
-            return;
-        }
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection == null) {
+            FLOW.cancel();
             return;
         }
         int total = current.data().length;
@@ -354,31 +343,20 @@ public final class ShareClient {
             ClientPlayNetworking.send(new ScreenshotPayloads.Chunk(current.upload(), total, next,
                     current.target().ordinal(), piece));
         }
-        if (next == current.next()) {
-            return;
-        }
-        if (next < count) {
-            sending = new Sending(current.upload(), current.data(), next, current.token(), current.target());
-        } else {
-            sending = null;
-            AWAITING.put(current.upload(), current.token());
-        }
+        FLOW.sent(current, next, count);
     }
 
-    /** サーバの返事。 */
+    /** サーバの返事。今の接続で始めた送りの返事でなければ、何も出さない。 */
     public static void onOutcome(ScreenshotPayloads.Outcome outcome) {
-        Result result = Result.of(outcome.result());
-        String token = AWAITING.remove(outcome.upload());
-        if (sending != null && sending.upload() == outcome.upload()) {
-            token = sending.token();
-            if (result != Result.ACCEPTED) {
-                sending = null;
-            }
+        Optional<String> token = FLOW.outcome(Minecraft.getInstance().getConnection(), outcome.upload());
+        if (token.isEmpty()) {
+            return;
         }
-        if (result == Result.ACCEPTED && token != null) {
+        Result result = Result.of(outcome.result());
+        if (result == Result.ACCEPTED) {
             // 受け付けられた 1 枚はもう送らない(1 枚 1 回)
             synchronized (TOKENS) {
-                TOKENS.remove(token);
+                TOKENS.remove(token.get());
             }
         }
         say(result.key(), fallback(result));
@@ -386,7 +364,7 @@ public final class ShareClient {
 
     private static String fallback(Result result) {
         return switch (result) {
-            case ACCEPTED -> "The server received the screenshot. It will appear on Discord shortly.";
+            case ACCEPTED -> "The server received the screenshot. It is waiting to be posted to Discord.";
             case OFF -> "This server does not accept screenshots.";
             case BUSY -> "The server is receiving other screenshots. Try again shortly.";
             case COOLDOWN -> "Wait a little before posting the next screenshot.";

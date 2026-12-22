@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +29,7 @@ import java.util.Map;
  * <p>Minecraft に依らない(試験はここを見る)。thread の守りは呼ぶ側が持つ。
  */
 public final class SearchHistoryStore {
+    private static final int VERSION = 1;
     public static final int MAX_RECENT = 50;
     public static final int MAX_FAVORITES = 50;
     public static final int MAX_LENGTH = 256;
@@ -50,20 +52,22 @@ public final class SearchHistoryStore {
     }
 
     /**
-     * お気に入りでない語を持つ件数の上限を変える(設定の画面で変えたとき)。減らしたら古いものから消す
-     * (ファイルへ書くのは呼ぶ側の次の保存)。
+     * お気に入りでない語を持つ件数の上限を変える。減らして古いものを消した場合は true を返す。
+     * (ファイルへ書くのは呼ぶ側)。
      */
-    public void setMaxRecent(int maxRecent) {
+    public boolean setMaxRecent(int maxRecent) {
         if (maxRecent < 1) {
             throw new IllegalArgumentException("maxRecent: " + maxRecent);
         }
         if (maxRecent == this.maxRecent) {
-            return;
+            return false;
         }
         this.maxRecent = maxRecent;
+        boolean changed = false;
         for (List<Entry> entries : players.values()) {
-            trim(entries);
+            changed |= trim(entries);
         }
+        return changed;
     }
 
     /**
@@ -83,6 +87,12 @@ public final class SearchHistoryStore {
             }
         }
         return out;
+    }
+
+    /** 設定の件数を適用してから語を記す。語が前と同じでも、先に古い履歴を消したら保存が必要。 */
+    public boolean record(String player, String text, int maxRecent) {
+        boolean trimmed = setMaxRecent(maxRecent);
+        return record(player, text) || trimmed;
     }
 
     /** 語を使ったことを記す。空・長すぎる語は記さない。変わったら true。 */
@@ -196,12 +206,13 @@ public final class SearchHistoryStore {
         return i;
     }
 
-    private void trim(List<Entry> entries) {
-        int recent = entries.size() - firstRecentIndex(entries);
-        while (recent > maxRecent) {
-            entries.remove(entries.size() - 1);
-            recent--;
+    private boolean trim(List<Entry> entries) {
+        int favorites = firstRecentIndex(entries);
+        if (entries.size() - favorites <= maxRecent) {
+            return false;
         }
+        entries.subList(favorites + maxRecent, entries.size()).clear();
+        return true;
     }
 
     // ---- ファイル ----
@@ -229,6 +240,12 @@ public final class SearchHistoryStore {
         if (!root.isJsonObject() || !root.getAsJsonObject().has("players")
                 || !root.getAsJsonObject().get("players").isJsonObject()) {
             throw new IllegalArgumentException("search history: players の欄が無いか形が違う");
+        }
+        // version が無い旧形式は読む。新しい版を古い形式で保存し直すことはできない。
+        JsonElement version = root.getAsJsonObject().get("version");
+        if (version != null && !(version.isJsonPrimitive() && version.getAsJsonPrimitive().isNumber()
+                && version.getAsBigDecimal().compareTo(BigDecimal.valueOf(VERSION)) == 0)) {
+            throw new IllegalArgumentException("search history: 対応していないファイルの版");
         }
         for (Map.Entry<String, JsonElement> player : root.getAsJsonObject().getAsJsonObject("players").entrySet()) {
             if (!player.getValue().isJsonArray()) {
@@ -279,7 +296,7 @@ public final class SearchHistoryStore {
             players.add(player.getKey(), array);
         }
         JsonObject root = new JsonObject();
-        root.addProperty("version", 1);
+        root.addProperty("version", VERSION);
         root.add("players", players);
         return GSON.toJson(root) + "\n";
     }

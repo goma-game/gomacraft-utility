@@ -20,6 +20,7 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
@@ -149,7 +150,7 @@ public final class SettingsScreen extends Screen {
             return;
         }
         committed = true;
-        List<String> problems = new ArrayList<>();
+        boolean failed = false;
         Map<String, Boolean> featureChanges = new LinkedHashMap<>();
         features.forEach((id, on) -> {
             if (!Objects.equals(openedFeatures.get(id), on)) {
@@ -162,8 +163,8 @@ public final class SettingsScreen extends Screen {
                 // 書けたときだけ、起動のときに有効だった機能をその場で止める・動かす(起動の状態の 1 行は変えない)
                 featureChanges.forEach(registry::setActive);
             } catch (IOException e) {
-                LOGGER.warn("gomacraft_utility: 機能の入り切りを書けない(その場の入り切りもしない): {}", e.toString());
-                problems.add(e.toString());
+                LOGGER.warn("gomacraft_utility: 機能の入り切りを書けない(その場の入り切りもしない)", e);
+                failed = true;
                 featureChanges.clear();
             }
         }
@@ -178,8 +179,8 @@ public final class SettingsScreen extends Screen {
             try {
                 settings.updateAndSave(settingChanges);
             } catch (IOException e) {
-                LOGGER.warn("gomacraft_utility: 手元の設定を書けない: {}", e.toString());
-                problems.add(e.toString());
+                LOGGER.warn("gomacraft_utility: 手元の設定を書けない", e);
+                failed = true;
             }
         }
         if (!navigate) {
@@ -192,9 +193,14 @@ public final class SettingsScreen extends Screen {
                 restart.add("- " + Component.translatableWithFallback("gomacraft_utility.feature." + id, id).getString());
             }
         });
-        if (!problems.isEmpty()) {
+        if (failed) {
+            // 例外の名前や手元のパスは出さない(詳細はログ)。書けたものの再起動の一覧は、失敗のときも出す
+            String body = I18n.get("gomacraft_utility.settings.save_failed.detail");
+            if (!restart.isEmpty()) {
+                body += "\n\n" + I18n.get("gomacraft_utility.settings.restart") + "\n" + String.join("\n", restart);
+            }
             alert(Component.translatableWithFallback("gomacraft_utility.settings.save_failed",
-                    "Could not save the settings"), String.join("\n", problems));
+                    "Could not save the settings"), body);
         } else if (!restart.isEmpty()) {
             alert(Component.translatableWithFallback("gomacraft_utility.settings.restart",
                     "These take effect after restarting the game"), String.join("\n", restart));
