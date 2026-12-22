@@ -41,6 +41,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.fml.loading.FMLPaths;
@@ -502,13 +503,19 @@ public final class SettingsScreen extends Screen {
     private record Control(AbstractWidget widget, Runnable sync) {
     }
 
+    /** 操作の読み上げ(「項目の名前: 値」)。名前は行が描く字なので、部品は値しか知らない。切り詰めない全文を読む。 */
+    private static MutableComponent named(String labelKey, Component value) {
+        return CommonComponents.optionNameValue(Component.translatable(labelKey), value).copy();
+    }
+
     private Control featureButton(String id) {
         Button button = Button.builder(CommonComponents.optionStatus(Boolean.TRUE.equals(features.get(id))), b -> {
             boolean next = !Boolean.TRUE.equals(features.get(id));
             features.put(id, next);
             b.setMessage(CommonComponents.optionStatus(next));
             updateButtons();
-        }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
+        }).size(SettingsLayout.CONTROL_WIDTH, 20)
+                .createNarration(value -> named("gomacraft_utility.feature." + id, value.get())).build();
         return new Control(button,
                 () -> button.setMessage(CommonComponents.optionStatus(Boolean.TRUE.equals(features.get(id)))));
     }
@@ -520,7 +527,8 @@ public final class SettingsScreen extends Screen {
                 values.put(b, next);
                 button.setMessage(CommonComponents.optionStatus(next));
                 updateButtons();
-            }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
+            }).size(SettingsLayout.CONTROL_WIDTH, 20)
+                    .createNarration(value -> named(b.translationKey(), value.get())).build();
             return new Control(control,
                     () -> control.setMessage(CommonComponents.optionStatus(Boolean.TRUE.equals(values.get(b)))));
         }
@@ -536,7 +544,8 @@ public final class SettingsScreen extends Screen {
             values.put(c, next);
             button.setMessage(choiceLabel(c, next));
             updateButtons();
-        }).size(SettingsLayout.CONTROL_WIDTH, 20).build();
+        }).size(SettingsLayout.CONTROL_WIDTH, 20)
+                .createNarration(value -> named(c.translationKey(), value.get())).build();
         return new Control(control, () -> control.setMessage(choiceLabel(c, (String) values.get(c))));
     }
 
@@ -572,6 +581,11 @@ public final class SettingsScreen extends Screen {
         @Override
         protected void updateMessage() {
             setMessage(Component.literal(Integer.toString(current())));
+        }
+
+        @Override
+        protected MutableComponent createNarrationMessage() {
+            return named(setting.translationKey(), super.createNarrationMessage());
         }
 
         @Override
