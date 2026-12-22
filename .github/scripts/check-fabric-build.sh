@@ -49,6 +49,7 @@ test/java/gomacraft/utility/chatimage/ChatLinksTest.java
 test/java/gomacraft/utility/chatimage/DiscordImageUrlTest.java
 test/java/gomacraft/utility/feature/FeatureConfigTest.java
 test/java/gomacraft/utility/feature/FeatureConfigUpdateTest.java
+test/java/gomacraft/utility/screenshot/AutoPostDefaultTest.java
 test/java/gomacraft/utility/screenshot/ScreenshotRulesTest.java
 test/java/gomacraft/utility/screenshot/ShareFlowTest.java
 test/java/gomacraft/utility/screenshot/server/InboxStateTest.java

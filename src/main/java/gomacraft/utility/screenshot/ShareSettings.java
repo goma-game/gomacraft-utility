@@ -101,6 +101,9 @@ public record ShareSettings(Target defaultTarget, Modifier chooserModifier, List
             ScreenshotFeatures.SHARE, "default_target", "chat", List.of("chat", "screenshot", "both"));
     public static final ClientSettings.Choice CHOOSER_MODIFIER = new ClientSettings.Choice(
             ScreenshotFeatures.SHARE, "chooser_modifier", "ctrl", List.of("ctrl", "alt"));
+    /** 撮ったらすぐに投稿するか。⚠ 既定は切(写り込みを確かめる前に送るので、本人が入れたときだけ)。 */
+    public static final ClientSettings.Bool AUTO_POST =
+            new ClientSettings.Bool(ScreenshotFeatures.SHARE, "auto_post", false);
 
     /** 手元の設定の今の値から作る(値は Choice が取りうる語に限られている)。 */
     public static ShareSettings from(ClientSettings settings) {
