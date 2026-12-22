@@ -106,9 +106,18 @@ public record MapLinks(String base, Map<String, String> maps) {
      *
      * <p>形は BlueMap 5 の画面の決まり: {@code #地図:x:y:z:距離:回転:角度:傾き:正投影:見方} の 10 個が揃ったときだけ
      * 座標へ動く(5.28 の画面で確かめた)。
+     *
+     * <p>⚠ 座標はブロックの真ん中(123.5)、正投影は 1.0 と小数で書く。整数で書くと、チャットの絵文字の Mod(Emojiful)が
+     * URL の中の {@code :1:}・{@code :-1:}・{@code :100:} を絵文字の名前と読み、リンクが絵文字だらけに見える。
      */
     public String link(String dimension, int x, int y, int z) {
         String map = dimension == null ? null : maps.get(dimension);
-        return map == null ? null : base + "#" + map + ":" + x + ":" + y + ":" + z + ":200:0:0:0:1:flat";
+        return map == null ? null : base + "#" + map + ":" + center(x) + ":" + center(y) + ":" + center(z)
+                + ":200:0:0:0:1.0:flat";
+    }
+
+    /** ブロックの真ん中(123 → 123.5、-1 → -0.5)。 */
+    private static String center(int block) {
+        return (block < 0 ? "-" + (-block - 1) : block) + ".5";
     }
 }
