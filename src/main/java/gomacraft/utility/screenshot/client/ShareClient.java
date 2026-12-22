@@ -183,8 +183,10 @@ public final class ShareClient {
                 .thenAccept(written -> mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE, () -> {
                     if (written) {
                         postTaken(token, taken);
+                    } else if (Files.exists(file)) {
+                        // 書くのに時間がかかりすぎた(書けなかったときの知らせは、ゲームが出す)
+                        sayAutoSkipped();
                     }
-                    // 書けなかったときの知らせは、ゲームが出す
                 })));
     }
 
