@@ -428,7 +428,7 @@ public final class ShareClient {
 
     private static String fallback(Result result) {
         return switch (result) {
-            case ACCEPTED -> "Screenshot received. It will be posted to Discord shortly.";
+            case ACCEPTED -> "The server received the screenshot. Waiting to post to Discord.";
             case OFF -> "This server does not accept screenshots.";
             case BUSY -> "The server is receiving other screenshots. Try again shortly.";
             case COOLDOWN -> "Wait a little before posting the next screenshot.";

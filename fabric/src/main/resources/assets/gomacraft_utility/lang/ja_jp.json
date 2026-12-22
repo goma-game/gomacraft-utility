@@ -33,7 +33,7 @@
   "gomacraft_utility.screenshot.auto.sending": "スクリーンショットを自動投稿しています（投稿先: %s）…",
   "gomacraft_utility.screenshot.auto.skipped": "このスクリーンショットは自動投稿されませんでした。少し待ってからボタンで手動投稿できます。",
   "gomacraft_utility.screenshot.already_posted": "このスクリーンショットはすでに投稿済みです。",
-  "gomacraft_utility.screenshot.result.accepted": "スクリーンショットを受け付けました。まもなく Discord に投稿されます。",
+  "gomacraft_utility.screenshot.result.accepted": "サーバーがスクリーンショットを受け付けました。Discord への投稿待ちです。",
   "gomacraft_utility.screenshot.result.off": "このサーバーではスクリーンショット投稿が無効になっています。",
   "gomacraft_utility.screenshot.result.busy": "サーバーが別のスクリーンショットを処理中です。少し待ってからもう一度お試しください。",
   "gomacraft_utility.screenshot.result.cooldown": "少し待ってから次のスクリーンショットを投稿してください。",

@@ -253,7 +253,7 @@
   "gomacraft_utility.screenshot.auto.sending": "Auto-posting screenshot (Post to: %s)...",
   "gomacraft_utility.screenshot.auto.skipped": "Skipped auto-posting this screenshot. Wait a moment and use the button to post it manually.",
   "gomacraft_utility.screenshot.already_posted": "This screenshot has already been posted.",
-  "gomacraft_utility.screenshot.result.accepted": "Screenshot received. It will be posted to Discord shortly.",
+  "gomacraft_utility.screenshot.result.accepted": "The server received the screenshot. Waiting to post to Discord.",
   "gomacraft_utility.screenshot.result.off": "Posting screenshots is disabled on this server.",
   "gomacraft_utility.screenshot.result.busy": "The server is receiving other screenshots. Try again shortly.",
   "gomacraft_utility.screenshot.result.cooldown": "Wait a little before posting the next screenshot.",
