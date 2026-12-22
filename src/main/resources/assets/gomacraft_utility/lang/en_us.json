@@ -28,6 +28,8 @@
   "gomacraft_utility.settings.tab.share": "Sharing & display",
   "gomacraft_utility.settings.tab.dev": "Developer",
   "gomacraft_utility.settings.tab.other": "Other",
+  "gomacraft_utility.settings.heading.collapsed": "%s heading, collapsed",
+  "gomacraft_utility.settings.heading.expanded": "%s heading, expanded",
   "gomacraft_utility.settings.group.english_name": "English name search",
   "gomacraft_utility.settings.group.history": "Search history",
   "gomacraft_utility.settings.group.history_rows": "History entries",

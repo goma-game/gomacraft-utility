@@ -28,6 +28,8 @@
   "gomacraft_utility.settings.tab.share": "共有と表示",
   "gomacraft_utility.settings.tab.dev": "開発者",
   "gomacraft_utility.settings.tab.other": "その他",
+  "gomacraft_utility.settings.heading.collapsed": "見出し: %s、閉じています",
+  "gomacraft_utility.settings.heading.expanded": "見出し: %s、開いています",
   "gomacraft_utility.settings.group.english_name": "英語名で検索",
   "gomacraft_utility.settings.group.history": "検索履歴",
   "gomacraft_utility.settings.group.history_rows": "履歴の件数",
