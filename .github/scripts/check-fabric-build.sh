@@ -30,6 +30,8 @@ main/java/gomacraft/utility/feature/FeatureState.java
 main/java/gomacraft/utility/feature/FeatureStatus.java
 main/java/gomacraft/utility/feature/StatusLine.java
 main/java/gomacraft/utility/feature/TomlLines.java
+main/java/gomacraft/utility/location/LocationText.java
+main/java/gomacraft/utility/location/MapLinks.java
 main/java/gomacraft/utility/mixin/selftest_at/SelftestAtMixin.java
 main/java/gomacraft/utility/mixin/selftest_broken/SelftestBrokenMixin.java
 main/java/gomacraft/utility/mixin/selftest_missing_class/SelftestMissingClassMixin.java
