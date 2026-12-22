@@ -20,12 +20,12 @@ import java.util.List;
  * 変わらない。表は登録の頭で作り直し、終わりで捨てる(EMI の作り直しをまたいで古い答えを使わない)。
  *
  * <p>⚠ 前提: canEnchant の答えが、山の中身(名前・付いたエンチャント)ではなく品とエンチャント(とタグ)だけで
- * 決まること。NeoForge 21.1.265 の {@code Enchantment.canEnchant} は {@code supportedItems} に品が在るかだけを見る。
- * パック(ATM10)の Mod の jar(中に入った jar を含む)のうち、canEnchant の名を持つ mixin は The Bumblezone 7.17.3
+ * 決まること。NeoForge 21.1 の {@code Enchantment.canEnchant} は {@code supportedItems} に品が在るかだけを見る。
+ * パック(ATM10)の Mod の jar(中に入った jar を含む)のうち、canEnchant の名を持つ mixin は The Bumblezone(7.17.3・7.20.2)
  * だけで、その品ごとの答え({@code bz$canEnchant})もエンチャントのタグだけを見る(どちらも jar を読んで確かめた)。山を見て答えを変える
  * Mod が足されると、一覧から品が欠けうる(赤くならない)。そのときはこの機能を切る。
  *
- * <p>⚠ 版の限り: 品の並びの使われ方は Ars Nouveau 5.13.5 を読んで決めた(並びの品を全部、同じ処理で調べること)。
+ * <p>⚠ 版の限り: 品の並びの使われ方は Ars Nouveau 5.13.5 と 5.14.0 を読んで決めた(並びの品を全部、同じ処理で調べること)。
  * 版の範囲をその系列に絞る。Ars Nouveau の処理は呼ぶだけで写さない(Ars Nouveau の
  * {@code neoforge.mods.toml} のライセンスは GNU General Public License で、この Mod の MIT とは合わない)。
  *
@@ -42,7 +42,7 @@ public final class ArsEmiEnchantableCache implements Feature {
     /** 品の並びの使われ方に依るので、読んだ版からその系列の終わりまでに絞る。EMI は plugin の口の系列。 */
     @Override
     public List<Requirement> requirements() {
-        return List.of(Requirement.of("ars_nouveau", "[5.13.5,5.14)"), Requirement.of("emi", "[1.1,1.2)"));
+        return List.of(Requirement.of("ars_nouveau", "[5.13.5,5.15)"), Requirement.of("emi", "[1.1,1.2)"));
     }
 
     @Override

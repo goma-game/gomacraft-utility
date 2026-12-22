@@ -26,8 +26,9 @@ import java.util.List;
  * 続けると表が育つだけで当たらない。
  *
  * <p>⚠ 前提: {@code combineShapes} の答えが、渡された部品だけで決まること(1.21.1-17 は空の形から順に OR で
- * 合わせて {@code optimize} するだけ)。版の範囲は読んで確かめた 1.21.1-17 だけに絞る(パックが上げたら、
- * この前提と、形の表の作り(向きだけで決まること)を読み直してから広げる)。
+ * 合わせて {@code optimize} するだけ)。版の範囲は読んで確かめた版だけに絞る(パックが上げたら、
+ * この前提と、形の表の作り(向きだけで決まること)を読み直してから広げる)。1.21.1-20 は、{@code MMHShapes} と
+ * 形の表を持つブロックのクラスが 1.21.1-17 と同じ中身であることを確かめて足した(18・19 は読んでいない)。
  *
  * <p>ブロックの登録はサーバとクライアントの両方で走るので、両方で効かせる。
  */
@@ -45,7 +46,7 @@ public final class MerrymakingShapeCache implements Feature {
      */
     @Override
     public List<Requirement> requirements() {
-        return List.of(Requirement.of("merrymaking", "[1.21.1-17,1.21.1-18)"));
+        return List.of(Requirement.of("merrymaking", "[1.21.1-17,1.21.1-18),[1.21.1-20,1.21.1-21)"));
     }
 
     /**

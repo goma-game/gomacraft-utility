@@ -21,7 +21,7 @@ class EmiArsFeaturesTest {
 
     @Test
     void onForTheVersionsThePackRuns() {
-        assertEquals(expect("on", "on"), line(Map.of("ars_nouveau", "5.13.5", "emi", "1.1.24+1.21.1"), false));
+        assertEquals(expect("on", "on"), line(Map.of("ars_nouveau", "5.14.0", "emi", "1.1.24+1.21.1"), false));
     }
 
     @Test
@@ -39,8 +39,8 @@ class EmiArsFeaturesTest {
     void offForOtherSeriesAndMissingMods() {
         assertEquals(expect("off(mod missing: ars_nouveau)", "off(mod missing: ars_nouveau)"),
                 line(Map.of("emi", "1.1.24+1.21.1"), false));
-        String outside = "off(version: ars_nouveau 5.14.0 outside [5.13.5,5.14})";
+        String outside = "off(version: ars_nouveau 5.15.0 outside [5.13.5,5.15})";
         assertEquals(expect(outside, outside),
-                line(Map.of("ars_nouveau", "5.14.0", "emi", "1.1.24+1.21.1"), false));
+                line(Map.of("ars_nouveau", "5.15.0", "emi", "1.1.24+1.21.1"), false));
     }
 }

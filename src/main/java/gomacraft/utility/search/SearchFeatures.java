@@ -109,7 +109,7 @@ public final class SearchFeatures {
     /** 端末の Mod と EMI の版の範囲(端末の英語名の検索の機能と同じ。内部のクラスを読むので、系列が変われば切る)。 */
     private static final Requirement RS = Requirement.of("refinedstorage", "[2.0,2.1)");
     private static final Requirement IT = Requirement.of("integratedterminals", "[1.11,1.12)");
-    private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.14)");
+    private static final Requirement ARS = Requirement.of("ars_nouveau", "[5.13.5,5.15)");
     private static final Requirement EMI = Requirement.of("emi", "[1.1,1.2)");
     /** Mekanism(mod の版。QIO の画面の欄と一覧の部品を読むので、系列が変われば切る)。 */
     private static final Requirement QIO = Requirement.of("mekanism", "[10.7,10.8)");
