@@ -598,6 +598,12 @@ public final class SettingsScreen extends Screen {
             setMessage(Component.literal(Integer.toString(current())));
         }
 
+        /** ⚠ バニラは active を見ない。効かない項目も右クリックで focus が当たるので、矢印キーで値を変えさせない。 */
+        @Override
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            return active && super.keyPressed(keyCode, scanCode, modifiers);
+        }
+
         @Override
         protected void applyValue() {
             values.put(setting, current());
@@ -724,7 +730,22 @@ public final class SettingsScreen extends Screen {
             focusHeading(refocusHeading);
             refocusHeading = null;
         }
+        if (getFocused() != list) {
+            leaveList();
+        }
         return handled;
+    }
+
+    /**
+     * 一覧の外を押したら、一覧の中に残った focus を外す。バニラは画面の focus を移すだけで、行の中の部品は focus が
+     * 当たったまま(枠が 2 つ見え、キーで戻ると前の行の続きから動く)。
+     */
+    private void leaveList() {
+        Row row = list == null ? null : list.getFocused();
+        if (row != null) {
+            row.setFocused(null);
+            list.setFocused(null);
+        }
     }
 
     @Override
