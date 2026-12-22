@@ -209,7 +209,7 @@ public final class ShareClient {
 
     private static void sayAutoSkipped() {
         say("gomacraft_utility.screenshot.auto.skipped",
-                "This screenshot was not posted automatically. Wait a moment, then use the button to post it.");
+                "Skipped auto-posting this screenshot. Wait a moment and use the button to post it manually.");
     }
 
     /** バニラの「スクリーンショットを … として保存しました」(名前を押すとファイルが開く)。 */
@@ -359,7 +359,7 @@ public final class ShareClient {
         FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
         if (auto) {
             say(Component.translatableWithFallback("gomacraft_utility.screenshot.auto.sending",
-                    "Posting the screenshot automatically (to: %s)...", Component.translatableWithFallback(
+                    "Auto-posting screenshot (Post to: %s)...", Component.translatableWithFallback(
                             "gomacraft_utility.screenshot.choose." + post.target().key(), post.target().key())));
             return;
         }
@@ -461,7 +461,7 @@ public final class ShareClient {
 
     private static String fallback(Result result) {
         return switch (result) {
-            case ACCEPTED -> "The server received the screenshot. It is waiting to be posted to Discord.";
+            case ACCEPTED -> "The server received the screenshot. Waiting to post to Discord.";
             case OFF -> "This server does not accept screenshots.";
             case BUSY -> "The server is receiving other screenshots. Try again shortly.";
             case COOLDOWN -> "Wait a little before posting the next screenshot.";
