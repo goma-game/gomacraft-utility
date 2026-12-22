@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import gomacraft.utility.emiae.QueryGate;
 import gomacraft.utility.emiae.RemoteStockTiming;
+import net.minecraft.Util;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -87,7 +88,7 @@ public final class RsServerStock {
         if (!GATE.hasPending()) {
             return;
         }
-        GATE.takeDue(System.currentTimeMillis()).forEach((player, keys) -> {
+        GATE.takeDue(Util.getMillis()).forEach((player, keys) -> {
             if (!player.hasDisconnected() && player.connection.hasChannel(RsStockPayloads.Reply.TYPE)) {
                 PacketDistributor.sendToPlayer(player, answer(player, keys));
             }
@@ -113,7 +114,7 @@ public final class RsServerStock {
                     || !player.connection.hasChannel(RsStockPayloads.Reply.TYPE)) {
                 return;
             }
-            List<PlatformResourceKey> keys = GATE.offer(player, query.keys(), System.currentTimeMillis());
+            List<PlatformResourceKey> keys = GATE.offer(player, query.keys(), Util.getMillis());
             if (keys != null) {
                 context.reply(answer(player, keys));
             }

@@ -639,9 +639,9 @@ public final class TooltipCacheClient {
 
         /** 修飾キーが {@link #KEYS_UP_NANOS} の間離れているのを待つ(待ちきれない・回が変わったら false)。 */
         private boolean waitKeysUp() {
-            long deadline = System.currentTimeMillis() + WAIT_KEYS_UP_MILLIS;
+            long started = System.nanoTime();
             while (MODIFIERS.downNow() || System.nanoTime() - MODIFIERS.lastTouched() < KEYS_UP_NANOS) {
-                if (stale() || System.currentTimeMillis() > deadline || !sleep(200L)) {
+                if (stale() || System.nanoTime() - started > WAIT_KEYS_UP_MILLIS * 1_000_000L || !sleep(200L)) {
                     return false;
                 }
             }

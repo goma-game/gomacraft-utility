@@ -25,6 +25,7 @@ import mekanism.common.lib.frequency.FrequencyManager;
 import mekanism.common.lib.frequency.FrequencyType;
 import mekanism.common.lib.security.SecurityFrequency;
 import mekanism.common.registries.MekanismDataComponents;
+import net.minecraft.Util;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -87,7 +88,7 @@ public final class QioServerStock {
         if (!GATE.hasPending()) {
             return;
         }
-        GATE.takeDue(System.currentTimeMillis()).forEach((player, keys) -> {
+        GATE.takeDue(Util.getMillis()).forEach((player, keys) -> {
             if (!player.hasDisconnected() && player.connection.hasChannel(QioStockPayloads.Reply.TYPE)) {
                 PacketDistributor.sendToPlayer(player, answer(player, keys));
             }
@@ -113,7 +114,7 @@ public final class QioServerStock {
                     || !player.connection.hasChannel(QioStockPayloads.Reply.TYPE)) {
                 return;
             }
-            List<NetworkListChannel.ItemKey> keys = GATE.offer(player, query.keys(), System.currentTimeMillis());
+            List<NetworkListChannel.ItemKey> keys = GATE.offer(player, query.keys(), Util.getMillis());
             if (keys != null) {
                 context.reply(answer(player, keys));
             }

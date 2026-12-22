@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -115,7 +116,7 @@ public final class OccRemoteStock {
 
     /** サーバの答え(NeoForge は既定で主の糸へ回してから呼ぶ)。 */
     public static void accept(OccStockPayloads.Reply reply) {
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         if (!reply.reachable()) {
             CACHE.unreachable(now);
             return;

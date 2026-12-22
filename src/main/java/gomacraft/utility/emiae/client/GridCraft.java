@@ -17,6 +17,7 @@ import gomacraft.utility.emiae.QuickCraftSettings;
 import gomacraft.utility.settings.Settings;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -167,7 +168,7 @@ public final class GridCraft {
         // 前の操作の待ちは、どちらの動きでも捨てる(残すと、並べるだけの操作の後で前の操作が作ってしまう)
         pending = null;
         if (craft) {
-            pending = new Pending(menu, output.copy(), step, System.currentTimeMillis() + PENDING_MS);
+            pending = new Pending(menu, output.copy(), step, Util.getMillis() + PENDING_MS);
         }
         return true;
     }
@@ -183,7 +184,7 @@ public final class GridCraft {
             pending = null;
             return;
         }
-        if (System.currentTimeMillis() > p.deadline()) {
+        if (Util.getMillis() > p.deadline()) {
             pending = null;
             // 黙って止まらない。出来上がりを待っていた: 枠は詰めたが出来上がりが出なかった(材料は枠に残る)。
             // カーソルへ作った品を待っていた: サーバが作らなかったか、まだ届いていない(届いたらカーソルに残る)
@@ -222,7 +223,7 @@ public final class GridCraft {
             }
             PacketDistributor.sendToServer(new InventoryActionPacket(InventoryAction.CRAFT_ITEM, slot.index, 0));
             pending = new Pending(p.menu(), made.copy(), Step.MOVE_TO_INVENTORY,
-                    System.currentTimeMillis() + PENDING_MS);
+                    Util.getMillis() + PENDING_MS);
             return;
         }
     }
@@ -235,7 +236,7 @@ public final class GridCraft {
         Pending p = pending;
         Minecraft mc = Minecraft.getInstance();
         if (p == null || p.step() != Step.MOVE_TO_INVENTORY || mc.player == null
-                || mc.player.containerMenu != p.menu() || System.currentTimeMillis() > p.deadline()) {
+                || mc.player.containerMenu != p.menu() || Util.getMillis() > p.deadline()) {
             return false;
         }
         say(mc, "gomacraft_utility.ae_grid_craft.moving", p.output());

@@ -19,6 +19,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToLongFunction;
+import net.minecraft.Util;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -87,7 +88,7 @@ public final class OccServerStock {
         if (!GATE.hasPending()) {
             return;
         }
-        GATE.takeDue(System.currentTimeMillis()).forEach((player, keys) -> {
+        GATE.takeDue(Util.getMillis()).forEach((player, keys) -> {
             if (!player.hasDisconnected() && player.connection.hasChannel(OccStockPayloads.Reply.TYPE)) {
                 PacketDistributor.sendToPlayer(player, answer(player, keys));
             }
@@ -113,7 +114,7 @@ public final class OccServerStock {
                     || !player.connection.hasChannel(OccStockPayloads.Reply.TYPE)) {
                 return;
             }
-            List<NetworkListChannel.ItemKey> keys = GATE.offer(player, query.keys(), System.currentTimeMillis());
+            List<NetworkListChannel.ItemKey> keys = GATE.offer(player, query.keys(), Util.getMillis());
             if (keys != null) {
                 context.reply(answer(player, keys));
             }

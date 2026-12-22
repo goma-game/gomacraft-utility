@@ -21,6 +21,7 @@ import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerContainer;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerTileEntity;
 import mcjty.rftoolsstorage.setup.CommandHandler;
 import mcjty.rftoolsstorage.setup.RFToolsStorageMessages;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.ItemStack;
@@ -90,7 +91,7 @@ public final class RftGridCraft {
 
     /** 枠ごとの見本の品(EMI の並び = 格子の枠の順。材料の要らない枠は空)。品で表せない材料が在れば null。 */
     private static List<ItemStack> choose(EmiRecipe recipe) {
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         List<ItemStack> out = new ArrayList<>(GRID);
         for (EmiIngredient ingredient : recipe.getInputs()) {
             if (ingredient.isEmpty()) {

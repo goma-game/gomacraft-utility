@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
+import net.minecraft.Util;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -58,7 +59,7 @@ public final class NetworkListSources {
                         part.network(), part.section(), part.hash(), part.first(), amounts(part.entries()))));
         registrar.playToClient(channel.done, channel.doneCodec,
                 (done, context) -> Features.guard(feature,
-                        () -> source.state().done(done.networks(), System.currentTimeMillis())));
+                        () -> source.state().done(done.networks(), Util.getMillis())));
         SOURCES.add(source);
     }
 

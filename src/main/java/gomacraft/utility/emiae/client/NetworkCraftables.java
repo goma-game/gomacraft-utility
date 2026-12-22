@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -152,9 +153,9 @@ public final class NetworkCraftables {
     private static EmiPlayerInventory lastBase;
     private static Map<?, Long> lastCapped;
     private static Map<?, Long> lastAmounts;
-    private static long checkedAt;
+    private static long checkedAt = Long.MIN_VALUE / 2;
     private static NetworkInventory current;
-    private static long publishedAt;
+    private static long publishedAt = Long.MIN_VALUE / 2;
     /** {@link #current} を作ったときの EMI のレシピの一覧(EMI が読み直したら current を捨てる)。 */
     private static EmiRecipeManager currentManager;
     private static Set<EmiRecipe> currentRecipes = Set.of();
@@ -240,7 +241,7 @@ public final class NetworkCraftables {
             source = term;
             repo = clientRepo;
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         publishReady(now);
         boolean baseChanged = lastBase == null || !base.isEqual(lastBase);
         if (!computing && !WORKER_BUSY.get() && (baseChanged || now - checkedAt >= CHECK_INTERVAL_MS)) {
@@ -272,7 +273,7 @@ public final class NetworkCraftables {
             // EMI の手持ちを作る handler が、もう網の中身を足している(二重に数えない)
             return fallBack(base);
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         // EMI の画面が開いている間だけここを通るので、問うのもその間だけ
         Map<NetworkListChannel.ItemKey, Long> amounts = RemoteLists.counted(now);
         if (amounts == null) {

@@ -10,6 +10,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -68,7 +69,7 @@ final class ChatImageCache {
         String key = url.fetchUri().toString();
         Entry entry = ENTRIES.get(key);
         if (entry != null) {
-            if (entry.state == State.FAILED && System.currentTimeMillis() - entry.failedAt > RETRY_MS) {
+            if (entry.state == State.FAILED && Util.getMillis() - entry.failedAt > RETRY_MS) {
                 ENTRIES.remove(key);
             } else {
                 return entry;
@@ -127,7 +128,7 @@ final class ChatImageCache {
             } else {
                 entry.state = State.FAILED;
             }
-            entry.failedAt = System.currentTimeMillis();
+            entry.failedAt = Util.getMillis();
             return;
         }
         DynamicTexture texture;
@@ -156,7 +157,7 @@ final class ChatImageCache {
 
     private static void fail(Entry entry) {
         entry.state = State.FAILED;
-        entry.failedAt = System.currentTimeMillis();
+        entry.failedAt = Util.getMillis();
     }
 
     /** 古いものから捨てる。読み込み中のものは後回しにし、それしか残らなければ取り消して捨てる。 */

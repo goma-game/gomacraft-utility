@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -115,7 +116,7 @@ public final class RsStockBadges {
         }
         remoteDrawn = false;
         if (Features.registry().isOn(EmiRsFeatures.STOCK_QUERY)) {
-            RsRemoteStock.flush(System.currentTimeMillis());
+            RsRemoteStock.flush(Util.getMillis());
         }
     }
 
@@ -132,7 +133,7 @@ public final class RsStockBadges {
         if (space.pageSize <= 0 || space.getType() == SidebarType.CHESS) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = Util.getMillis();
         AbstractGridContainerMenu menu = openMenu();
         ResourceRepository<GridResource> repository = menu == null ? null : menu.getRepository();
         Function<PlatformResourceKey, StockIndex.Stock> lookup;
