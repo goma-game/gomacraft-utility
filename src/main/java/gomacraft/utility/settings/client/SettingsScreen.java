@@ -24,6 +24,8 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -34,6 +36,7 @@ import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,6 +44,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.fml.loading.FMLPaths;
@@ -107,6 +111,8 @@ public final class SettingsScreen extends Screen {
     /** いま並んでいる機能・項目(「既定に戻す」の的)。 */
     private final List<SettingsLayout.Node> shown = new ArrayList<>();
     private boolean refocusSearch;
+    /** マウスで開け閉めした見出し(一覧を組み直した後に focus を戻す。{@link #mouseClicked})。 */
+    private String refocusHeading;
     /** 折りたたんだトップレベルの見出し({@code tabId + ":" + groupId})。検索中は無視して全展開する。 */
     private final Set<String> collapsed = new HashSet<>();
     private RowList list;
@@ -312,6 +318,24 @@ public final class SettingsScreen extends Screen {
         list.setRows(rows);
         list.setScrollAmount(resetScroll ? 0 : scroll);
         updateButtons();
+    }
+
+    /** 見出しを開け閉めする(一覧は組み直される —— 前の行の部品はもう一覧に無い)。 */
+    private void toggleHeading(String groupKey) {
+        if (!collapsed.add(groupKey)) {
+            collapsed.remove(groupKey);
+        }
+        rebuild(false);
+    }
+
+    /** 組み直した一覧の、同じ見出しへ focus を移す(次の Tab・矢印・Enter がそこから続く)。 */
+    private void focusHeading(String groupKey) {
+        for (Row row : list.children()) {
+            if (row instanceof HeaderRow header && groupKey.equals(header.groupKey)) {
+                changeFocus(ComponentPath.path(header.toggle, header, list, this));
+                return;
+            }
+        }
     }
 
     private void updateButtons() {
@@ -574,6 +598,12 @@ public final class SettingsScreen extends Screen {
             setMessage(Component.literal(Integer.toString(current())));
         }
 
+        /** ⚠ バニラは active を見ない。効かない項目も右クリックで focus が当たるので、矢印キーで値を変えさせない。 */
+        @Override
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            return active && super.keyPressed(keyCode, scanCode, modifiers);
+        }
+
         @Override
         protected void applyValue() {
             values.put(setting, current());
@@ -684,17 +714,38 @@ public final class SettingsScreen extends Screen {
 
     /**
      * ⚠ 部品を押した後、{@code ContainerEventHandler#mouseClicked} が押した部品へ focus を移すので、onPress の中で
-     * 検索欄へ戻しても上書きされる。× の onPress は旗だけ立て、ここで super の後に戻す。
+     * 検索欄へ戻しても上書きされる。× の onPress は旗だけ立て、ここで super の後に戻す。見出しを押したときも同じ
+     * (押した行は、組み直した一覧にはもう無い)。
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         refocusSearch = false;
+        refocusHeading = null;
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (refocusSearch && search != null) {
             refocusSearch = false;
             setFocused(search);
         }
+        if (refocusHeading != null) {
+            focusHeading(refocusHeading);
+            refocusHeading = null;
+        }
+        if (getFocused() != list) {
+            leaveList();
+        }
         return handled;
+    }
+
+    /**
+     * 一覧の外を押したら、一覧の中に残った focus を外す。バニラは画面の focus を移すだけで、行の中の部品は focus が
+     * 当たったまま(枠が 2 つ見え、キーで戻ると前の行の続きから動く)。
+     */
+    private void leaveList() {
+        Row row = list == null ? null : list.getFocused();
+        if (row != null) {
+            row.setFocused(null);
+            list.setFocused(null);
+        }
     }
 
     @Override
@@ -797,7 +848,8 @@ public final class SettingsScreen extends Screen {
 
     /**
      * 見出し(まとまり・検索の結果のタブの名前)。太字と、右の端まで伸びる線で描く(操作を持つ行と分ける)。タブの名前は、
-     * 行を帯で塗って、まとまりの見出しとも分ける。トップレベルの見出しはクリックで折りたためる。
+     * 行を帯で塗って、まとまりの見出しとも分ける。トップレベルの見出しは、クリックか、Tab・矢印で移って Enter・Space で
+     * 折りたためる。
      */
     private final class HeaderRow extends Row {
         private final Component text;
@@ -806,6 +858,8 @@ public final class SettingsScreen extends Screen {
         private final boolean isCollapsed;
         private final int itemCount;
         private final boolean hasChanged;
+        /** 折りたためる見出しだけが持つ。折りたためなければ null。 */
+        private final HeadingToggle toggle;
 
         private HeaderRow(Component label, int depth, boolean tab, String groupKey, boolean isCollapsed,
                 int itemCount, boolean hasChanged) {
@@ -817,11 +871,16 @@ public final class SettingsScreen extends Screen {
             this.isCollapsed = isCollapsed;
             this.itemCount = itemCount;
             this.hasChanged = hasChanged;
+            this.toggle = groupKey != null ? new HeadingToggle(label, groupKey, isCollapsed) : null;
         }
 
         @Override
         public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX,
                 int mouseY, boolean hovering, float partialTick) {
+            if (toggle != null) {
+                toggle.setRectangle(width, height, left, top);
+                toggle.render(graphics, mouseX, mouseY, partialTick);
+            }
             if (tab) {
                 graphics.fill(left, top + 1, left + width, top + height - 1, COLOR_TAB_BAND);
             } else if (hovering && groupKey != null) {
@@ -849,11 +908,9 @@ public final class SettingsScreen extends Screen {
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (groupKey != null && button == 0) {
-                if (!collapsed.add(groupKey)) {
-                    collapsed.remove(groupKey);
-                }
+                toggleHeading(groupKey);
+                refocusHeading = groupKey;
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-                rebuild(false);
                 return true;
             }
             return false;
@@ -861,12 +918,52 @@ public final class SettingsScreen extends Screen {
 
         @Override
         public List<? extends GuiEventListener> children() {
-            return List.of();
+            return toggle == null ? List.of() : List.of(toggle);
         }
 
         @Override
         public List<? extends NarratableEntry> narratables() {
-            return List.of();
+            return toggle == null ? List.of() : List.of(toggle);
+        }
+    }
+
+    /**
+     * 見出しの行の、キーと読み上げの受け手。字と線は行が描き、マウスも行が受ける(当たりは行の間のすき間も含む)。
+     * ここが描くのは、キーで移ってきたときの枠だけ。
+     */
+    private final class HeadingToggle extends AbstractButton {
+        private final String groupKey;
+        private final boolean isCollapsed;
+
+        HeadingToggle(Component label, String groupKey, boolean isCollapsed) {
+            super(0, 0, 0, 0, label);
+            this.groupKey = groupKey;
+            this.isCollapsed = isCollapsed;
+        }
+
+        @Override
+        public void onPress() {
+            toggleHeading(groupKey);
+            focusHeading(groupKey);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (isFocused() && minecraft.getLastInputType().isKeyboard()) {
+                graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), COLOR_TEXT);
+            }
+        }
+
+        /** 名前と、開いているか閉じているか(記号の ▶・▼ は読ませない)。 */
+        @Override
+        protected MutableComponent createNarrationMessage() {
+            return Component.translatable(isCollapsed ? "gomacraft_utility.settings.heading.collapsed"
+                    : "gomacraft_utility.settings.heading.expanded", getMessage());
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
         }
     }
 
@@ -1011,6 +1108,8 @@ public final class SettingsScreen extends Screen {
                 reset(node);
                 sync.run();
                 updateButtons();
+                // ⚠ 押した行には一覧が focus を移す。中の部品に当てておかないと、次の矢印キーで例外になりゲームが落ちる
+                setFocused(control);
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 return true;
             }
