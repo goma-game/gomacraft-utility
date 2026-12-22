@@ -30,11 +30,12 @@ public final class EmiArsFeatures {
     /** 書見台の検索欄の名前の検索に、英語名を足す(EMI に依らない)。 */
     public static final String ENGLISH_SEARCH = "ars_english_search";
 
-    /** Ars Nouveau の版。5.13.5 からの 5.13 の系列(既存の Ars の機能と同じ範囲。画面の側の field と通信を使うので、系列が変われば切る)。 */
-    static final List<Requirement> ARS = List.of(Requirement.of("ars_nouveau", "[5.13.5,5.14)"));
+    /** Ars Nouveau の版。5.13.5 から 5.14 の系列まで(既存の Ars の機能と同じ範囲。画面の側の field と通信を使うので、系列が変われば切る。
+     * 5.14.0 は、書見台の画面・メニューと使う通信のクラスが 5.13.5 と同じ中身)。 */
+    static final List<Requirement> ARS = List.of(Requirement.of("ars_nouveau", "[5.13.5,5.15)"));
     /** 上に加えて EMI の 1.1 の系列。 */
     static final List<Requirement> ARS_AND_EMI =
-            List.of(Requirement.of("ars_nouveau", "[5.13.5,5.14)"), Requirement.of("emi", "[1.1,1.2)"));
+            List.of(Requirement.of("ars_nouveau", "[5.13.5,5.15)"), Requirement.of("emi", "[1.1,1.2)"));
 
     private EmiArsFeatures() {
     }
