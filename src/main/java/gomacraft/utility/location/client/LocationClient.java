@@ -80,6 +80,11 @@ public final class LocationClient {
 
     private static void tick() {
         Minecraft mc = Minecraft.getInstance();
+        if (owner != null && owner != mc.getConnection()) {
+            // 替わった接続の地図は使わない。覚えも捨てる
+            owner = null;
+            links = MapLinks.NONE;
+        }
         if (!pressed() || mc.player == null || mc.level == null || mc.screen != null) {
             return;
         }
