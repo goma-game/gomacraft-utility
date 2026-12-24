@@ -378,6 +378,11 @@ public final class EmojiPicker {
             box.setHighlightPos(from);
         }
         String typed = ":" + emoji.name() + ": ";
+        int before = Math.min(from, cursor - box.getHighlighted().length());
+        if (EmojiText.numeric(emoji.name()) && before > 0 && !Character.isWhitespace(value.charAt(before - 1))) {
+            // 数字だけの名前は、前が空いていないと絵にならない
+            typed = " " + typed;
+        }
         box.insertText(typed);
         if (!box.getValue().substring(0, box.getCursorPosition()).endsWith(typed)) {
             box.setValue(value);
@@ -401,6 +406,7 @@ public final class EmojiPicker {
     }
 
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        closedByClick = false;
         if (suggesting()) {
             int line = lineAt(event.x(), event.y());
             if (line >= 0) {

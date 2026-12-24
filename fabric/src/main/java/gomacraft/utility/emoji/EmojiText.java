@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
  *
  * <p>⚠ 決まりは、チャットを Discord へ中継する側と同じにする(ここだけ変えると、ゲームでは絵、Discord では文字になる):
  * 名前は英数字と {@code _} の 2〜32 字、両側が英数字に続くもの({@code dim:minecraft:the_nether} のような名前空間の
- * 区切り)は変えない、片側だけ({@code gg:smile:})と続けた形({@code :ok::ok:})は変える。URL の中も変えない。
+ * 区切り)は変えない、片側だけ({@code gg:smile:})と続けた形({@code :ok::ok:})は変える。URL の中も変えない。数字と符号だけの名前は、両側が空白か文の端のときだけ
+ * ({@link #numeric})。
  */
 public final class EmojiText {
     private static final Pattern EMOJI = Pattern.compile(":([A-Za-z0-9_]{2,32}):");
@@ -39,7 +40,8 @@ public final class EmojiText {
             EmojiTable.Emoji emoji = table.get(matcher.group(1));
             boolean namespaced = start > 0 && isWord(text.charAt(start - 1))
                     && end < text.length() && isWord(text.charAt(end));
-            if (emoji == null || namespaced || urls.stream().anyMatch(u -> start < u.end() && end > u.start())) {
+            boolean coordinate = numeric(matcher.group(1)) && !isolated(text, start, end);
+            if (emoji == null || namespaced || coordinate || urls.stream().anyMatch(u -> start < u.end() && end > u.start())) {
                 // 表に無い名前の閉じの「:」が、次の絵文字の開きの「:」であることがある(「:ab:smile:」)
                 pos = end - 1;
                 continue;
@@ -54,6 +56,19 @@ public final class EmojiText {
     public static int typingStart(String beforeCursor) {
         Matcher matcher = TYPING.matcher(beforeCursor);
         return matcher.find() ? matcher.start() : -1;
+    }
+
+    /**
+     * 名前が数字と符号だけか({@code :100:}・{@code :+1:})。座標({@code 0:100:-456})と見分けられないので、両側が空白か文の
+     * 端のときだけ絵文字と見る。
+     */
+    public static boolean numeric(String name) {
+        return name.chars().allMatch(c -> (c >= '0' && c <= '9') || c == '+' || c == '-');
+    }
+
+    private static boolean isolated(String text, int start, int end) {
+        return (start == 0 || Character.isWhitespace(text.charAt(start - 1)))
+                && (end == text.length() || Character.isWhitespace(text.charAt(end)));
     }
 
     private static boolean isWord(char c) {

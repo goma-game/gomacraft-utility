@@ -17,7 +17,7 @@ class EmojiTest {
     private static final EmojiTable TABLE = EmojiTable.parse("""
             {"smile": "<:Smile:100>", "kusa": "<:kusa:101>", "kusa_two": "<a:kusa:102>", "ok": "<:ok:103>",
              "left": "<:Same:104>", "right": "<:Same:105>",
-             "bad id": "<:x_x:106>", "no_id": "<:no_id:>", "url": "https://example.com/x.png", "number": 1}
+             "0209": "<:0209:107>", "bad id": "<:x_x:106>", "no_id": "<:no_id:>", "url": "https://example.com/x.png", "number": 1}
             """);
 
     private static List<String> found(String text) {
@@ -27,7 +27,7 @@ class EmojiTest {
 
     @Test
     void readsTheTableAndDropsOnlyTheBrokenItems() {
-        assertEquals(List.of("kusa", "kusa_two", "left", "ok", "right", "smile"),
+        assertEquals(List.of("0209", "kusa", "kusa_two", "left", "ok", "right", "smile"),
                 TABLE.all().stream().map(EmojiTable.Emoji::name).toList());
         assertEquals(4, TABLE.dropped());
         assertTrue(TABLE.get("kusa_two").animated());
@@ -64,6 +64,9 @@ class EmojiTest {
         assertEquals(List.of(":smile:100"), found("gg:smile:"));
         assertEquals(List.of(":smile:100"), found(":unknown:smile:"));
         assertEquals(List.of(), found("dim:minecraft:ok:the_nether"));
+        // 数字と符号だけの名前は、座標と見分けるため、両側が空いているときだけ
+        assertEquals(List.of(":0209:107", ":0209:107"), found(":0209: と　:0209:"));
+        assertEquals(List.of(), found("0:0209:-456 あ:0209: :0209:い"));
         assertEquals(List.of(), found("https://example.com/#a:ok:b <https://example.com/:smile:>"));
         assertEquals(List.of(), found(":smile"));
     }
