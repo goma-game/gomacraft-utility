@@ -76,6 +76,8 @@ public final class EmojiClient {
             received = "";
             table = EmojiTable.EMPTY;
             EmojiImages.clear();
+            // サーバを移っても前の行は残る。次のサーバの一覧で(無ければ文字に)分け直す
+            relayoutChat();
         }
         if (relayout) {
             relayout = false;
