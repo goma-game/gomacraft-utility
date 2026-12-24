@@ -9,7 +9,11 @@ import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
 import gomacraft.utility.screenshot.ShareFlow;
 import gomacraft.utility.screenshot.ShareSettings;
+import gomacraft.utility.screenshot.direct.UploadLedger;
+import gomacraft.utility.screenshot.direct.UploadReply;
+import gomacraft.utility.screenshot.direct.UploadSender;
 import gomacraft.utility.screenshot.net.ScreenshotPayloads;
+import gomacraft.utility.screenshot.net.UploadTicketPayload;
 import gomacraft.utility.mixin.screenshot_share.ConnectionAccessor;
 import gomacraft.utility.settings.ClientSettings;
 import gomacraft.utility.settings.Settings;
@@ -46,9 +50,14 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.Util;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * クライアントの側: 撮ったときのチャット欄の行に「投稿」の文字を足し、押された 1 枚だけをサーバへ送る。
+ * クライアントの側: 撮ったときのチャット欄の行に「投稿」の文字を足し、押された 1 枚だけを送る。
+ *
+ * <p>送る道は 2 つ。サーバから切符({@link UploadTicketPayload})を受けていれば、受け口へ HTTPS で直に送る(画像は
+ * サーバを通らない)。切符が無いときと、Discord へ流れていないと分かって断られたときだけ、サーバを通す道で送る。
  *
  * <p>⚠ 同意は 1 枚ごとのクリック。押さなければ何も送らない(本人が {@code auto_post} を入れている間は、撮った
  * 1 枚をすぐに送る。送れなかったときは、同じ行のボタンで押し直せる)。送れるのはこの起動の中で撮ったものだけ
@@ -78,6 +87,10 @@ public final class ShareClient {
     private static final int MAX_CHUNKS_PER_TICK = 8;
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger LOGGER = LoggerFactory.getLogger(gomacraft.utility.GomacraftUtility.MOD_ID);
+    /** この Mod の版(受け口への要求に載せる)。 */
+    private static final String VERSION = gomacraft.utility.FabricModLookup.INSTANCE
+            .version(gomacraft.utility.GomacraftUtility.MOD_ID).orElse("unknown");
     /** 札 → ファイル。⚠ 札を作るのは画像を書いた thread(バニラの io の pool)なので、触るときは TOKENS で鍵をかける。 */
     private static final Map<String, Path> TOKENS = new LinkedHashMap<>() {
         @Override
@@ -96,6 +109,8 @@ public final class ShareClient {
 
     /** 途中の 1 枚と返事の待ち(主スレッドだけが触る)。押したときの接続に結び付く。 */
     private static final ShareFlow FLOW = new ShareFlow();
+    /** 受け口へ直に送るための切符と、送りの番号(主スレッドだけが触る)。 */
+    private static final UploadLedger LEDGER = new UploadLedger();
 
     /** 各自の手元の設定(普通に押したときの行き先・選ぶ画面を出す修飾キー)。撮った thread からも読む。 */
     private static volatile ShareSettings settings = ShareSettings.defaults();
@@ -117,6 +132,8 @@ public final class ShareClient {
             read(client);
         }));
         // 返事の受け手。受け手を登録した channel だけがサーバに名乗られる(サーバの canSend がこれを見る)
+        ClientPlayNetworking.registerGlobalReceiver(UploadTicketPayload.TYPE, (ticket, context) -> Features.registry()
+                .guardLoaded(ScreenshotFeatures.SHARE, () -> onTicket(ticket)));
         ClientPlayNetworking.registerGlobalReceiver(ScreenshotPayloads.Outcome.TYPE,
                 (outcome, context) -> Features.guard(ScreenshotFeatures.SHARE, () -> onOutcome(outcome)));
         // コマンドはワールドに入るたびに登録し直される。止めている間に入っても、動かし直したら効くように、止めているかは
@@ -141,7 +158,25 @@ public final class ShareClient {
         autoPost = client.get(ShareSettings.AUTO_POST);
     }
 
-    /** つないだサーバが受けるか(専用サーバで、口を開いているときだけ)。 */
+    /** サーバから切符を受けた(止めている間も覚える —— 動かし直した後に、次の渡し直しまで待たせない)。 */
+    public static void onTicket(UploadTicketPayload payload) {
+        if (!LEDGER.receive(Minecraft.getInstance().getConnection(), payload.url(), payload.ticket(),
+                Util.getMillis())) {
+            LOGGER.warn("gomacraft_utility: サーバの渡したスクショの切符の形が違うので、使わない");
+        }
+    }
+
+    /** 今の接続で使える切符(在れば、受け口へ直に送る)。 */
+    private static Optional<UploadLedger.Pass> pass() {
+        return LEDGER.pass(Minecraft.getInstance().getConnection(), Util.getMillis());
+    }
+
+    /** 今の接続から投稿できるか(受け口へ直に送れるか、サーバが受けるか)。 */
+    static boolean canPost() {
+        return pass().isPresent() || serverAccepts();
+    }
+
+    /** つないだサーバが画像を受けるか(専用サーバで、口を開いているときだけ)。 */
     static boolean serverAccepts() {
         Minecraft mc = Minecraft.getInstance();
         ClientPacketListener connection = mc.getConnection();
@@ -288,11 +323,17 @@ public final class ShareClient {
             say("gomacraft_utility.screenshot.expired", "This screenshot can no longer be posted.");
             return;
         }
-        if (!serverAccepts()) {
+        if (!canPost()) {
             say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
             return;
         }
-        Optional<ShareFlow.Post> begun = FLOW.begin(clicked, token, target);
+        // 前に片方だけ投稿できた 1 枚は、残りの側だけを送る
+        Optional<Target> remaining = LEDGER.remaining(token, target);
+        if (remaining.isEmpty()) {
+            say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
+            return;
+        }
+        Optional<ShareFlow.Post> begun = FLOW.begin(clicked, token, remaining.get());
         if (begun.isEmpty()) {
             say("gomacraft_utility.screenshot.busy", "Another screenshot is still being sent. Try again shortly.");
             return;
@@ -300,10 +341,11 @@ public final class ShareClient {
         ShareFlow.Post post = begun.get();
         CompletableFuture.supplyAsync(() -> load(file), Util.backgroundExecutor())
                 .whenComplete((data, error) -> mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE,
-                        () -> onLoaded(post, error == null && data != null ? data : Optional.empty(), auto))));
+                        () -> onLoaded(token, post, error == null && data != null ? data : Optional.empty(),
+                                auto))));
     }
 
-    private static void onLoaded(ShareFlow.Post post, Optional<byte[]> data, boolean auto) {
+    private static void onLoaded(String token, ShareFlow.Post post, Optional<byte[]> data, boolean auto) {
         // 接続が替わる前・止める(動かし直す)前に始めた読み込みの終わりは、何も出さずに捨てる
         if (!FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
             return;
@@ -314,12 +356,23 @@ public final class ShareClient {
                     "Could not read the screenshot, or it is too large to send.");
             return;
         }
-        if (!serverAccepts()) {
+        Optional<UploadLedger.Pass> pass = pass();
+        if (pass.isEmpty() && LEDGER.unresolved(token, Util.getMillis())) {
+            // 前の送りが届いていたかもしれない: サーバを通す道へ流すと、同じ 1 枚が 2 度出うる
+            FLOW.cancel();
+            sayUnknown();
+            return;
+        }
+        if (pass.isEmpty() && !serverAccepts()) {
             FLOW.cancel();
             say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
             return;
         }
-        FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
+        if (pass.isPresent()) {
+            sendDirect(token, post, pass.get(), data.get());
+        } else {
+            FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
+        }
         if (auto) {
             say(Component.translatableWithFallback("gomacraft_utility.screenshot.auto.sending",
                     "Auto-posting screenshot (Post to: %s)...", Component.translatableWithFallback(
@@ -327,6 +380,75 @@ public final class ShareClient {
             return;
         }
         say("gomacraft_utility.screenshot.sending", "Sending the screenshot...");
+    }
+
+    /** 受け口へ直に送る。応答が来るまで、流れは「読み込みの途中」のまま(次の 1 枚を始めない)。 */
+    private static void sendDirect(String token, ShareFlow.Post post, UploadLedger.Pass pass, byte[] image) {
+        long started = Util.getMillis();
+        UploadSender.send(pass, LEDGER.upload(token, started), post.target(), image, VERSION, Util.ioPool())
+                // 帳簿に付けるのは、送っている間に機能を止めていても行う(もう Discord に出ている 1 枚を、動かし直した
+                // 後にもう一度送らない)
+                .thenAccept(answer -> Minecraft.getInstance().execute(() -> Features.registry().guardLoaded(
+                        ScreenshotFeatures.SHARE, () -> {
+                            UploadReply reply = LEDGER.settle(token, answer, started, Util.getMillis());
+                            if (reply.kind() == UploadReply.Kind.POSTED) {
+                                posted(token);
+                            }
+                            Features.guard(ScreenshotFeatures.SHARE, () -> onReply(post, image, reply));
+                        })));
+    }
+
+    /**
+     * 受け口の応答。⚠ 接続が替わった後でも、投稿できたことは覚えて知らせる(もう Discord に出ている)。替わった後に、
+     * サーバを通す道では送り直さない(押したときとは別のサーバへ画像を送らない)。
+     */
+    private static void onReply(ShareFlow.Post post, byte[] image, UploadReply reply) {
+        LOGGER.info("gomacraft_utility: screenshot upload {} {}", reply.kind(), reply.reason());
+        boolean alive = FLOW.alive(Minecraft.getInstance().getConnection(), post);
+        if (alive && reply.kind() == UploadReply.Kind.RELAY && serverAccepts()) {
+            FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
+            return;
+        }
+        if (alive) {
+            FLOW.cancel();
+        }
+        switch (reply.kind()) {
+            case POSTED -> say("gomacraft_utility.screenshot.direct.posted", "Posted the screenshot to Discord.");
+            case PARTIAL -> {
+                FLOW.accepted(Util.getMillis());
+                String done = reply.posted().iterator().next().key();
+                say(Component.translatableWithFallback("gomacraft_utility.screenshot.direct.partial",
+                        "Posted only to %s. Press the button again to post to the other channel.",
+                        Component.translatableWithFallback("gomacraft_utility.screenshot.choose." + done, done)));
+            }
+            case UNKNOWN -> {
+                FLOW.accepted(Util.getMillis());
+                sayUnknown();
+            }
+            case STOP -> sayStopped(reply.reason());
+            case RELAY -> say("gomacraft_utility.screenshot.direct.failed",
+                    "Could not post the screenshot. Try again shortly.");
+        }
+    }
+
+    private static void sayUnknown() {
+        say("gomacraft_utility.screenshot.direct.unknown",
+                "Could not confirm the post. Check Discord. If it is not there, wait about 10 minutes and press "
+                        + "the button again.");
+    }
+
+    private static void sayStopped(String reason) {
+        switch (reason) {
+            case "cooldown" -> say(Result.COOLDOWN.key(), fallback(Result.COOLDOWN));
+            case "player_daily", "total_daily" -> say("gomacraft_utility.screenshot.direct.daily",
+                    "The daily limit for posting screenshots has been reached. Try again tomorrow.");
+            case "too_large" -> say(Result.TOO_LARGE.key(), fallback(Result.TOO_LARGE));
+            // 待っても直らないので、「少し待って」とは言わない
+            case "bad_image" -> say("gomacraft_utility.screenshot.unreadable",
+                    "Could not read the screenshot, or it is too large to send.");
+            default -> say("gomacraft_utility.screenshot.direct.failed",
+                    "Could not post the screenshot. Try again shortly.");
+        }
     }
 
     /**
@@ -376,7 +498,7 @@ public final class ShareClient {
     }
 
     private static void tick() {
-        accepting = serverAccepts();
+        accepting = canPost();
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         // 接続が替わっていたら、途中の 1 枚と返事の待ちはここで捨てられる
         ShareFlow.Post current = FLOW.sending(connection).orElse(null);
@@ -416,14 +538,18 @@ public final class ShareClient {
         }
         Result result = Result.of(outcome.result());
         if (result == Result.ACCEPTED) {
-            // 受け付けられた 1 枚はもう送らない(1 枚 1 回)
-            synchronized (TOKENS) {
-                TOKENS.remove(token.get());
-            }
-            POSTED.add(token.get());
-            FLOW.accepted(Util.getMillis());
+            posted(token.get());
         }
         say(result.key(), fallback(result));
+    }
+
+    /** 受け付けられた 1 枚はもう送らない(1 枚 1 回)。 */
+    private static void posted(String token) {
+        synchronized (TOKENS) {
+            TOKENS.remove(token);
+        }
+        POSTED.add(token);
+        FLOW.accepted(Util.getMillis());
     }
 
     private static String fallback(Result result) {
