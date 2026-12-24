@@ -136,8 +136,29 @@ class DirectUploadTest {
         assertEquals(Kind.UNKNOWN, ledger.settle("t", UploadReply.of(Kind.RELAY, "connect"), 60, 70).kind());
         ledger.settle("t", UploadReply.of(Kind.UNKNOWN, ""), 80, 90);
         assertEquals(first, ledger.upload("t", end - 1), "番号も残す");
+        ledger.settle("t", UploadReply.of(Kind.UNKNOWN, ""), end - 1, end - 1);
         assertFalse(ledger.unresolved("t", end), "過ぎた後の押し直しは、新しい 1 枚と同じ");
         assertNotEquals(first, ledger.upload("t", end));
+    }
+
+    /** 送っている間に機能を止めて動かし直し、同じ 1 枚を押し直した。前の送りの答えが来るまで、サーバを通す道へは流さない。 */
+    @Test
+    void aPostStillBeingSentCountsAsUnresolved() {
+        UploadLedger ledger = new UploadLedger();
+        String first = ledger.upload("t", 0);
+        assertTrue(ledger.unresolved("t", 5));
+        assertEquals(first, ledger.upload("t", 10), "同じ番号で送る");
+        assertEquals(Kind.UNKNOWN, ledger.settle("t", UploadReply.of(Kind.RELAY, "connect"), 10, 20).kind(),
+                "2 回目が断られても、1 回目は届いているかもしれない");
+        ledger.upload("t", 21);
+        assertEquals(Kind.STOP, ledger.settle("t", UploadReply.of(Kind.STOP, "cooldown"), 21, 25).kind());
+        assertEquals(first, ledger.upload("t", 30), "1 回目の答えが来るまで、番号を替えない");
+        ledger.settle("t", UploadReply.of(Kind.RELAY, "connect"), 30, 35);
+        assertEquals(Kind.RELAY, ledger.settle("t", UploadReply.of(Kind.RELAY, "connect"), 0, 40).kind(),
+                "どちらも流れていないと分かれば、戻ってよい");
+        assertFalse(ledger.unresolved("t", 40));
+        ledger.upload("t", 50);
+        assertFalse(ledger.unresolved("t", 50 + UploadLedger.UNRESOLVED_MILLIS), "答えが来ないままでも、忘れる");
     }
 
     @Test

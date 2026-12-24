@@ -2,8 +2,10 @@ package gomacraft.utility.screenshot.direct;
 
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -45,6 +47,11 @@ public final class UploadLedger {
     private final Map<String, String> uploads = bounded();
     /** 札 → 投稿できたか分からなくなった時刻。 */
     private final Map<String, Long> unresolved = bounded();
+    /**
+     * 札 → 答えを待っている送りの、始めた時刻。⚠ 送っている間に機能を止めて動かし直すと、同じ 1 枚をもう一度押せる。その間も
+     * 「分からない」と同じに扱う。答えを受けずに終わった送りは、{@link #UNRESOLVED_MILLIS} で忘れる。
+     */
+    private final Map<String, List<Long>> sending = bounded();
     /** 札 → もう投稿できた側(片方だけ通ったとき)。 */
     private final Map<String, Target> posted = bounded();
 
@@ -95,22 +102,27 @@ public final class UploadLedger {
     }
 
     /**
-     * この 1 枚が、投稿できたか分からないままか。真の間は、サーバを通す道へ流さない(同じ画像が 2 度出うる)。
-     * 長く経ったものは、番号ごと忘れる。
+     * この 1 枚が、投稿できたか分からないままか(答えを待っている間も含む)。真の間は、サーバを通す道へ流さない(同じ画像が
+     * 2 度出うる)。長く経ったものは忘れ、何も残らなければ番号も忘れる。
      */
     public boolean unresolved(String token, long now) {
-        Long since = unresolved.get(token);
-        if (since != null && now - since >= UNRESOLVED_MILLIS) {
-            unresolved.remove(token);
+        boolean known = unresolved.containsKey(token) || sending.containsKey(token);
+        unresolved.computeIfPresent(token, (key, since) -> now - since >= UNRESOLVED_MILLIS ? null : since);
+        sending.computeIfPresent(token, (key, starts) -> {
+            starts.removeIf(start -> now - start >= UNRESOLVED_MILLIS);
+            return starts.isEmpty() ? null : starts;
+        });
+        boolean left = unresolved.containsKey(token) || sending.containsKey(token);
+        if (known && !left) {
             uploads.remove(token);
-            return false;
         }
-        return since != null;
+        return left;
     }
 
-    /** この 1 枚の、送りの番号。 */
+    /** この 1 枚を送り始める。返すのは送りの番号。答えは、同じ {@code now} を添えて {@link #settle} へ渡す。 */
     public String upload(String token, long now) {
         unresolved(token, now);
+        sending.computeIfAbsent(token, key -> new ArrayList<>()).add(now);
         return uploads.computeIfAbsent(token, key -> {
             byte[] bytes = new byte[16];
             RANDOM.nextBytes(bytes);
@@ -125,6 +137,10 @@ public final class UploadLedger {
      * @return 次の動き。前の送りが分からないままの 1 枚は、受け口に断られても、サーバを通す道へは流さない
      */
     public UploadReply settle(String token, UploadReply reply, long started, long now) {
+        sending.computeIfPresent(token, (key, starts) -> {
+            starts.remove((Long) started);
+            return starts.isEmpty() ? null : starts;
+        });
         switch (reply.kind()) {
             // 最初に分からなくなった送りから数える。受け口も最初の 1 回から数え、その間は同じ答えを返す(押し直すたびに
             // 数え直すと、いつまでも送り直せない)
@@ -138,7 +154,10 @@ public final class UploadLedger {
             }
             default -> {
                 unresolved.remove(token);
-                uploads.remove(token);
+                if (!sending.containsKey(token)) {
+                    // 同じ番号の送りがまだ答えを待っている間は、番号を替えない(次の押し直しが別の 1 枚になる)
+                    uploads.remove(token);
+                }
                 if (reply.kind() == UploadReply.Kind.PARTIAL) {
                     posted.put(token, reply.posted().iterator().next());
                 }
