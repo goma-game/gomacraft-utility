@@ -1,6 +1,7 @@
 package gomacraft.utility.screenshot.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import gomacraft.utility.emoji.client.EmojiPicker;
 import gomacraft.utility.screenshot.ChannelNames;
 import gomacraft.utility.screenshot.ScreenshotComment;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
@@ -34,7 +35,8 @@ import org.lwjgl.glfw.GLFW;
  * なので、広げるときは元の大きさで読み直す。
  *
  * <p>fabric 版: forge 版の同じ名前のクラスから写した。違うのは 26.x の口の名前・変換の途中の知らせを受けること(1.21.1 には
- * その口が無く、変換の途中の Enter は GLFW が捨てる)・絵文字の補完が無いこと(Emojiful が無い)。
+ * その口が無く、変換の途中の Enter は GLFW が捨てる)・絵文字の
+ * 選び口がこの Mod の物であること(forge 版は Emojiful の物を使う)。
  */
 final class ConfirmScreen extends Screen {
     private static final int BUTTON_H = 20;
@@ -48,6 +50,8 @@ final class ConfirmScreen extends Screen {
     private final BiConsumer<Target, String> post;
     private final Consumer<String> draft;
     private final boolean commentable;
+    /** 絵文字の選び口と候補。使えなければ null。 */
+    private final EmojiPicker emoji;
     private final Optional<ChannelNames> names;
     /** このサーバにチャットの投稿先が在るか(名前が届いていなければ、在るとみなす)。 */
     private final boolean hasChat;
@@ -77,6 +81,8 @@ final class ConfirmScreen extends Screen {
     private int formX;
     private int formWidth;
     private int commentY;
+    /** 選び口を開くボタンの左端。 */
+    private int emojiX;
     /** 縮めた絵を置いた所。 */
     private int previewX;
     private int previewY;
@@ -104,6 +110,7 @@ final class ConfirmScreen extends Screen {
         this.commentable = commentable;
         this.draft = draft;
         this.post = post;
+        this.emoji = commentable ? EmojiPicker.create() : null;
         for (int key = GLFW.GLFW_KEY_SPACE; key <= GLFW.GLFW_KEY_GRAVE_ACCENT; key++) {
             if (isDown(key)) {
                 held.add(key);
@@ -124,7 +131,8 @@ final class ConfirmScreen extends Screen {
         int middle = bottom - GAP - BUTTON_H;
         commentY = middle - GAP - BUTTON_H;
 
-        EditBox box = new EditBox(font, formX, commentY, formWidth - COUNTER_W, BUTTON_H, text("comment", "Comment"));
+        int boxWidth = formWidth - COUNTER_W - (emoji == null ? 0 : BUTTON_H + 2);
+        EditBox box = new EditBox(font, formX, commentY, boxWidth, BUTTON_H, text("comment", "Comment"));
         box.setMaxLength(ScreenshotComment.MAX_LENGTH);
         if (commentable) {
             box.setValue(comment);
@@ -136,6 +144,13 @@ final class ConfirmScreen extends Screen {
         box.setEditable(commentable);
         box.active = commentable;
         commentBox = addRenderableWidget(box);
+        if (emoji != null) {
+            emojiX = formX + boxWidth + 2;
+            emoji.attach(box, emojiX + BUTTON_H);
+            Button open = addRenderableWidget(Button.builder(Component.empty(), button -> emoji.toggle())
+                    .bounds(emojiX, commentY, BUTTON_H, BUTTON_H).build());
+            open.setTooltip(Tooltip.create(text("emoji", "Emoji")));
+        }
 
         int each = (formWidth - LABEL_W - GAP) / (hasChat ? 2 : 1);
         if (hasChat) {
@@ -229,6 +244,13 @@ final class ConfirmScreen extends Screen {
             moved = 0;
             return true;
         }
+        if (emoji != null && emoji.mouseClicked(event, doubled)) {
+            // キーで開いた後は、開くボタンに焦点が残っている。そのままだと、続けて打った字が消え、Enter が開け閉めになる
+            if (getFocused() != commentBox) {
+                setFocused(commentBox);
+            }
+            return true;
+        }
         if (super.mouseClicked(event, doubled)) {
             // マウスで押した後も、Enter は「投稿する」のままにする(押した物に焦点が残ると、Enter がそれを押し直す)。
             // ⚠ 焦点を移したら、引きずりは終わりにする(続けると、押しながら動かした分だけコメントが選ばれ、次の字で消える)
@@ -271,7 +293,8 @@ final class ConfirmScreen extends Screen {
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         if (zoom == null) {
-            return super.mouseScrolled(x, y, scrollX, scrollY);
+            return (emoji != null && emoji.mouseScrolled(x, y, scrollX, scrollY))
+                    || super.mouseScrolled(x, y, scrollX, scrollY);
         }
         zoom.zoom(x, y, Math.pow(1.25, scrollY));
         return true;
@@ -286,6 +309,9 @@ final class ConfirmScreen extends Screen {
             if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
                 zoom = null;
             }
+            return true;
+        }
+        if (emoji != null && emoji.keyPressed(event)) {
             return true;
         }
         // Enter は「投稿する」。ボタンや印に移っているときは、それを押す(バニラのとおり)
@@ -305,13 +331,13 @@ final class ConfirmScreen extends Screen {
     @Override
     public boolean charTyped(CharacterEvent event) {
         held.removeIf(key -> !isDown(key));
-        return zoom != null || !held.isEmpty() || super.charTyped(event);
+        return zoom != null || !held.isEmpty() || (emoji != null && emoji.charTyped(event)) || super.charTyped(event);
     }
 
     @Override
     public boolean preeditUpdated(PreeditEvent event) {
         composing = event != null;
-        return super.preeditUpdated(event);
+        return (emoji != null && emoji.preeditUpdated(event)) || super.preeditUpdated(event);
     }
 
     // ---- 絵の受け取りと後始末(主スレッド)
@@ -378,6 +404,10 @@ final class ConfirmScreen extends Screen {
         }
         graphics.text(font, text("target", "Post to"), formX, commentY + BUTTON_H + GAP + 6, 0xFFE0E0E0);
         renderPreview(graphics, mouseX, mouseY);
+        if (emoji != null) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EmojiPicker.ICON, emojiX + 5, commentY + 5, 10, 10);
+            emoji.render(graphics, font, mouseX, mouseY);
+        }
     }
 
     private void renderPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

@@ -14,7 +14,11 @@
     "screenshot_share.ConnectionAccessor",
     "chat_image_viewer.ChatScreenClickMixin",
     "chat_image_viewer.ChatScreenPreviewMixin",
-    "chat_link.ChatComponentLinkMixin"
+    "chat_link.ChatComponentLinkMixin",
+    "chat_emoji.GuiMessageMixin",
+    "chat_emoji.ChatComponentAccessor",
+    "chat_emoji.KeyboardHandlerAccessor",
+    "chat_emoji.CachedFontProviderMixin"
   ],
   "server": []
 }

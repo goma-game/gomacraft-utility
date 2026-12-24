@@ -49,6 +49,8 @@ public final class Features {
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
         // 座標の共有に、写しやすい値と Web の地図のリンクを足す(#183)
         features.addAll(gomacraft.utility.location.LocationFeatures.all());
+        // チャットの Discord のカスタム絵文字(#201。fabric 版だけ)
+        features.addAll(gomacraft.utility.emoji.EmojiFeatures.all());
         if (selftest) {
             for (String id : SELFTEST_FEATURES) {
                 features.add(() -> id);
