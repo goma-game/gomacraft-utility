@@ -43,6 +43,21 @@ class InboxStateTest {
         assertArrayEquals(data, last.done());
     }
 
+    /** コメントは、同じ番号の次の 1 枚にだけ付く。形の違うコメントは、落とさずに 1 枚ごと断る。 */
+    @Test
+    void aCommentBelongsToTheUploadItNames() {
+        byte[] data = png(100);
+        InboxState state = new InboxState();
+        state.comment(A, 7, "夕焼け");
+        InboxState.Step step = state.accept(A, 7, data.length, 0, 0, data, 0, false);
+        assertEquals("夕焼け", step.comment());
+        state.comment(B, 1, "別の 1 枚");
+        assertEquals("", state.accept(B, 2, data.length, 0, 0, data, 0, false).comment());
+        InboxState other = new InboxState();
+        other.comment(A, 1, "a\nb");
+        assertEquals(Result.BROKEN, other.accept(A, 1, data.length, 0, 0, data, 0, false).result());
+    }
+
     @Test
     void dropsAnUploadWhoseChunksAreOutOfOrderOrMisSized() {
         InboxState state = new InboxState();

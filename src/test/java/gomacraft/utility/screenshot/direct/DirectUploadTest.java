@@ -285,7 +285,7 @@ class DirectUploadTest {
 
     private static UploadReply send(String root, byte[] image, int seconds) throws Exception {
         UploadLedger.Pass pass = new UploadLedger.Pass(root + "/v1/screenshots", "t.s");
-        return UploadSender.send(pass, "0".repeat(32), Target.BOTH, image, "test", Runnable::run)
+        return UploadSender.send(pass, "0".repeat(32), Target.BOTH, "夕焼け", image, "test", Runnable::run)
                 .get(seconds, TimeUnit.SECONDS);
     }
 

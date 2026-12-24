@@ -18,7 +18,7 @@ class ShareFlowTest {
             ShareFlow flow = new ShareFlow();
             Object before = new Object();
             Object after = new Object();
-            ShareFlow.Post old = flow.begin(before, "t", Target.CHAT).orElseThrow();
+            ShareFlow.Post old = flow.begin(before, "t", Target.CHAT, "").orElseThrow();
             if (stage >= 1) {
                 assertTrue(flow.alive(before, old));
                 flow.loaded(old, 7, DATA);
@@ -26,11 +26,11 @@ class ShareFlowTest {
             }
             if (stage == 2) {
                 flow.sent(old, 1, 1);
-                assertTrue(flow.begin(before, "t", Target.CHAT).isEmpty(), "返事を待つ間は、同じ 1 枚を重ねない");
+                assertTrue(flow.begin(before, "t", Target.CHAT, "").isEmpty(), "返事を待つ間は、同じ 1 枚を重ねない");
             }
             assertTrue(flow.sending(after).isEmpty(), "段 " + stage);
             assertTrue(flow.outcome(after, 7).isEmpty(), "段 " + stage);
-            ShareFlow.Post fresh = flow.begin(after, "t", Target.CHAT).orElseThrow();
+            ShareFlow.Post fresh = flow.begin(after, "t", Target.CHAT, "").orElseThrow();
             assertFalse(flow.alive(after, old), "前の読み込みの終わりは、新しい 1 枚に触らない");
             assertTrue(flow.alive(after, fresh));
             flow.loaded(fresh, 8, DATA);

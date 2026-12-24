@@ -47,6 +47,8 @@ public final class ServerInbox {
         // 受け手を登録した channel だけが相手に名乗られる(クライアントの canSend がこれを見る)
         ServerPlayNetworking.registerGlobalReceiver(ScreenshotPayloads.Chunk.TYPE,
                 (chunk, context) -> handle(chunk, context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(ScreenshotPayloads.Comment.TYPE,
+                (comment, context) -> handleComment(comment, context.player()));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % 20 == 0) {
                 Features.guard(ScreenshotFeatures.INBOX, () -> {
@@ -80,6 +82,12 @@ public final class ServerInbox {
         Features.guard(ScreenshotFeatures.INBOX, () -> accept(player, chunk));
     }
 
+    /** コメントを受ける(主スレッド。続く最初の切れ端に付ける)。 */
+    static void handleComment(ScreenshotPayloads.Comment comment, ServerPlayer player) {
+        Features.guard(ScreenshotFeatures.INBOX,
+                () -> STATE.comment(player.getUUID(), comment.upload(), comment.text()));
+    }
+
     private static void accept(ServerPlayer player, ScreenshotPayloads.Chunk chunk) {
         boolean spoolFull = false;
         if (chunk.index() == 0) {
@@ -97,12 +105,13 @@ public final class ServerInbox {
             reply(player, chunk.upload(), step.result());
         }
         if (step.done() != null) {
-            store(player, chunk.upload(), step.done(), step.target());
+            store(player, chunk.upload(), step);
         }
     }
 
     /** 揃った 1 枚を、主スレッドの外で確かめて書く。結果は主スレッドへ戻して返す。 */
-    private static void store(ServerPlayer player, int upload, byte[] image, ScreenshotRules.Target target) {
+    private static void store(ServerPlayer player, int upload, InboxState.Step step) {
+        byte[] image = step.done();
         MinecraftServer server = player.level().getServer();
         // 名前と誰かは接続から決める(payload の中の値は使わない)
         String name = player.getGameProfile().name();
@@ -117,7 +126,8 @@ public final class ServerInbox {
             } else {
                 try {
                     ScreenshotRules.Format format = ScreenshotRules.sniff(image).orElseThrow();
-                    Spool.write(spool(), image, format, target, name, id, Instant.now(), RANDOM.nextInt());
+                    Spool.write(spool(), image, format, step.target(), step.comment(), name, id, Instant.now(),
+                            RANDOM.nextInt());
                     result = Result.ACCEPTED;
                 } catch (Spool.FullException e) {
                     result = Result.SPOOL_FULL;

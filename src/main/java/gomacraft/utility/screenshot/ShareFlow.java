@@ -21,17 +21,24 @@ public final class ShareFlow {
     public static final class Post {
         private final String token;
         private final Target target;
+        private final String comment;
         private int upload;
         private byte[] data;
         private int next;
 
-        private Post(String token, Target target) {
+        private Post(String token, Target target, String comment) {
             this.token = token;
             this.target = target;
+            this.comment = comment;
         }
 
         public Target target() {
             return target;
+        }
+
+        /** 付けるコメント(無ければ空)。 */
+        public String comment() {
+            return comment;
         }
 
         public int upload() {
@@ -89,12 +96,12 @@ public final class ShareFlow {
     }
 
     /** 1 枚を始める。途中の 1 枚が在るか、同じ札の返事を待っていれば空。 */
-    public Optional<Post> begin(Object now, String token, Target target) {
+    public Optional<Post> begin(Object now, String token, Target target, String comment) {
         sync(now);
         if (current != null || awaiting.containsValue(token)) {
             return Optional.empty();
         }
-        current = new Post(token, target);
+        current = new Post(token, target, comment);
         return Optional.of(current);
     }
 

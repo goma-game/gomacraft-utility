@@ -133,6 +133,8 @@ dependencies {
     compileOnly "maven.modrinth:natures-compass:${natures_compass_version}"
     compileOnly "maven.modrinth:explorers-compass:${explorers_compass_version}"
     compileOnly "maven.modrinth:mcjtylib:${mcjtylib_version}"
+    // screenshot_share: 確かめの画面のコメントの欄で、Emojiful の選び口と補完の部品を使う(在るときだけ呼ぶ)
+    compileOnly("maven.modrinth:emojiful:${emojiful_version}") { transitive = false }
     // vanilla_server_join_adastra_gravity: 惑星のデータの型(PlanetData)と読み口(ClientData)だけを使う
     compileOnly "maven.modrinth:ad-astra:${adastra_version}"
     // 当て先の試験(MixinTargetsTest)が、当て先のクラスとメソッドが組み立ての版に在ることを ASM で読む

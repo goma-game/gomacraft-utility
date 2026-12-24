@@ -1,5 +1,6 @@
 package gomacraft.utility.screenshot.direct;
 
+import gomacraft.utility.screenshot.ScreenshotComment;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
 import gomacraft.utility.screenshot.direct.UploadReply.Kind;
@@ -66,22 +67,23 @@ public final class UploadSender {
      * 送って、応答を読む。返る未来は失敗で終わらない(失敗も {@link UploadReply} にする)。
      *
      * @param upload  送りの番号(32 桁の 16 進)
+     * @param comment 付けるコメント(空ならヘッダごと付けない)
      * @param version この Mod の版({@code User-Agent} に載せる)
      * @param worker  待つ間ふさいでよい実行の口
      */
-    public static CompletableFuture<UploadReply> send(UploadLedger.Pass pass, String upload, Target target, byte[] image,
-            String version, Executor worker) {
-        return CompletableFuture.supplyAsync(() -> exchange(pass, upload, target, image, version), worker)
+    public static CompletableFuture<UploadReply> send(UploadLedger.Pass pass, String upload, Target target, String comment,
+            byte[] image, String version, Executor worker) {
+        return CompletableFuture.supplyAsync(() -> exchange(pass, upload, target, comment, image, version), worker)
                 // 応答の本文が途中で止まったときも、画面の側を待たせ続けない
                 .completeOnTimeout(UploadReply.of(Kind.UNKNOWN, "timeout"), TOTAL.toSeconds() + 5, TimeUnit.SECONDS)
                 .exceptionally(error -> UploadReply.of(Kind.UNKNOWN, "error"));
     }
 
-    private static UploadReply exchange(UploadLedger.Pass pass, String upload, Target target, byte[] image,
-            String version) {
+    private static UploadReply exchange(UploadLedger.Pass pass, String upload, Target target, String comment,
+            byte[] image, String version) {
         Body body = new Body(image);
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(pass.url()))
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(pass.url()))
                     .timeout(TOTAL)
                     .header("X-Screenshot-Ticket", pass.ticket())
                     .header("X-Screenshot-Upload", upload)
@@ -90,10 +92,12 @@ public final class UploadSender {
                             ? "image/png" : "image/jpeg")
                     .header("User-Agent", "gomacraft-utility/" + version)
                     // 長さが決まっている本文なので、Content-Length が付く
-                    .POST(body)
-                    .build();
+                    .POST(body);
+            if (!comment.isEmpty()) {
+                request.header("X-Screenshot-Comment", ScreenshotComment.header(comment));
+            }
             HttpResponse<InputStream> response =
-                    Http.CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                    Http.CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream reply = response.body()) {
                 return UploadReply.read(response.statusCode(), reply.readNBytes(MAX_REPLY), target);
             }

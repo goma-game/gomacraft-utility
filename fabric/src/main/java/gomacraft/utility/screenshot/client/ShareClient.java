@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import gomacraft.utility.Features;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
+import gomacraft.utility.screenshot.ChannelNames;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
@@ -107,15 +108,29 @@ public final class ShareClient {
         }
     });
 
+    /** 札 → 書きかけのコメント(押し直したときに続きから書ける。主スレッドだけが触る)。 */
+    private static final Map<String, String> DRAFTS = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > MAX_TOKENS;
+        }
+    };
+
     /** 途中の 1 枚と返事の待ち(主スレッドだけが触る)。押したときの接続に結び付く。 */
     private static final ShareFlow FLOW = new ShareFlow();
     /** 受け口へ直に送るための切符と、送りの番号(主スレッドだけが触る)。 */
     private static final UploadLedger LEDGER = new UploadLedger();
 
-    /** 各自の手元の設定(普通に押したときの行き先・選ぶ画面を出す修飾キー)。撮った thread からも読む。 */
+    /** 各自の手元の設定(普通に押したときの行き先・確かめの画面を出す修飾キー)。撮った thread からも読む。 */
     private static volatile ShareSettings settings = ShareSettings.defaults();
     /** 撮ったらすぐに投稿するか(各自の手元の設定)。撮った thread からも読む。 */
     private static volatile boolean autoPost;
+    /** ふつうに押したとき・撮ってすぐのときに、確かめの画面を開くか(各自の手元の設定)。 */
+    private static boolean confirmClick;
+    private static boolean confirmAutoPost;
+    /** 投稿先のチャンネルの名前と、それを受けた接続(主スレッドだけが触る)。 */
+    private static ChannelNames names;
+    private static ClientPacketListener namesFrom;
     /** つないだサーバが受けるか(主スレッドが tick ごとに書き、撮った thread が読む)。 */
     private static volatile boolean accepting;
 
@@ -128,12 +143,16 @@ public final class ShareClient {
         client.register(ShareSettings.DEFAULT_TARGET);
         client.register(ShareSettings.CHOOSER_MODIFIER);
         client.register(ShareSettings.AUTO_POST);
+        client.register(ShareSettings.CONFIRM_CLICK);
+        client.register(ShareSettings.CONFIRM_AUTO_POST);
         client.onChange(() -> Features.guard(ScreenshotFeatures.SHARE, () -> {
             read(client);
         }));
         // 返事の受け手。受け手を登録した channel だけがサーバに名乗られる(サーバの canSend がこれを見る)
         ClientPlayNetworking.registerGlobalReceiver(UploadTicketPayload.TYPE, (ticket, context) -> Features.registry()
                 .guardLoaded(ScreenshotFeatures.SHARE, () -> onTicket(ticket)));
+        ClientPlayNetworking.registerGlobalReceiver(ScreenshotPayloads.Channels.TYPE, (names, context) ->
+                Features.registry().guardLoaded(ScreenshotFeatures.SHARE, () -> onChannelNames(names.json())));
         ClientPlayNetworking.registerGlobalReceiver(ScreenshotPayloads.Outcome.TYPE,
                 (outcome, context) -> Features.guard(ScreenshotFeatures.SHARE, () -> onOutcome(outcome)));
         // コマンドはワールドに入るたびに登録し直される。止めている間に入っても、動かし直したら効くように、止めているかは
@@ -156,6 +175,8 @@ public final class ShareClient {
     private static void read(ClientSettings client) {
         settings = ShareSettings.from(client);
         autoPost = client.get(ShareSettings.AUTO_POST);
+        confirmClick = client.get(ShareSettings.CONFIRM_CLICK);
+        confirmAutoPost = client.get(ShareSettings.CONFIRM_AUTO_POST);
     }
 
     /** サーバから切符を受けた(止めている間も覚える —— 動かし直した後に、次の渡し直しまで待たせない)。 */
@@ -174,6 +195,11 @@ public final class ShareClient {
     /** 今の接続から投稿できるか(受け口へ直に送れるか、サーバが受けるか)。 */
     static boolean canPost() {
         return pass().isPresent() || serverAccepts();
+    }
+
+    /** つないだサーバが、コメントを受けるか(前の版のサーバは、この口を持たない)。 */
+    private static boolean serverTakesComments() {
+        return ClientPlayNetworking.canSend(ScreenshotPayloads.Comment.TYPE);
     }
 
     /** つないだサーバが画像を受けるか(専用サーバで、口を開いているときだけ)。 */
@@ -257,17 +283,35 @@ public final class ShareClient {
                         }));
     }
 
-    /** 修飾キーを押しながらなら行き先を選ぶ画面を出し、そうでなければ設定の既定の行き先へ送る。 */
+    /** 修飾キーを押しながらか、設定で決めていれば確かめの画面を出し、そうでなければ設定の既定の行き先へ送る。 */
     private static void choose(String token) {
         Minecraft mc = Minecraft.getInstance();
         ClientPacketListener clicked = mc.getConnection();
-        if (!modifierDown()) {
-            post(token, settings.defaultTarget(), clicked, false);
+        // 書きかけのコメントが在るなら、見せずに付けて投稿しない(画面で確かめてもらう)
+        if (!modifierDown() && !confirmClick && DRAFTS.getOrDefault(token, "").isEmpty()) {
+            post(token, settings.defaultTarget(), "", clicked, false);
             return;
         }
         // チャット欄のクリックの処理が終わってから開く(チャット欄が閉じる順と重ねない)
-        mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE, () -> mc.gui.setScreen(new TargetScreen(
-                target -> Features.guard(ScreenshotFeatures.SHARE, () -> post(token, target, clicked, false))))));
+        mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE, () -> confirm(token, clicked)));
+    }
+
+    /** 確かめの画面を開く。 */
+    private static void confirm(String token, ClientPacketListener clicked) {
+        Minecraft mc = Minecraft.getInstance();
+        if (clicked != mc.getConnection()) {
+            return;
+        }
+        Optional<Path> file = postable(token);
+        if (file.isEmpty()) {
+            return;
+        }
+        // 片方だけ投稿できた 1 枚は、残りの側を選んでおく
+        Target rest = LEDGER.remaining(token, Target.BOTH).orElse(Target.BOTH);
+        mc.gui.setScreen(new ConfirmScreen(file.get(), rest == Target.BOTH ? settings.defaultTarget() : rest,
+                channelNames(), DRAFTS.getOrDefault(token, ""), pass().isPresent() || serverTakesComments(),
+                text -> DRAFTS.put(token, text), (target, comment) -> Features.guard(ScreenshotFeatures.SHARE,
+                        () -> post(token, target, comment, clicked, false))));
     }
 
     private static boolean modifierDown() {
@@ -288,11 +332,22 @@ public final class ShareClient {
             // 書いている間に設定を切った・接続が替わった
             return;
         }
+        if (confirmAutoPost) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.gui.screen() != null) {
+                // ほかの画面の上に開くと、その画面(持ち物など)を閉じてしまう
+                say("gomacraft_utility.screenshot.auto.screen_open",
+                        "Another screen was open, so the confirmation did not appear. Use the button to post.");
+                return;
+            }
+            confirm(token, taken);
+            return;
+        }
         if (!FLOW.readyForAuto(taken, Util.getMillis())) {
             sayAutoSkipped();
             return;
         }
-        post(token, settings.defaultTarget(), taken, true);
+        post(token, settings.defaultTarget(), "", taken, true);
     }
 
     private static void sayAutoSkipped() {
@@ -300,16 +355,8 @@ public final class ShareClient {
                 "Skipped auto-posting this screenshot. Wait a moment and use the button to post it manually.");
     }
 
-    /**
-     * @param clicked 「投稿」を押した(すぐに投稿するなら、撮った)ときの接続
-     * @param auto    撮ったものを自動で投稿するか(知らせの文だけが違う)
-     */
-    private static void post(String token, Target target, ClientPacketListener clicked, boolean auto) {
-        Minecraft mc = Minecraft.getInstance();
-        if (clicked != mc.getConnection()) {
-            // 行き先を選ぶ画面を出している間に、接続が替わった
-            return;
-        }
+    /** 札の画像。もう投稿できないなら、理由を知らせて空。 */
+    private static Optional<Path> postable(String token) {
         // ⚠ 札は受け付けられる(ACCEPTED)まで残す(COOLDOWN・BUSY・BROKEN のあとで押し直せるように)
         Path file;
         synchronized (TOKENS) {
@@ -317,23 +364,43 @@ public final class ShareClient {
         }
         if (file == null && POSTED.contains(token)) {
             say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
-            return;
+            return Optional.empty();
         }
         if (file == null) {
             say("gomacraft_utility.screenshot.expired", "This screenshot can no longer be posted.");
-            return;
+            return Optional.empty();
         }
         if (!canPost()) {
             say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
+            return Optional.empty();
+        }
+        return Optional.of(file);
+    }
+
+    /**
+     * @param clicked 「投稿」を押した(すぐに投稿するなら、撮った)ときの接続
+     * @param comment 付けるコメント(無ければ空)
+     * @param auto    撮ったものを自動で投稿するか(知らせの文だけが違う)
+     */
+    private static void post(String token, Target target, String comment, ClientPacketListener clicked,
+            boolean auto) {
+        Minecraft mc = Minecraft.getInstance();
+        if (clicked != mc.getConnection()) {
+            // 行き先を選ぶ画面を出している間に、接続が替わった
             return;
         }
+        Optional<Path> found = postable(token);
+        if (found.isEmpty()) {
+            return;
+        }
+        Path file = found.get();
         // 前に片方だけ投稿できた 1 枚は、残りの側だけを送る
         Optional<Target> remaining = LEDGER.remaining(token, target);
         if (remaining.isEmpty()) {
             say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
             return;
         }
-        Optional<ShareFlow.Post> begun = FLOW.begin(clicked, token, remaining.get());
+        Optional<ShareFlow.Post> begun = FLOW.begin(clicked, token, remaining.get(), comment);
         if (begun.isEmpty()) {
             say("gomacraft_utility.screenshot.busy", "Another screenshot is still being sent. Try again shortly.");
             return;
@@ -371,6 +438,7 @@ public final class ShareClient {
         if (pass.isPresent()) {
             sendDirect(token, post, pass.get(), data.get());
         } else {
+            warnIfCommentLost(post);
             FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
         }
         if (auto) {
@@ -382,10 +450,34 @@ public final class ShareClient {
         say("gomacraft_utility.screenshot.sending", "Sending the screenshot...");
     }
 
+    /** この 1 枚はサーバを通す道で送るのに、サーバがコメントを受けられない。黙って落とさずに知らせる。 */
+    private static void warnIfCommentLost(ShareFlow.Post post) {
+        if (!post.comment().isEmpty() && !serverTakesComments()) {
+            say("gomacraft_utility.screenshot.comment_lost",
+                    "This server cannot receive comments, so the screenshot is posted without yours.");
+        }
+    }
+
+    /** サーバから投稿先のチャンネルの名前を受けた。 */
+    public static void onChannelNames(String json) {
+        try {
+            names = ChannelNames.parse(json);
+            namesFrom = Minecraft.getInstance().getConnection();
+        } catch (RuntimeException wrong) {
+            LOGGER.warn("gomacraft_utility: サーバの渡した投稿先の名前の形が違うので、使わない");
+        }
+    }
+
+    private static Optional<ChannelNames> channelNames() {
+        return namesFrom != null && namesFrom == Minecraft.getInstance().getConnection() ? Optional.of(names)
+                : Optional.empty();
+    }
+
     /** 受け口へ直に送る。応答が来るまで、流れは「読み込みの途中」のまま(次の 1 枚を始めない)。 */
     private static void sendDirect(String token, ShareFlow.Post post, UploadLedger.Pass pass, byte[] image) {
         long started = Util.getMillis();
-        UploadSender.send(pass, LEDGER.upload(token, started), post.target(), image, VERSION, Util.ioPool())
+        UploadSender.send(pass, LEDGER.upload(token, started), post.target(), post.comment(), image, VERSION,
+                        Util.ioPool())
                 // 帳簿に付けるのは、送っている間に機能を止めていても行う(もう Discord に出ている 1 枚を、動かし直した
                 // 後にもう一度送らない)
                 .thenAccept(answer -> Minecraft.getInstance().execute(() -> Features.registry().guardLoaded(
@@ -406,6 +498,7 @@ public final class ShareClient {
         LOGGER.info("gomacraft_utility: screenshot upload {} {}", reply.kind(), reply.reason());
         boolean alive = FLOW.alive(Minecraft.getInstance().getConnection(), post);
         if (alive && reply.kind() == UploadReply.Kind.RELAY && serverAccepts()) {
+            warnIfCommentLost(post);
             FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
             return;
         }
@@ -524,6 +617,9 @@ public final class ShareClient {
             int from = next * ScreenshotRules.CHUNK_BYTES;
             byte[] piece = java.util.Arrays.copyOfRange(current.data(), from,
                     from + ScreenshotRules.chunkLength(total, next));
+            if (next == 0 && !current.comment().isEmpty() && serverTakesComments()) {
+                ClientPlayNetworking.send(new ScreenshotPayloads.Comment(current.upload(), current.comment()));
+            }
             ClientPlayNetworking.send(new ScreenshotPayloads.Chunk(current.upload(), total, next,
                     current.target().ordinal(), piece));
         }
@@ -549,6 +645,7 @@ public final class ShareClient {
             TOKENS.remove(token);
         }
         POSTED.add(token);
+        DRAFTS.remove(token);
         FLOW.accepted(Util.getMillis());
     }
 

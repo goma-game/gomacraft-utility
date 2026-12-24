@@ -1,6 +1,8 @@
 package gomacraft.utility.screenshot.net;
 
 import gomacraft.utility.GomacraftUtility;
+import gomacraft.utility.screenshot.ChannelNames;
+import gomacraft.utility.screenshot.ScreenshotComment;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -36,6 +38,40 @@ public final class ScreenshotPayloads {
 
         @Override
         public Type<Chunk> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * 1 枚に付けるコメント。最初の切れ端の直前に、同じ送りの番号で 1 回だけ送る(コメントが無ければ送らない)。
+     * ⚠ 切れ端の形を変えずに足した口なので、この口を名乗らない相手は、コメントを受けられない前の版。
+     */
+    public record Comment(int upload, String text) implements CustomPacketPayload {
+        public static final Type<Comment> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "screenshot_comment"));
+        public static final StreamCodec<ByteBuf, Comment> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Comment::upload,
+                ByteBufCodecs.stringUtf8(ScreenshotComment.MAX_LENGTH), Comment::text,
+                Comment::new);
+
+        @Override
+        public Type<Comment> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * 投稿先のチャンネルの名前(サーバ → クライアント。画面に出すだけ)。中身は {@link ChannelNames} の JSON の文
+     * (サーバは読み替えない)。
+     */
+    public record Channels(String json) implements CustomPacketPayload {
+        public static final Type<Channels> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "screenshot_channels"));
+        public static final StreamCodec<ByteBuf, Channels> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(ChannelNames.MAX_JSON), Channels::json, Channels::new);
+
+        @Override
+        public Type<Channels> type() {
             return TYPE;
         }
     }
