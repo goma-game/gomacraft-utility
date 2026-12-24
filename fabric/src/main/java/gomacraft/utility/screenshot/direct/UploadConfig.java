@@ -29,8 +29,8 @@ public record UploadConfig(String url, String server, String key) {
     /** 使わない形。 */
     public static final UploadConfig OFF = new UploadConfig("", "", "");
 
-    private static final Pattern URL =
-            Pattern.compile("https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?/[A-Za-z0-9._~/-]+");
+    /** ⚠ ポートは書けない形にする(範囲の外の値が通ると、つないだ全員が投稿できなくなる)。 */
+    private static final Pattern URL = Pattern.compile("https://[A-Za-z0-9][A-Za-z0-9.-]*/[A-Za-z0-9._~/-]+");
     private static final Pattern SERVER = Pattern.compile("[a-z0-9_]{1,32}");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_-]{32,128}");
     private static final Pattern ENTRY = Pattern.compile("([a-z]+)\\s*=\\s*\"([^\"]*)\"\\s*(#.*)?");

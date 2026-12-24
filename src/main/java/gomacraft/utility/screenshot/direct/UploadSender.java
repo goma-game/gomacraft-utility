@@ -5,17 +5,16 @@ import gomacraft.utility.screenshot.ScreenshotRules.Target;
 import gomacraft.utility.screenshot.direct.UploadReply.Kind;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
-import javax.net.ssl.SSLHandshakeException;
 
 /** 1 枚を受け口へ HTTPS で送る(ゲームの通信とは別の糸で)。Minecraft に依らない。 */
 public final class UploadSender {
@@ -31,6 +30,33 @@ public final class UploadSender {
                 .connectTimeout(CONNECT)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
+    }
+
+    /**
+     * 画像を送る本文。{@link #started} で、送り始めたかが分かる。
+     *
+     * <p>⚠ 失敗したときに画像が出ていたかは、例外の種類では決めない(TLS の握手の途中の失敗も、送った後の切断も、同じ
+     * {@code SSLException} で来る)。{@code HttpClient} が本文を取りに来るのは、つないで握手を終え、頭を送った後なので、
+     * 取りに来ていなければ、画像は 1 バイトも出ていない。
+     */
+    private static final class Body implements HttpRequest.BodyPublisher {
+        private final HttpRequest.BodyPublisher image;
+        volatile boolean started;
+
+        Body(byte[] image) {
+            this.image = HttpRequest.BodyPublishers.ofByteArray(image);
+        }
+
+        @Override
+        public long contentLength() {
+            return image.contentLength();
+        }
+
+        @Override
+        public void subscribe(Flow.Subscriber<? super ByteBuffer> subscriber) {
+            started = true;
+            image.subscribe(subscriber);
+        }
     }
 
     private UploadSender() {
@@ -53,9 +79,9 @@ public final class UploadSender {
 
     private static UploadReply exchange(UploadLedger.Pass pass, String upload, Target target, byte[] image,
             String version) {
-        HttpRequest request;
+        Body body = new Body(image);
         try {
-            request = HttpRequest.newBuilder(URI.create(pass.url()))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(pass.url()))
                     .timeout(TOTAL)
                     .header("X-Screenshot-Ticket", pass.ticket())
                     .header("X-Screenshot-Upload", upload)
@@ -63,26 +89,19 @@ public final class UploadSender {
                     .header("Content-Type", ScreenshotRules.sniff(image).orElseThrow() == ScreenshotRules.Format.PNG
                             ? "image/png" : "image/jpeg")
                     .header("User-Agent", "gomacraft-utility/" + version)
-                    // 配列から送るので、長さ(Content-Length)が付く
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(image))
+                    // 長さが決まっている本文なので、Content-Length が付く
+                    .POST(body)
                     .build();
-        } catch (RuntimeException e) {
-            return UploadReply.of(Kind.RELAY, "request");
-        }
-        try {
             HttpResponse<InputStream> response =
                     Http.CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream body = response.body()) {
-                return UploadReply.read(response.statusCode(), body.readNBytes(MAX_REPLY));
+            try (InputStream reply = response.body()) {
+                return UploadReply.read(response.statusCode(), reply.readNBytes(MAX_REPLY), target);
             }
-        } catch (ConnectException | HttpConnectTimeoutException | SSLHandshakeException e) {
-            // つながらなかった: 画像は 1 バイトも出ていない
-            return UploadReply.of(Kind.RELAY, "connect");
-        } catch (IOException e) {
-            return UploadReply.of(Kind.UNKNOWN, "io");
+        } catch (IOException | RuntimeException e) {
+            return body.started ? UploadReply.of(Kind.UNKNOWN, "io") : UploadReply.of(Kind.RELAY, "connect");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return UploadReply.of(Kind.UNKNOWN, "interrupted");
+            return body.started ? UploadReply.of(Kind.UNKNOWN, "interrupted") : UploadReply.of(Kind.RELAY, "interrupted");
         }
     }
 }

@@ -62,6 +62,7 @@ class DirectUploadTest {
     void theSkinIsTheLastPartOfTheTextureUrlAndMayBeMissing() {
         String textures = "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.example.com/texture/abc123\"}}}";
         assertEquals(Optional.of("abc123"), UploadTicket.skinId(base64(textures)));
+        assertEquals(Optional.of("abc123"), UploadTicket.skinId(base64(textures.replace("abc123", "ABC123/"))));
         assertEquals(Optional.empty(), UploadTicket.skinId(base64("{\"textures\":{}}")));
         assertEquals(Optional.empty(), UploadTicket.skinId("not base64 !"));
     }
@@ -81,7 +82,7 @@ class DirectUploadTest {
         assertFalse(config.toString().contains(key));
         assertFalse(UploadConfig.parse("url = \"\"\n").enabled());
         for (String bad : new String[] {
-                "", "url = \"http://shots.example.com/v1\"", "url = \"" + URL + "?a=b\"", "url = \"" + URL + "\"",
+                "", "url = \"http://shots.example.com/v1\"", "url = \"https://shots.example.com:70000/v1\"", "url = \"" + URL + "?a=b\"", "url = \"" + URL + "\"",
                 "url = \"" + URL + "\"\nserver = \"example\"\nkey = \"secret!\"",
                 "url = \"" + URL + "\"\nserver = \"example\"\nkey = secret",
                 "url = \"\"\nurl = \"\"", "url = \"\"\nsecret = \"x\""}) {
@@ -111,19 +112,38 @@ class DirectUploadTest {
     @Test
     void theSameNumberIsUsedUntilTheResultIsClear() {
         UploadLedger ledger = new UploadLedger();
-        String first = ledger.upload("t", Target.CHAT);
+        String first = ledger.upload("t", 0);
         assertTrue(first.matches("[0-9a-f]{32}"));
-        assertNotEquals(first, ledger.upload("t", Target.SCREENSHOT));
-        ledger.settle("t", Target.CHAT, UploadReply.of(Kind.UNKNOWN, ""));
-        assertEquals(first, ledger.upload("t", Target.CHAT), "分からないまま押し直しても、2 度は流れない");
-        ledger.settle("t", Target.CHAT, UploadReply.of(Kind.STOP, "cooldown"));
-        assertNotEquals(first, ledger.upload("t", Target.CHAT));
+        assertNotEquals(first, ledger.upload("other", 0));
+        ledger.settle("t", UploadReply.of(Kind.UNKNOWN, ""), 0, 5);
+        assertEquals(first, ledger.upload("t", 10), "分からないまま押し直しても、2 度は流れない");
+        assertEquals(Kind.STOP, ledger.settle("t", UploadReply.of(Kind.STOP, "cooldown"), 10, 15).kind());
+        assertFalse(ledger.unresolved("t", 15));
+        assertNotEquals(first, ledger.upload("t", 15));
+    }
+
+    /** 投稿できたか分からない 1 枚は、10 分の間、受け口に断られても、サーバを通す道へは流さない(2 度出うる)。 */
+    @Test
+    void anUnresolvedPostNeverTakesTheServerRouteForTenMinutes() {
+        UploadLedger ledger = new UploadLedger();
+        String first = ledger.upload("t", 0);
+        assertEquals(Kind.RELAY, ledger.settle("t", UploadReply.of(Kind.RELAY, "connect"), 0, 1).kind(),
+                "初めから流れていなければ、戻ってよい");
+        first = ledger.upload("t", 1);
+        ledger.settle("t", UploadReply.of(Kind.UNKNOWN, "io"), 1, 50);
+        long end = 1 + UploadLedger.UNRESOLVED_MILLIS;
+        assertTrue(ledger.unresolved("t", end - 1));
+        assertEquals(Kind.UNKNOWN, ledger.settle("t", UploadReply.of(Kind.RELAY, "connect"), 60, 70).kind());
+        ledger.settle("t", UploadReply.of(Kind.UNKNOWN, ""), 80, 90);
+        assertEquals(first, ledger.upload("t", end - 1), "番号も残す");
+        assertFalse(ledger.unresolved("t", end), "過ぎた後の押し直しは、新しい 1 枚と同じ");
+        assertNotEquals(first, ledger.upload("t", end));
     }
 
     @Test
     void afterAPartialPostOnlyTheOtherSideIsLeft() {
         UploadLedger ledger = new UploadLedger();
-        ledger.settle("t", Target.BOTH, new UploadReply(Kind.PARTIAL, "", Set.of(Target.CHAT)));
+        ledger.settle("t", new UploadReply(Kind.PARTIAL, "", Set.of(Target.CHAT)), 0, 1);
         assertEquals(Optional.of(Target.SCREENSHOT), ledger.remaining("t", Target.BOTH));
         assertEquals(Optional.of(Target.SCREENSHOT), ledger.remaining("t", Target.SCREENSHOT));
         assertEquals(Optional.empty(), ledger.remaining("t", Target.CHAT));
@@ -135,7 +155,7 @@ class DirectUploadTest {
     @Test
     void repliesDecideTheNextMove() {
         Map<String, Kind> ours = Map.of(
-                "{\"v\":1,\"result\":\"posted\",\"posted\":[\"chat\"],\"failed\":[]}", Kind.POSTED,
+                "{\"v\":1,\"result\":\"posted\",\"posted\":[\"chat\",\"screenshot\"],\"failed\":[]}", Kind.POSTED,
                 "{\"v\":1,\"result\":\"partial\",\"posted\":[\"chat\"],\"failed\":[\"screenshot\"]}", Kind.PARTIAL,
                 "{\"v\":1,\"result\":\"refused\",\"reason\":\"cooldown\",\"fallback\":false}", Kind.STOP,
                 "{\"v\":1,\"result\":\"refused\",\"reason\":\"brand_new\",\"fallback\":true}", Kind.RELAY,
@@ -147,14 +167,35 @@ class DirectUploadTest {
         for (int status : new int[] {403, 404, 429}) {
             assertEquals(Kind.RELAY, read(status, "<html>").kind(), "受け口に届く前の断り: " + status);
         }
-        for (String body : new String[] {"", "<html>", "{\"v\":2,\"result\":\"posted\"}", "{\"v\":1}", "[]"}) {
+        for (String body : new String[] {"", "<html>", "[]"}) {
             assertEquals(Kind.UNKNOWN, read(200, body).kind(), body);
             assertEquals(Kind.UNKNOWN, read(502, body).kind(), body);
         }
+        for (String body : new String[] {"{\"v\":2,\"result\":\"posted\"}", "{\"v\":1}", "{}",
+                "{\"v\":1,\"result\":\"posted\",\"posted\":[]}"}) {
+            for (int status : new int[] {200, 403, 429, 502}) {
+                assertEquals(Kind.UNKNOWN, read(status, body).kind(), "JSON なら、番号によらず分からない: " + body);
+            }
+        }
+    }
+
+    /** 同じ番号の送りには前の応答が返るので、頼んだ行き先と照らす(「チャット」で分からなくなり、行き先を変えて押し直した)。 */
+    @Test
+    void aRepeatedReplyIsComparedWithWhatWasAskedThisTime() {
+        String chat = "{\"v\":1,\"result\":\"posted\",\"posted\":[\"chat\"],\"failed\":[]}";
+        assertEquals(Kind.POSTED, read(200, chat, Target.CHAT).kind());
+        assertEquals(new UploadReply(Kind.PARTIAL, "", Set.of(Target.CHAT)), read(200, chat, Target.BOTH));
+        assertEquals(new UploadReply(Kind.PARTIAL, "", Set.of(Target.CHAT)), read(200, chat, Target.SCREENSHOT));
+        String partial = "{\"v\":1,\"result\":\"partial\",\"posted\":[\"chat\"],\"failed\":[\"screenshot\"]}";
+        assertEquals(Kind.POSTED, read(200, partial, Target.CHAT).kind());
     }
 
     private static UploadReply read(int status, String body) {
-        return UploadReply.read(status, body.getBytes(StandardCharsets.UTF_8));
+        return read(status, body, Target.BOTH);
+    }
+
+    private static UploadReply read(int status, String body, Target asked) {
+        return UploadReply.read(status, body.getBytes(StandardCharsets.UTF_8), asked);
     }
 
     // ---- 偽の受け口への通し(手元の HTTP。約束の応答をそのまま返す)
@@ -191,7 +232,19 @@ class DirectUploadTest {
         try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             port = free.getLocalPort();
         }
-        assertEquals(Kind.RELAY, send(port, png(1000), 30).kind());
+        assertEquals(Kind.RELAY, send("http://127.0.0.1:" + port, png(1000), 30).kind());
+    }
+
+    /** TLS の握手の途中の失敗は、送った後の切断と同じ型の例外で来るが、画像は出ていない。 */
+    @Test
+    void aFailureBeforeTheImageLeavesMeansTheServerRoute() throws Exception {
+        HttpServer plain = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        plain.start();
+        try {
+            assertEquals(Kind.RELAY, send("https://127.0.0.1:" + plain.getAddress().getPort(), png(1000), 30).kind());
+        } finally {
+            plain.stop(0);
+        }
     }
 
     private interface Receiver {
@@ -203,14 +256,14 @@ class DirectUploadTest {
         server.createContext("/", receiver::handle);
         server.start();
         try {
-            return send(server.getAddress().getPort(), image, seconds);
+            return send("http://127.0.0.1:" + server.getAddress().getPort(), image, seconds);
         } finally {
             server.stop(0);
         }
     }
 
-    private static UploadReply send(int port, byte[] image, int seconds) throws Exception {
-        UploadLedger.Pass pass = new UploadLedger.Pass("http://127.0.0.1:" + port + "/v1/screenshots", "t.s");
+    private static UploadReply send(String root, byte[] image, int seconds) throws Exception {
+        UploadLedger.Pass pass = new UploadLedger.Pass(root + "/v1/screenshots", "t.s");
         return UploadSender.send(pass, "0".repeat(32), Target.BOTH, image, "test", Runnable::run)
                 .get(seconds, TimeUnit.SECONDS);
     }

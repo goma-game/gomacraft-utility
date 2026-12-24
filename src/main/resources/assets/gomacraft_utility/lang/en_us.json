@@ -264,7 +264,7 @@
   "gomacraft_utility.screenshot.result.error": "The server could not save the screenshot.",
   "gomacraft_utility.screenshot.direct.posted": "Posted the screenshot to Discord.",
   "gomacraft_utility.screenshot.direct.partial": "Posted only to %s. Press the button again to post to the other channel.",
-  "gomacraft_utility.screenshot.direct.unknown": "Could not confirm the post. Check Discord, and press the button again if it is not there.",
+  "gomacraft_utility.screenshot.direct.unknown": "Could not confirm the post. Check Discord. If it is not there, wait about 10 minutes and press the button again.",
   "gomacraft_utility.screenshot.direct.daily": "The daily limit for posting screenshots has been reached. Try again tomorrow.",
   "gomacraft_utility.screenshot.direct.failed": "Could not post the screenshot. Try again shortly.",
   "key.gomacraft_utility.ae2_copy_emi_search": "Copy EMI search to terminal search",

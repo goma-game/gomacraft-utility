@@ -357,6 +357,12 @@ public final class ShareClient {
             return;
         }
         Optional<UploadLedger.Pass> pass = pass();
+        if (pass.isEmpty() && LEDGER.unresolved(token, Util.getMillis())) {
+            // 前の送りが届いていたかもしれない: サーバを通す道へ流すと、同じ 1 枚が 2 度出うる
+            FLOW.cancel();
+            sayUnknown();
+            return;
+        }
         if (pass.isEmpty() && !serverAccepts()) {
             FLOW.cancel();
             say("gomacraft_utility.screenshot.unavailable", "This server does not accept screenshots.");
@@ -378,18 +384,25 @@ public final class ShareClient {
 
     /** 受け口へ直に送る。応答が来るまで、流れは「読み込みの途中」のまま(次の 1 枚を始めない)。 */
     private static void sendDirect(String token, ShareFlow.Post post, UploadLedger.Pass pass, byte[] image) {
-        Target target = post.target();
-        UploadSender.send(pass, LEDGER.upload(token, target), target, image, VERSION, Util.ioPool())
-                .thenAccept(reply -> Minecraft.getInstance().execute(() -> Features.guard(ScreenshotFeatures.SHARE,
-                        () -> onReply(token, post, image, reply))));
+        long started = Util.getMillis();
+        UploadSender.send(pass, LEDGER.upload(token, started), post.target(), image, VERSION, Util.ioPool())
+                // 帳簿に付けるのは、送っている間に機能を止めていても行う(もう Discord に出ている 1 枚を、動かし直した
+                // 後にもう一度送らない)
+                .thenAccept(answer -> Minecraft.getInstance().execute(() -> Features.registry().guardLoaded(
+                        ScreenshotFeatures.SHARE, () -> {
+                            UploadReply reply = LEDGER.settle(token, answer, started, Util.getMillis());
+                            if (reply.kind() == UploadReply.Kind.POSTED) {
+                                posted(token);
+                            }
+                            Features.guard(ScreenshotFeatures.SHARE, () -> onReply(post, image, reply));
+                        })));
     }
 
     /**
      * 受け口の応答。⚠ 接続が替わった後でも、投稿できたことは覚えて知らせる(もう Discord に出ている)。替わった後に、
      * サーバを通す道では送り直さない(押したときとは別のサーバへ画像を送らない)。
      */
-    private static void onReply(String token, ShareFlow.Post post, byte[] image, UploadReply reply) {
-        LEDGER.settle(token, post.target(), reply);
+    private static void onReply(ShareFlow.Post post, byte[] image, UploadReply reply) {
         LOGGER.info("gomacraft_utility: screenshot upload {} {}", reply.kind(), reply.reason());
         boolean alive = FLOW.alive(Minecraft.getInstance().getConnection(), post);
         if (alive && reply.kind() == UploadReply.Kind.RELAY && serverAccepts()) {
@@ -400,10 +413,7 @@ public final class ShareClient {
             FLOW.cancel();
         }
         switch (reply.kind()) {
-            case POSTED -> {
-                posted(token);
-                say("gomacraft_utility.screenshot.direct.posted", "Posted the screenshot to Discord.");
-            }
+            case POSTED -> say("gomacraft_utility.screenshot.direct.posted", "Posted the screenshot to Discord.");
             case PARTIAL -> {
                 FLOW.accepted(Util.getMillis());
                 String done = reply.posted().iterator().next().key();
@@ -413,13 +423,18 @@ public final class ShareClient {
             }
             case UNKNOWN -> {
                 FLOW.accepted(Util.getMillis());
-                say("gomacraft_utility.screenshot.direct.unknown",
-                        "Could not confirm the post. Check Discord, and press the button again if it is not there.");
+                sayUnknown();
             }
             case STOP -> sayStopped(reply.reason());
             case RELAY -> say("gomacraft_utility.screenshot.direct.failed",
                     "Could not post the screenshot. Try again shortly.");
         }
+    }
+
+    private static void sayUnknown() {
+        say("gomacraft_utility.screenshot.direct.unknown",
+                "Could not confirm the post. Check Discord. If it is not there, wait about 10 minutes and press "
+                        + "the button again.");
     }
 
     private static void sayStopped(String reason) {
@@ -428,6 +443,9 @@ public final class ShareClient {
             case "player_daily", "total_daily" -> say("gomacraft_utility.screenshot.direct.daily",
                     "The daily limit for posting screenshots has been reached. Try again tomorrow.");
             case "too_large" -> say(Result.TOO_LARGE.key(), fallback(Result.TOO_LARGE));
+            // 待っても直らないので、「少し待って」とは言わない
+            case "bad_image" -> say("gomacraft_utility.screenshot.unreadable",
+                    "Could not read the screenshot, or it is too large to send.");
             default -> say("gomacraft_utility.screenshot.direct.failed",
                     "Could not post the screenshot. Try again shortly.");
         }

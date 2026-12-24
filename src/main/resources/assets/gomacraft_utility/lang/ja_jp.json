@@ -264,7 +264,7 @@
   "gomacraft_utility.screenshot.result.error": "サーバー側でスクリーンショットを保存できませんでした。",
   "gomacraft_utility.screenshot.direct.posted": "スクリーンショットを Discord に投稿しました。",
   "gomacraft_utility.screenshot.direct.partial": "「%s」にだけ投稿できました。もう一度ボタンを押すと、残りの投稿先へ投稿します。",
-  "gomacraft_utility.screenshot.direct.unknown": "投稿できたか確認できませんでした。Discord に出ていなければ、もう一度ボタンを押してください。",
+  "gomacraft_utility.screenshot.direct.unknown": "投稿できたか確認できませんでした。Discord に出ていなければ、10 分ほど待ってからもう一度ボタンを押してください。",
   "gomacraft_utility.screenshot.direct.daily": "今日投稿できる枚数の上限に達しました。明日もう一度お試しください。",
   "gomacraft_utility.screenshot.direct.failed": "スクリーンショットを投稿できませんでした。少し待ってからもう一度お試しください。",
   "key.gomacraft_utility.ae2_copy_emi_search": "EMI の検索語をターミナルへコピー",

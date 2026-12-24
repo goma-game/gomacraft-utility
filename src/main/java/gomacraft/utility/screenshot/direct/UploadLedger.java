@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * クライアントの側の、直に送るための帳簿: 今の接続の切符・送りの番号・片方だけ投稿できた 1 枚。主スレッドだけが触る。
- * Minecraft に依らない。
+ * クライアントの側の、直に送るための帳簿: 今の接続の切符・送りの番号・投稿できたか分からない 1 枚・片方だけ投稿できた
+ * 1 枚。主スレッドだけが触る。Minecraft に依らない。
  */
 public final class UploadLedger {
     /**
@@ -17,6 +17,11 @@ public final class UploadLedger {
      * 数える(遊ぶ人の PC の時計はずれていることがあるので、切符の中の時刻は見ない)。
      */
     static final long USABLE_MILLIS = 570_000;
+    /**
+     * 投稿できたか分からない 1 枚を、サーバを通す道へ流さない長さ(ミリ秒)。⚠ 受け口が送りの番号を覚えている長さと同じ。
+     * 過ぎてからの押し直しは、本人が Discord を見て決めたものとして、新しい 1 枚と同じに扱う。
+     */
+    static final long UNRESOLVED_MILLIS = 600_000;
     /** 覚えておく 1 枚の数(古いものから忘れる)。 */
     private static final int MAX_ENTRIES = 64;
 
@@ -33,9 +38,14 @@ public final class UploadLedger {
     private Object connection;
     private Pass pass;
     private long receivedAt;
-    /** 札と行き先 → 送りの番号。結果がはっきりするまで同じ番号を使う(受け口が、同じ番号を 2 度は流さない)。 */
+    /**
+     * 札 → 送りの番号。結果がはっきりするまで同じ番号を使う(受け口が、同じ番号を 2 度は流さない)。⚠ 行き先では分けない:
+     * 「両方」で分からなくなった 1 枚を「チャット」で押し直しても、受け口が同じ 1 枚と見分けられるように。
+     */
     private final Map<String, String> uploads = bounded();
-    /** 札 → もう投稿できた側(両方へ頼んで、片方だけ通ったとき)。 */
+    /** 札 → 投稿できたか分からなくなった時刻。 */
+    private final Map<String, Long> unresolved = bounded();
+    /** 札 → もう投稿できた側(片方だけ通ったとき)。 */
     private final Map<String, Target> posted = bounded();
 
     private static <V> Map<String, V> bounded() {
@@ -84,22 +94,56 @@ public final class UploadLedger {
         return target == done ? Optional.empty() : Optional.of(target);
     }
 
-    /** この 1 枚と行き先の、送りの番号。 */
-    public String upload(String token, Target target) {
-        return uploads.computeIfAbsent(token + "/" + target.key(), key -> {
+    /**
+     * この 1 枚が、投稿できたか分からないままか。真の間は、サーバを通す道へ流さない(同じ画像が 2 度出うる)。
+     * 長く経ったものは、番号ごと忘れる。
+     */
+    public boolean unresolved(String token, long now) {
+        Long since = unresolved.get(token);
+        if (since != null && now - since >= UNRESOLVED_MILLIS) {
+            unresolved.remove(token);
+            uploads.remove(token);
+            return false;
+        }
+        return since != null;
+    }
+
+    /** この 1 枚の、送りの番号。 */
+    public String upload(String token, long now) {
+        unresolved(token, now);
+        return uploads.computeIfAbsent(token, key -> {
             byte[] bytes = new byte[16];
             RANDOM.nextBytes(bytes);
             return HexFormat.of().formatHex(bytes);
         });
     }
 
-    /** 応答を受けた。はっきりした結果なら番号を忘れ、片方だけなら済んだ側を覚える。 */
-    public void settle(String token, Target target, UploadReply reply) {
-        if (reply.kind() != UploadReply.Kind.UNKNOWN) {
-            uploads.remove(token + "/" + target.key());
+    /**
+     * 応答を受けて、帳簿に付ける。
+     *
+     * @param started この送りを始めた時刻(⚠ 分からないままの長さは、受け口が番号を覚え始めるより前から数える)
+     * @return 次の動き。前の送りが分からないままの 1 枚は、受け口に断られても、サーバを通す道へは流さない
+     */
+    public UploadReply settle(String token, UploadReply reply, long started, long now) {
+        switch (reply.kind()) {
+            // 最初に分からなくなった送りから数える。受け口も最初の 1 回から数え、その間は同じ答えを返す(押し直すたびに
+            // 数え直すと、いつまでも送り直せない)
+            case UNKNOWN -> unresolved.putIfAbsent(token, started);
+            case RELAY -> {
+                if (unresolved(token, now)) {
+                    // 今回は流れていないが、前の送りが届いていたかは分からないまま。番号も残す
+                    return UploadReply.of(UploadReply.Kind.UNKNOWN, reply.reason());
+                }
+                uploads.remove(token);
+            }
+            default -> {
+                unresolved.remove(token);
+                uploads.remove(token);
+                if (reply.kind() == UploadReply.Kind.PARTIAL) {
+                    posted.put(token, reply.posted().iterator().next());
+                }
+            }
         }
-        if (reply.kind() == UploadReply.Kind.PARTIAL) {
-            posted.put(token, reply.posted().iterator().next());
-        }
+        return reply;
     }
 }

@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -16,7 +17,7 @@ import javax.crypto.spec.SecretKeySpec;
  *
  * <p>形は {@code base64url(JSON) + "." + base64url(HMAC-SHA256(鍵, 前半の文字列))}。クライアントは中身を見ずに、
  * そのまま受け口へ見せる。⚠ 欄の名前・期限の長さ・符号の形は、受け口との約束。変えるときは両方を同時に変える
- * ({@code UploadTicketTest} が約束の見本と 1 文字も違わないことを見る)。
+ * ({@code DirectUploadTest} が約束の見本と 1 文字も違わないことを見る)。
  */
 public final class UploadTicket {
     /** 約束の版。 */
@@ -76,7 +77,8 @@ public final class UploadTicket {
             String json = new String(Base64.getDecoder().decode(textures), StandardCharsets.UTF_8);
             String url = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("textures")
                     .getAsJsonObject("SKIN").get("url").getAsString();
-            String id = url.substring(url.lastIndexOf('/') + 1);
+            String path = url.replaceAll("/+$", "");
+            String id = path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
             return SKIN.matcher(id).matches() ? Optional.of(id) : Optional.empty();
         } catch (RuntimeException unreadable) {
             return Optional.empty();

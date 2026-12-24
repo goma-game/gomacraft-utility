@@ -16,7 +16,7 @@ import java.util.Set;
  *
  * @param kind   次の動き
  * @param reason 受け口が挙げた理由(知らせの文を選ぶためだけに使う。無ければ空)
- * @param posted 投稿できた行き先({@link Kind#PARTIAL} のときだけ)
+ * @param posted 投稿できた行き先({@link Kind#PARTIAL} のときだけ。ちょうど 1 つ)
  */
 public record UploadReply(Kind kind, String reason, Set<Target> posted) {
     /** 次の動き。 */
@@ -37,38 +37,65 @@ public record UploadReply(Kind kind, String reason, Set<Target> posted) {
         return new UploadReply(kind, reason, Set.of());
     }
 
-    /** 応答を読む。約束の形でなければ、状態の番号だけで決める。 */
-    static UploadReply read(int status, byte[] body) {
-        try {
-            JsonElement parsed = JsonParser.parseString(new String(body, StandardCharsets.UTF_8));
-            if (parsed.isJsonObject() && parsed.getAsJsonObject().get("v").getAsInt() == UploadTicket.VERSION) {
-                return read(parsed.getAsJsonObject());
-            }
-        } catch (RuntimeException notOurs) {
-            // 下へ: 受け口の手前の仕組みが返した応答など
+    /**
+     * 応答を読む。
+     *
+     * @param asked 頼んだ行き先
+     */
+    static UploadReply read(int status, byte[] body, Target asked) {
+        JsonObject reply = object(body);
+        if (reply == null) {
+            // 受け口に届く前に断られた形(守りの規則・道が無い・1 日の枠の使い切り)。ほかは、流し始めた後かもしれない
+            return status == 403 || status == 404 || status == 429
+                    ? of(Kind.RELAY, "http_" + status) : of(Kind.UNKNOWN, "http_" + status);
         }
-        // 受け口に届く前に断られた形(守りの規則・道が無い・1 日の枠の使い切り)。ほかは、流し始めた後かもしれない
-        return status == 403 || status == 404 || status == 429
-                ? of(Kind.RELAY, "http_" + status) : of(Kind.UNKNOWN, "http_" + status);
+        try {
+            if (reply.get("v").getAsInt() == UploadTicket.VERSION) {
+                return read(reply, asked);
+            }
+        } catch (RuntimeException unreadable) {
+            // 下へ
+        }
+        // ⚠ JSON なのに約束の形でない: 受け口が答えたのかもしれないので、状態の番号によらず「分からない」
+        return of(Kind.UNKNOWN, "http_" + status);
     }
 
-    private static UploadReply read(JsonObject reply) {
+    /** JSON のオブジェクトとして読めたものだけ(HTML などは null)。 */
+    private static JsonObject object(byte[] body) {
+        try {
+            JsonElement parsed = JsonParser.parseString(new String(body, StandardCharsets.UTF_8));
+            return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (RuntimeException notJson) {
+            return null;
+        }
+    }
+
+    private static UploadReply read(JsonObject reply, Target asked) {
         switch (reply.get("result").getAsString()) {
-            case "posted":
-                return of(Kind.POSTED, "");
-            case "partial":
-                Set<Target> posted = EnumSet.noneOf(Target.class);
-                for (JsonElement one : reply.getAsJsonArray("posted")) {
-                    Target.parse(one.getAsString()).filter(t -> t != Target.BOTH).ifPresent(posted::add);
-                }
-                return posted.size() == 1 ? new UploadReply(Kind.PARTIAL, "", Set.copyOf(posted))
-                        : of(Kind.UNKNOWN, "partial");
+            case "posted", "partial":
+                return posted(reply, asked);
             case "refused":
                 return of(reply.get("fallback").getAsBoolean() ? Kind.RELAY : Kind.STOP,
                         reply.has("reason") ? reason(reply.get("reason").getAsString()) : "");
             default:
                 return of(Kind.UNKNOWN, "");
         }
+    }
+
+    /**
+     * 投稿できた側と頼んだ側を照らす。⚠ {@code result} だけを見ない: 前の送りと同じ番号なら、受け口は前の応答をもう一度
+     * 返すので、今回頼んだ行き先と違うことがある(「チャット」で分からなくなり、「両方」で押し直した形など)。
+     */
+    private static UploadReply posted(JsonObject reply, Target asked) {
+        Set<Target> posted = EnumSet.noneOf(Target.class);
+        for (JsonElement one : reply.getAsJsonArray("posted")) {
+            Target.parse(one.getAsString()).filter(t -> t != Target.BOTH).ifPresent(posted::add);
+        }
+        if (posted.isEmpty()) {
+            return of(Kind.UNKNOWN, "posted_nowhere");
+        }
+        return posted.size() == 2 || posted.contains(asked) ? of(Kind.POSTED, "")
+                : new UploadReply(Kind.PARTIAL, "", Set.copyOf(posted));
     }
 
     /** 理由はログにも出すので、決まった字の短い語だけを通す。 */
