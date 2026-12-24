@@ -6,7 +6,9 @@ import gomacraft.utility.emoji.EmojiFeatures;
 import gomacraft.utility.emoji.EmojiListPayload;
 import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.emoji.EmojiText;
+import gomacraft.utility.emoji.UnicodeEmojis;
 import gomacraft.utility.mixin.chat_emoji.ChatComponentAccessor;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -36,6 +38,9 @@ public final class EmojiClient {
     private static String received = "";
     private static ClientPacketListener owner;
     private static boolean relayout;
+    private static volatile UnicodeEmojis pendingUnicode;
+    /** ふつうの絵文字の表(起動の後に別のスレッドで読む。読むまで空)。 */
+    private static UnicodeEmojis unicode = UnicodeEmojis.EMPTY;
 
     private EmojiClient() {
     }
@@ -53,6 +58,20 @@ public final class EmojiClient {
         // ⚠ guard の外で捨てる: 機能が FAILED になった後も、それまでに作った絵は残っている
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(EmojiImages::clear));
         ChatBar.init();
+        Thread loader = new Thread(EmojiClient::loadUnicode, "gomacraft_utility emoji table");
+        loader.setDaemon(true);
+        loader.start();
+    }
+
+    private static void loadUnicode() {
+        try {
+            UnicodeEmojis loaded = UnicodeEmojis.load();
+            // この時点ではゲームの組み立ての途中なので、主スレッドの初めの tick で受け取る
+            pendingUnicode = loaded;
+        } catch (IOException | RuntimeException e) {
+            LoggerFactory.getLogger(GomacraftUtility.MOD_ID)
+                    .warn("gomacraft_utility: ふつうの絵文字の表を読めない(文字のまま出す): {}", e.toString());
+        }
     }
 
     private static void onList(String json) {
@@ -74,6 +93,11 @@ public final class EmojiClient {
     }
 
     private static void tick(Minecraft mc) {
+        if (pendingUnicode != null) {
+            unicode = pendingUnicode;
+            pendingUnicode = null;
+            relayoutChat();
+        }
         if (owner != null && owner != mc.getConnection()) {
             owner = null;
             received = "";
@@ -110,15 +134,20 @@ public final class EmojiClient {
         }
     }
 
-    /** 名前に {@code query} を含むもの。 */
-    static List<EmojiTable.Emoji> search(String query) {
-        return table().search(query);
-    }
-
     /** 今つないでいるサーバの一覧(渡されていない・機能を止めているなら空)。 */
     static EmojiTable table() {
         return owner != null && owner == Minecraft.getInstance().getConnection()
                 && Features.registry().isOn(EmojiFeatures.CHAT) ? table : EmojiTable.EMPTY;
+    }
+
+    static UnicodeEmojis unicode() {
+        return unicode;
+    }
+
+    /** 名前に {@code query} を含むもの。カスタム絵文字が先。 */
+    static List<EmojiTable.Emoji> search(String query) {
+        EmojiTable custom = table();
+        return custom.isEmpty() ? List.of() : unicode.searchWith(custom, query);
     }
 
     /** 次の tick に、チャットの行を分け直す(何度呼んでも 1 回)。 */
@@ -126,19 +155,16 @@ public final class EmojiClient {
         relayout = true;
     }
 
-    /** 行に分ける前の文の {@code :名前:} を絵に替える。替える所が無ければ元のまま。 */
+    /** 行に分ける前の文の絵文字({@code :名前:} と 😄 のような字)を絵に替える。替える所が無ければ元のまま。 */
     public static FormattedText withEmojis(FormattedText message) {
         EmojiTable emojis = table();
-        if (emojis.isEmpty()) {
-            return message;
-        }
         MutableComponent out = Component.empty();
         boolean[] changed = {false};
         message.<Object>visit((style, text) -> {
             int last = 0;
             // ⚠ § の書式の符号を含む部品は分けない(分けると、符号より後ろの色と書式が消える)。リンクの文字も変えない
             if (text.indexOf('§') < 0 && !(style.getClickEvent() instanceof ClickEvent.OpenUrl)) {
-                List<EmojiText.Span> spans = EmojiText.find(text, emojis);
+                List<EmojiText.Span> spans = EmojiText.find(text, emojis, unicode);
                 for (EmojiText.Span span : spans) {
                     if (!EmojiImages.usable(span.emoji().id())) {
                         continue;
@@ -162,7 +188,8 @@ public final class EmojiClient {
     private static Component glyph(Style style, EmojiTable.Emoji found, String typed) {
         Style emoji = style.withFont(new EmojiGlyphs.EmojiFont(found.id(), found.animated()));
         if (style.getHoverEvent() == null) {
-            emoji = emoji.withHoverEvent(new HoverEvent.ShowText(Component.literal(typed)));
+            String name = typed.startsWith(":") ? typed : ":" + found.name() + ":";
+            emoji = emoji.withHoverEvent(new HoverEvent.ShowText(Component.literal(name)));
         }
         return Component.literal(EmojiGlyphs.CHARACTER).withStyle(emoji);
     }

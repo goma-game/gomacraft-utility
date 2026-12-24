@@ -4,6 +4,7 @@ import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.emoji.EmojiTable.Emoji;
 import gomacraft.utility.emoji.EmojiText;
+import gomacraft.utility.emoji.UnicodeEmojis;
 import gomacraft.utility.mixin.chat_emoji.KeyboardHandlerAccessor;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +61,7 @@ public final class EmojiPicker {
     /** いまの押しで、外を押したので閉じたか(同じ押しが開くボタンに届いても、開き直さない)。 */
     private boolean closedByClick;
     private EditBox search;
-    /** 見出しと中身(Discord のサーバごと)。 */
+    /** 見出しと中身。カスタム絵文字(Discord のサーバごと)の後ろに、ふつうの絵文字の分類が並ぶ。 */
     private record Section(String title, List<Emoji> emojis) {
     }
 
@@ -158,6 +159,14 @@ public final class EmojiPicker {
         for (EmojiTable.Group group : EmojiClient.table().groups()) {
             out.add(new Section(group.name().isEmpty() ? text("group.custom", "Discord").getString() : group.name(),
                     group.emojis()));
+        }
+        for (UnicodeEmojis.Group group : EmojiClient.unicode().groups()) {
+            // 同じ名前のカスタム絵文字が在れば、入れても出るのはカスタムのほうなので、並べない
+            List<Emoji> emojis = group.emojis().stream()
+                    .filter(emoji -> EmojiClient.table().get(emoji.name()) == null).toList();
+            if (!emojis.isEmpty()) {
+                out.add(new Section(text("group." + group.key(), group.key()).getString(), emojis));
+            }
         }
         return out;
     }

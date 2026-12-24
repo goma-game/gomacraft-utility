@@ -45,7 +45,7 @@ public final class EmojiTable {
 
     /**
      * @param name     ゲームの名前(チャットに打つ {@code :name:})
-     * @param id       Discord の絵文字の ID(数字だけ)
+     * @param id       Discord の絵文字の ID(数字だけ)か、ふつうの絵文字の「分類/番号」({@link UnicodeEmojis})
      * @param animated 動く絵文字か
      */
     public record Emoji(String name, String id, boolean animated) {
@@ -167,14 +167,31 @@ public final class EmojiTable {
 
     /** ゲームの名前に {@code query} を含むもの(大文字と小文字は同じと見る)。その字で始まるものを先に並べる。 */
     public List<Emoji> search(String query) {
+        return search(emojis, query);
+    }
+
+    /**
+     * ぴったりの名前 → その字で始まるもの → 含むもの、の順(打ち切って Tab を押したら、その絵文字が入るように)。同じ絵文字が
+     * 別の名前で 2 度当たったら、先の 1 つだけにする。
+     */
+    static List<Emoji> search(List<Emoji> emojis, String query) {
         String wanted = query.toLowerCase(Locale.ROOT);
         List<Emoji> starts = new ArrayList<>();
         List<Emoji> contains = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Emoji emoji : emojis) {
+            if (emoji.name().equalsIgnoreCase(query) && seen.add(emoji.id())) {
+                starts.add(emoji);
+            }
+        }
         for (Emoji emoji : emojis) {
             int at = emoji.name().toLowerCase(Locale.ROOT).indexOf(wanted);
+            if (at < 0 || !seen.add(emoji.id())) {
+                continue;
+            }
             if (at == 0) {
                 starts.add(emoji);
-            } else if (at > 0) {
+            } else {
                 contains.add(emoji);
             }
         }

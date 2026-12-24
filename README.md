@@ -21,7 +21,7 @@ Ctrl キーを押しながら投稿ボタンを押すと、画像を確かめて
 
 ## Fabric 版（`fabric/`）
 
-バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。Emojiful のない環境向けに、Discord のカスタム絵文字をチャットで使う機能も持ちます（Fabric 版のみ）。
+バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。Emojiful のない環境向けに、Discord のカスタム絵文字と Unicode の絵文字をチャットで使う機能も持ちます（Fabric 版のみ）。
 
 - 配布ファイルは `gomacraft_utility-fabric-<バージョン>.jar` として GitHub Release に公開します（NeoForge 版の `gomacraft_utility-<バージョン>.jar` とは別タグで管理します）。
 
@@ -47,3 +47,5 @@ Mod を導入できない Paper サーバー向けの小さなプラグインで
 ## ライセンス
 
 MIT ライセンス（[LICENSE](LICENSE)）の下で公開しています。一部に他 Mod から移植した処理を含んでおり、該当箇所のソースコードに出典・バージョン・ライセンスを明記しています(たとえば AE2 から移植した描画の処理は、元の LGPL-3.0 のままです)。
+
+Fabric 版の jar には、絵文字の画像として [Twemoji](https://github.com/jdecked/twemoji)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を分類ごとにまとめて減色したものを、名前の表として [emoji-data](https://github.com/iamcal/emoji-data)（MIT）を加工したものを含んでいます。版と著作権の表示は [NOTICE.txt](fabric/src/main/resources/gomacraft_utility/unicode_emoji/NOTICE.txt) にあります。
