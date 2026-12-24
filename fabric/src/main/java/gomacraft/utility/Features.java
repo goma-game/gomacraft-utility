@@ -51,6 +51,8 @@ public final class Features {
         features.addAll(gomacraft.utility.location.LocationFeatures.all());
         // チャットの Discord のカスタム絵文字(#201。fabric 版だけ)
         features.addAll(gomacraft.utility.emoji.EmojiFeatures.all());
+        // サーバの間を移ったときに、Distant Horizons の遠景が混ざるのを防ぐ(#214)
+        features.add(new gomacraft.utility.features.dh_server_switch.DhServerSwitch());
         if (selftest) {
             for (String id : SELFTEST_FEATURES) {
                 features.add(() -> id);

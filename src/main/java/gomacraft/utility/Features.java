@@ -91,6 +91,8 @@ public final class Features {
         // 口の記録)。サーバの種類によらず効く。片方だけ切れるよう機能を分けた
         features.add(new gomacraft.utility.features.server_switch_logout.ServerSwitchLogout());
         features.add(new gomacraft.utility.features.server_switch_channels.ServerSwitchChannels());
+        // その並び。Distant Horizons の遠景に、前のサーバの地形が混ざるのを防ぐ(#214)
+        features.add(new gomacraft.utility.features.dh_server_switch.DhServerSwitch());
         // 段 3(重さ)。AE2 の端末の一覧の並べ直しを軽くする。鍵の作り置きと、並べ直しのまとめ
         // (まとめは並べ直す時点を遅らせるので、それだけを切れるよう機能を分けた)
         features.add(new gomacraft.utility.features.ae2_repo_sort_cache.Ae2RepoSortCache());

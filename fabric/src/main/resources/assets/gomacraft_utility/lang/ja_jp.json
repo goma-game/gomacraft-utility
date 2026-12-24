@@ -71,6 +71,8 @@
   "gomacraft_utility.feature.chat_link.tooltip": "チャット内の URL をクリックして開けるようにします。",
   "gomacraft_utility.feature.chat_emoji": "Discord の絵文字",
   "gomacraft_utility.feature.chat_emoji.tooltip": "チャットの :名前: を Discord の絵文字で表示します。入力欄の右のアイコンか、「:」を打つと出る候補から選んで入力できます（対応サーバーのみ）。",
+  "gomacraft_utility.feature.dh_server_switch": "サーバー移動で遠景が混ざるのを防ぐ",
+  "gomacraft_utility.feature.dh_server_switch.tooltip": "プロキシ内でサーバーを移るとき、Distant Horizons の遠景に前のサーバーの地形が混ざらないようにします。",
   "gomacraft_utility.emoji.open": "絵文字",
   "gomacraft_utility.emoji.search": "検索",
   "gomacraft_utility.emoji.none": "見つかりません",

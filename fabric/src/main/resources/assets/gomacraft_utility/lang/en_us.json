@@ -71,6 +71,8 @@
   "gomacraft_utility.feature.chat_link.tooltip": "Makes URLs in chat clickable.",
   "gomacraft_utility.feature.chat_emoji": "Discord emoji",
   "gomacraft_utility.feature.chat_emoji.tooltip": "Shows :name: in chat as Discord emoji. Pick one with the icon next to the chat box, or type \":\" for suggestions (supported servers only).",
+  "gomacraft_utility.feature.dh_server_switch": "Separate distant terrain per server",
+  "gomacraft_utility.feature.dh_server_switch.tooltip": "When switching servers through a proxy, keeps terrain from the previous server out of the Distant Horizons view.",
   "gomacraft_utility.emoji.open": "Emoji",
   "gomacraft_utility.emoji.search": "Search",
   "gomacraft_utility.emoji.none": "No emoji found",
