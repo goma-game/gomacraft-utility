@@ -102,12 +102,14 @@ final class EmojiImages {
         return true;
     }
 
-    /** 取り直してよい物が出たか(1 度だけ true)。文字に戻した行を、絵に分け直すきっかけ。 */
+    /** 取り直してよい物が出たか(その時刻ごとに 1 度だけ true)。文字に戻した行を、絵に分け直すきっかけ。 */
     static boolean retryDue() {
-        if (Util.getMillis() < nextRetry) {
+        long now = Util.getMillis();
+        if (now < nextRetry) {
             return false;
         }
-        nextRetry = Long.MAX_VALUE;
+        nextRetry = ENTRIES.values().stream().filter(entry -> entry.failed && entry.retryAt > now)
+                .mapToLong(entry -> entry.retryAt).min().orElse(Long.MAX_VALUE);
         return true;
     }
 
