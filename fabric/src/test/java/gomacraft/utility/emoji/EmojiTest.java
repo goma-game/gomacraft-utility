@@ -108,6 +108,21 @@ class EmojiTest {
         assertEquals(List.of("2"), UNICODE.searchWith(custom, "tada").stream().map(EmojiTable.Emoji::id).toList());
     }
 
+    @Test
+    void japaneseWordsFindEmojisAfterTheEnglishNames() {
+        EmojiTable custom = EmojiTable.parse("{\"dog_custom\": \"<:dog_custom:1>\"}");
+        java.util.function.Function<String, List<String>> names = query ->
+                UNICODE.searchWithJapanese(custom, query).stream().map(EmojiTable.Emoji::name).toList();
+        assertTrue(names.apply("犬").contains("dog"));
+        assertEquals(names.apply("イヌ"), names.apply("いぬ"));
+        assertTrue(names.apply("笑").contains("joy"));
+        assertTrue(names.apply("ハート").contains("heart"));
+        // 英語の並びは変わらない
+        List<String> english = UNICODE.searchWith(custom, "dog").stream().map(EmojiTable.Emoji::name).toList();
+        assertEquals(english, names.apply("dog").subList(0, english.size()));
+        assertEquals("イヌの顔", UNICODE.japaneseName(UNICODE.get("dog")));
+    }
+
     private static List<String> pictures(String text) {
         return EmojiText.find(text, EmojiTable.EMPTY, UNICODE).stream()
                 .map(s -> text.substring(s.start(), s.end()) + " " + s.emoji().name()).toList();

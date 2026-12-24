@@ -8,7 +8,7 @@
   "contact": {
     "sources": "https://github.com/goma-game/gomacraft-utility"
   },
-  "license": ["MIT", "CC-BY-4.0"],
+  "license": ["MIT", "CC-BY-4.0", "Unicode-3.0"],
   "environment": "*",
   "entrypoints": {
     "main": ["gomacraft.utility.GomacraftUtility"],
