@@ -18,8 +18,8 @@ import net.minecraft.resources.ResourceLocation;
 
 /** 手元のスクショを、確かめの画面に出す絵にする。 */
 final class ScreenshotPreview {
-    /** 縮めた絵の長い辺は、これより小さくする(4K のままだと 1 枚で約 33 MB を GPU に置く)。 */
-    private static final int SMALL = 1920;
+    /** 縮めた絵の長い辺は、これより小さくする(4K のままだと 1 枚で約 33 MB を GPU に置く。フル HD は縮めない)。 */
+    private static final int SMALL = 1921;
     /** 元の大きさの絵でも、長い辺はこれより小さくする(GPU が受ける大きさの上限)。 */
     private static final int LARGEST = 16384;
     private static int count;

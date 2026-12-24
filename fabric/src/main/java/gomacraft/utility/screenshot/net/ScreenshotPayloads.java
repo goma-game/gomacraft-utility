@@ -61,6 +61,12 @@ public final class ScreenshotPayloads {
         public Type<Comment> type() {
             return TYPE;
         }
+
+        /** ⚠ 本人の文をログに出さない。 */
+        @Override
+        public String toString() {
+            return "Comment";
+        }
     }
 
     /**

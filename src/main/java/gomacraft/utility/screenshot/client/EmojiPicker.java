@@ -28,6 +28,7 @@ interface EmojiPicker {
 
     void render(GuiGraphics graphics, Font font, int mouseX, int mouseY);
 
+    /** 一覧の外を押したら閉じる。欄より上で受けた押しは、ほかへ渡さない(真を返す)。 */
     boolean mouseClicked(double x, double y, int button);
 
     boolean mouseScrolled(double x, double y, double scrollX, double scrollY);

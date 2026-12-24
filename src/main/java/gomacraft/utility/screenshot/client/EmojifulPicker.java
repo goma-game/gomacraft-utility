@@ -39,6 +39,7 @@ final class EmojifulPicker implements EmojiPicker {
 
     private EditBox box;
     private Host host;
+    private int buttonX;
     private EmojiSelectionGui selection;
     private EmojiSuggestionHelper completion;
     private boolean open;
@@ -67,6 +68,7 @@ final class EmojifulPicker implements EmojiPicker {
     @Override
     public void attach(EditBox target, int button) {
         box = target;
+        buttonX = button;
         boolean reopen = open;
         open = false;
         guard(() -> {
@@ -85,7 +87,7 @@ final class EmojifulPicker implements EmojiPicker {
     /** Emojiful は、自分の顔の絵文字を読めているときだけ、その 1 つを印に描く。 */
     @Override
     public boolean drawsIcon() {
-        return Constants.EMOJI_MAP.containsKey("Smileys & Emotion");
+        return guard(() -> Constants.EMOJI_MAP.containsKey("Smileys & Emotion"));
     }
 
     @Override
@@ -93,6 +95,10 @@ final class EmojifulPicker implements EmojiPicker {
         guard(() -> {
             selection.toggleSelectionArea();
             open = !open;
+            if (!open) {
+                // 閉じた一覧の検索欄に焦点が残ると、打った字がそちらへ入る
+                selection.getFieldWidget().setFocused(false);
+            }
             return true;
         });
     }
@@ -126,8 +132,20 @@ final class EmojifulPicker implements EmojiPicker {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (!open) {
+            return false;
+        }
+        boolean above = y < box.getY();
         // 欄より下は渡さない(Emojiful は、欄の右の角も「一覧を開く印」として受ける)
-        return open && y < box.getY() && guard(() -> selection.mouseClicked(x, y, button));
+        if (above && guard(() -> selection.mouseClicked(x, y, button))) {
+            return true;
+        }
+        // 開くボタンの上なら、閉じるのはそのボタンに任せる(ここで閉じると、ボタンが開き直す)
+        boolean toggles = !above && y < box.getY() + box.getHeight() && x >= buttonX && x < buttonX + 20;
+        if (open && !toggles) {
+            toggle();
+        }
+        return above;
     }
 
     @Override
@@ -145,6 +163,10 @@ final class EmojifulPicker implements EmojiPicker {
             return true;
         }
         boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
+        if (enter && open && guard(() -> selection.getFieldWidget().isFocused())) {
+            // 検索の Enter で投稿しない
+            return true;
+        }
         if (completion == null || !box.isFocused() || (enter && DONE.matcher(box.getValue()).matches())) {
             return false;
         }

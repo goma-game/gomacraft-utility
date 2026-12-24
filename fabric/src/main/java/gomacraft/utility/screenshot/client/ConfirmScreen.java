@@ -152,9 +152,19 @@ final class ConfirmScreen extends Screen {
         addRenderableWidget(Button.builder(
                 Component.translatableWithFallback("gomacraft_utility.screenshot.choose.cancel", "Cancel"),
                 button -> onClose()).bounds(formX + half + GAP, bottom, half, BUTTON_H).build());
-        setInitialFocus(commentable ? box : submit);
         if (zoom != null) {
             fitZoom();
+        }
+    }
+
+    /**
+     * はじめの焦点はコメントの欄だけに置く。⚠ 欄が使えないときは、どこにも置かない(「投稿する」に置くと、開いたときに
+     * 押したジャンプの Space で、確かめずに投稿されうる)。Enter はどちらでも「投稿する」。
+     */
+    @Override
+    protected void setInitialFocus() {
+        if (commentable) {
+            setInitialFocus(commentBox);
         }
     }
 
@@ -204,7 +214,7 @@ final class ConfirmScreen extends Screen {
     }
 
     private void fitZoom() {
-        zoom.fit(width, height, 1 / Minecraft.getInstance().getWindow().getGuiScale());
+        zoom.fit(width, height, 1.0 / Minecraft.getInstance().getWindow().getGuiScale());
     }
 
     private boolean overPreview(double x, double y) {
@@ -220,9 +230,11 @@ final class ConfirmScreen extends Screen {
             return true;
         }
         if (super.mouseClicked(event, doubled)) {
-            // マウスで押した後も、Enter は「投稿する」のままにする(押した物に焦点が残ると、Enter がそれを押し直す)
-            if (!closed) {
-                setFocused(commentable ? commentBox : submit);
+            // マウスで押した後も、Enter は「投稿する」のままにする(押した物に焦点が残ると、Enter がそれを押し直す)。
+            // ⚠ 焦点を移したら、引きずりは終わりにする(続けると、押しながら動かした分だけコメントが選ばれ、次の字で消える)
+            if (!closed && getFocused() != commentBox) {
+                setFocused(commentable ? commentBox : null);
+                setDragging(false);
             }
             return true;
         }
@@ -280,6 +292,11 @@ final class ConfirmScreen extends Screen {
         if (!composing && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)
                 && (getFocused() == null || getFocused() instanceof EditBox)) {
             submit();
+            return true;
+        }
+        if (event.isPaste() && commentBox.isFocused()) {
+            // 欄は改行を黙って落とすので、前後の語がくっつかないように空白に替えてから入れる
+            commentBox.insertText(minecraft.keyboardHandler.getClipboard().replaceAll("\\R+", " "));
             return true;
         }
         return super.keyPressed(event);
