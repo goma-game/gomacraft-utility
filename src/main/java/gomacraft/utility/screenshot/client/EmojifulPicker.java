@@ -159,12 +159,17 @@ final class EmojifulPicker implements EmojiPicker {
             toggle();
             return true;
         }
+        boolean wasOpen = open;
         if (open && guard(() -> selection.keyPressed(keyCode, scanCode, modifiers))) {
             return true;
         }
         boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
         if (enter && open && guard(() -> selection.getFieldWidget().isFocused())) {
             // 検索の Enter で投稿しない
+            return true;
+        }
+        if (enter && wasOpen && broken) {
+            // この Enter で選び口が外れた。検索のつもりの Enter かもしれないので、投稿しない(次からは投稿になる)
             return true;
         }
         if (completion == null || !box.isFocused() || (enter && DONE.matcher(box.getValue()).matches())) {
