@@ -3,7 +3,7 @@ package gomacraft.utility.emoji.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiFrames;
-import java.util.HashMap;
+import gomacraft.utility.emoji.UnicodeEmojis;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -18,9 +18,9 @@ import net.minecraft.util.Util;
 import org.slf4j.LoggerFactory;
 
 /**
- * 絵文字の絵の作り置き。主スレッドだけが触る(読むのは 4 本の別のスレッド)。
+ * 絵文字の絵の作り置き。主スレッドだけが触る(読むのは別のスレッド)。
  *
- * <p>読み始めるのは、画面に出そうとしたとき(チャットの行か、選び口)。一覧を受けただけでは取りにいかない。取れなかった
+ * <p>ふつうの絵文字は jar の中から、カスタム絵文字は Discord から読む。読み始めるのは、画面に出そうとしたとき(チャットの行か、選び口)。一覧を受けただけでは取りにいかない。取れなかった
  * ものは {@link #RETRY_MS} の間は「使えない」と答え、チャットの行は文字に戻る。
  */
 final class EmojiImages {
@@ -41,7 +41,12 @@ final class EmojiImages {
         }
     }
 
+    /** 持っておく絵文字の数。越えたら、しばらく描いていない物から捨てる(選び口を端まで送っても増え続けない)。 */
+    private static final int MAX_ENTRIES = 400;
+    private static final long KEEP_MS = 2_000;
+
     private static final class Entry {
+        long usedAt;
         /** 読めるまで null。 */
         EmojiFrames frames;
         boolean failed;
@@ -49,23 +54,28 @@ final class EmojiImages {
         final Map<Integer, Scaled> sizes = new LinkedHashMap<>();
     }
 
-    private static final ThreadPoolExecutor IO = new ThreadPoolExecutor(4, 4, 10, TimeUnit.SECONDS,
-            new LinkedBlockingQueue<>(), r -> {
-                Thread thread = new Thread(r, "gomacraft_utility emoji");
-                thread.setDaemon(true);
-                return thread;
-            });
+    private static final ThreadPoolExecutor NETWORK = pool(4);
+    /** jar の中の絵を読む(通信の待ちの後ろに並ばせない)。 */
+    private static final ThreadPoolExecutor LOCAL = pool(1);
 
-    static {
-        IO.allowCoreThreadTimeOut(true);
-    }
-
-    private static final Map<String, Entry> ENTRIES = new HashMap<>();
+    /** 描いた順(古いものが先)。 */
+    private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static int generation;
     private static int textures;
     private static boolean warned;
 
     private EmojiImages() {
+    }
+
+    private static ThreadPoolExecutor pool(int threads) {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(threads, threads, 10, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), r -> {
+                    Thread thread = new Thread(r, "gomacraft_utility emoji");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
     }
 
     /** 絵で出してよいか。取れなかったばかりのものは false(まだ問われていないもの・読んでいる途中は true)。 */
@@ -86,9 +96,12 @@ final class EmojiImages {
         Entry entry = ENTRIES.get(id);
         if (entry == null) {
             entry = new Entry();
+            entry.usedAt = Util.getMillis();
             ENTRIES.put(id, entry);
+            trim();
             load(id, animated, entry);
         }
+        entry.usedAt = Util.getMillis();
         if (entry.frames == null) {
             return null;
         }
@@ -105,14 +118,28 @@ final class EmojiImages {
         return scaled;
     }
 
+    private static void trim() {
+        Iterator<Entry> eldest = ENTRIES.values().iterator();
+        while (ENTRIES.size() > MAX_ENTRIES) {
+            Entry entry = eldest.next();
+            if (Util.getMillis() - entry.usedAt < KEEP_MS) {
+                return;
+            }
+            eldest.remove();
+            entry.sizes.values().forEach(EmojiImages::release);
+        }
+    }
+
     private static void load(String id, boolean animated, Entry entry) {
         int started = generation;
         Minecraft mc = Minecraft.getInstance();
-        IO.execute(() -> {
+        // カスタム絵文字の ID は数字だけ、ふつうの絵文字の id は「分類/番号」
+        boolean unicode = id.indexOf('/') >= 0;
+        (unicode ? LOCAL : NETWORK).execute(() -> {
             EmojiFrames frames = null;
             Throwable error = null;
             try {
-                frames = EmojiFetcher.load(id, animated);
+                frames = unicode ? UnicodeEmojis.image(id) : EmojiFetcher.load(id, animated);
             } catch (Throwable t) {
                 error = t;
             }
@@ -167,7 +194,8 @@ final class EmojiImages {
     /** 全部を捨てる(接続が替わったとき・機能を止めたとき)。待っている分は始めず、途中の分は届いても使わない。 */
     static void clear() {
         generation++;
-        IO.getQueue().clear();
+        NETWORK.getQueue().clear();
+        LOCAL.getQueue().clear();
         for (Entry entry : ENTRIES.values()) {
             entry.sizes.values().forEach(EmojiImages::release);
         }

@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -17,17 +19,27 @@ class EmojiTest {
     private static final EmojiTable TABLE = EmojiTable.parse("""
             {"smile": "<:Smile:100>", "kusa": "<:kusa:101>", "kusa_two": "<a:kusa:102>", "ok": "<:ok:103>",
              "left": "<:Same:104>", "right": "<:Same:105>",
-             "bad id": "<:x_x:106>", "no_id": "<:no_id:>", "url": "https://example.com/x.png", "number": 1}
+             "0209": "<:0209:107>", "bad id": "<:x_x:106>", "no_id": "<:no_id:>", "url": "https://example.com/x.png", "number": 1}
             """);
 
+    private static final UnicodeEmojis UNICODE = unicode();
+
+    private static UnicodeEmojis unicode() {
+        try {
+            return UnicodeEmojis.load();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static List<String> found(String text) {
-        return EmojiText.find(text, TABLE).stream()
+        return EmojiText.find(text, TABLE, UNICODE).stream()
                 .map(s -> text.substring(s.start(), s.end()) + s.emoji().id()).toList();
     }
 
     @Test
     void readsTheTableAndDropsOnlyTheBrokenItems() {
-        assertEquals(List.of("kusa", "kusa_two", "left", "ok", "right", "smile"),
+        assertEquals(List.of("0209", "kusa", "kusa_two", "left", "ok", "right", "smile"),
                 TABLE.all().stream().map(EmojiTable.Emoji::name).toList());
         assertEquals(4, TABLE.dropped());
         assertTrue(TABLE.get("kusa_two").animated());
@@ -62,10 +74,48 @@ class EmojiTest {
         assertEquals(List.of(":smile:100"), found("こんにちは:smile:です"));
         assertEquals(List.of(":ok:103", ":ok:103"), found(":ok::ok:"));
         assertEquals(List.of(":smile:100"), found("gg:smile:"));
-        assertEquals(List.of(":smile:100"), found(":unknown:smile:"));
+        assertEquals(List.of(":smile:100"), found(":nai_emoji:smile:"));
         assertEquals(List.of(), found("dim:minecraft:ok:the_nether"));
+        // 数字と符号だけの名前は、座標と見分けるため、両側が空いているときだけ
+        assertEquals(List.of(":0209:107", ":0209:107"), found(":0209: と　:0209:"));
+        assertEquals(List.of(), found("0:0209:-456 あ:0209: :0209:い"));
         assertEquals(List.of(), found("https://example.com/#a:ok:b <https://example.com/:smile:>"));
         assertEquals(List.of(), found(":smile"));
+        // カスタムに無い名前は、ふつうの絵文字。一覧の無いサーバでは、名前はどちらも変えない
+        assertEquals(List.of("+1", "flag-jp"), EmojiText.find(":+1: :flag-jp: 12:30:45 [0:100:-456] a:+1:", TABLE, UNICODE).stream()
+                .map(s -> s.emoji().name()).toList());
+        assertEquals(UNICODE.get("thumbsup").id(), UNICODE.get("+1").id());
+        assertEquals(List.of(), EmojiText.find(":smile: :+1:", EmojiTable.EMPTY, UNICODE));
+    }
+
+    private static List<String> pictures(String text) {
+        return EmojiText.find(text, EmojiTable.EMPTY, UNICODE).stream()
+                .map(s -> text.substring(s.start(), s.end()) + " " + s.emoji().name()).toList();
+    }
+
+    /** 肌の色・国旗・つないだ絵文字は並びごと 1 つ。表に無い並びは、一部だけを絵にしない。 */
+    @Test
+    void picksWholeSequencesOrNothing() {
+        assertEquals(List.of("😄 smile", "😄 smile"), pictures("やあ😄😄!"));
+        assertEquals(List.of("👍🏽 +1"), pictures("👍🏽"));
+        assertEquals(List.of("🇯🇵 jp", "🇺🇸 us"), pictures("🇯🇵🇺🇸"));
+        assertEquals(List.of("👨‍👩‍👧 man-woman-girl"), pictures("👨‍👩‍👧"));
+        assertEquals(List.of("1️⃣ one"), pictures("1️⃣ 1 2026"));
+        assertEquals(List.of("❤️ heart"), pictures("❤️ ❤ © ™"));
+        // 猫と人をつないだ並びは無い
+        assertEquals(List.of("😄 smile"), pictures("🐱‍👤😄"));
+        assertEquals(List.of(), pictures("https://example.com/😄"));
+    }
+
+    /** 絵は、表の番号の所から切り出す(表と絵がずれると、別の絵が出る)。 */
+    @Test
+    void everyGroupHasAPictureForItsLastEmoji() throws IOException {
+        for (UnicodeEmojis.Group group : UNICODE.groups()) {
+            for (EmojiTable.Emoji emoji : List.of(group.emojis().getFirst(), group.emojis().getLast())) {
+                int[] pixels = UnicodeEmojis.image(emoji.id()).frames().getFirst().argb();
+                assertTrue(java.util.Arrays.stream(pixels).anyMatch(p -> p >>> 24 > 200), emoji.id());
+            }
+        }
     }
 
     @Test

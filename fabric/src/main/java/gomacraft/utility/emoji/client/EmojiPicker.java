@@ -4,6 +4,7 @@ import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.emoji.EmojiTable.Emoji;
 import gomacraft.utility.emoji.EmojiText;
+import gomacraft.utility.emoji.UnicodeEmojis;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -59,6 +60,13 @@ public final class EmojiPicker {
     /** 日本語などの変換の途中か。 */
     private boolean composing;
     private EditBox search;
+    /** 見出しと中身。カスタム絵文字(Discord のサーバごと)の後ろに、ふつうの絵文字の分類が並ぶ。 */
+    private record Section(String title, List<Emoji> emojis) {
+    }
+
+    private List<Section> sections = List.of();
+    /** 印の列の、先頭に出すまとまり。 */
+    private int firstGroup;
     /** 見せる段と、まとまりごとの始まりの段。 */
     private List<Row> content = List.of();
     private final List<Integer> groupRows = new ArrayList<>();
@@ -89,14 +97,27 @@ public final class EmojiPicker {
         this.box = target;
         this.right = right;
         this.seenCursor = -1;
+        this.sections = sections();
         search = new EditBox(Minecraft.getInstance().font, left() + PAD + 3, top() + PAD + 2,
                 right - left() - PAD * 2 - 6, 10, text("search", "Search"));
         search.setBordered(false);
-        search.setMaxLength(32);
+        search.setMaxLength(64);
         search.setHint(text("search", "Search").copy().withStyle(EditBox.SEARCH_HINT_STYLE));
         search.setResponder(this::filter);
         search.setValue(query);
         filter(query);
+    }
+
+    private static List<Section> sections() {
+        List<Section> out = new ArrayList<>();
+        for (EmojiTable.Group group : EmojiClient.table().groups()) {
+            out.add(new Section(group.name().isEmpty() ? text("group.custom", "Discord").getString() : group.name(),
+                    group.emojis()));
+        }
+        for (UnicodeEmojis.Group group : EmojiClient.unicode().groups()) {
+            out.add(new Section(text("group." + group.key(), group.key()).getString(), group.emojis()));
+        }
+        return out;
     }
 
     public boolean isOpen() {
@@ -136,7 +157,7 @@ public final class EmojiPicker {
 
     /** 左の、まとまり(Discord のサーバ)の印の列の幅。まとまりが 1 つなら出さない。 */
     private int strip() {
-        return EmojiClient.table().groups().size() > 1 ? CELL + 4 : 0;
+        return sections.size() > 1 ? CELL + 4 : 0;
     }
 
     private int top() {
@@ -149,24 +170,23 @@ public final class EmojiPicker {
 
     /** 並べ直す。探しているときは全部のまとまりを通して並べ、見出しは出さない。 */
     private void filter(String query) {
-        EmojiTable table = EmojiClient.table();
         List<Row> lines = new ArrayList<>();
         groupRows.clear();
-        for (EmojiTable.Group group : table.groups()) {
+        for (Section section : sections) {
             groupRows.add(lines.size());
-            if (table.groups().size() > 1) {
-                lines.add(new Row(group.name(), List.of()));
+            if (sections.size() > 1) {
+                lines.add(new Row(section.title(), List.of()));
             }
-            addRows(lines, group.emojis());
+            addRows(lines, section.emojis());
         }
         found = List.of();
         if (!query.isBlank()) {
-            found = table.search(query.strip());
+            found = EmojiClient.search(query.strip());
             lines.clear();
             addRows(lines, found);
         }
         content = lines;
-        firstRow = 0;
+        scrollTo(0);
     }
 
     private static void addRows(List<Row> lines, List<Emoji> emojis) {
@@ -194,9 +214,11 @@ public final class EmojiPicker {
         return group;
     }
 
-    /** 印の列の、先頭に出すまとまり(多ければ、今のまとまりが見えるように送る)。 */
-    private int firstGroup() {
-        return Math.max(0, currentGroup() - rows() + 1);
+    /** 段を送る。印の列も、今のまとまりが見えるように送る。 */
+    private void scrollTo(int row) {
+        firstRow = Mth.clamp(row, 0, lastFirstRow());
+        int current = currentGroup();
+        firstGroup = Mth.clamp(firstGroup, current - rows() + 1, current);
     }
 
     private boolean inPanel(double x, double y) {
@@ -220,7 +242,7 @@ public final class EmojiPicker {
         if (!open || strip() == 0 || x < left() + PAD || x >= left() + PAD + CELL || row < 0 || row >= rows()) {
             return -1;
         }
-        int group = firstGroup() + row;
+        int group = firstGroup + row;
         return group < groupRows.size() ? group : -1;
     }
 
@@ -273,20 +295,19 @@ public final class EmojiPicker {
         if (strip() == 0) {
             return;
         }
-        List<EmojiTable.Group> groups = EmojiClient.table().groups();
         int x = left() + PAD;
         int hovered = groupAt(mouseX, mouseY);
-        int first = firstGroup();
+        int first = firstGroup;
         for (int i = first; i < Math.min(groupRows.size(), first + rows()); i++) {
             int y = gridTop() + (i - first) * CELL;
             if (i == hovered || (i == currentGroup() && !searching())) {
                 graphics.fill(x, y, x + CELL, y + CELL, SELECTED);
             }
-            drawImage(graphics, groups.get(i).emojis().getFirst(), x + 1, y + 1);
+            drawImage(graphics, sections.get(i).emojis().getFirst(), x + 1, y + 1);
         }
         graphics.fill(x + CELL + 1, gridTop(), x + CELL + 2, gridTop() + rows() * CELL, BORDER);
         if (hovered >= 0) {
-            graphics.setTooltipForNextFrame(Component.literal(groups.get(hovered).name()), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(Component.literal(sections.get(hovered).title()), mouseX, mouseY);
         }
     }
 
@@ -314,7 +335,7 @@ public final class EmojiPicker {
             firstLine = 0;
             // コマンドには出さない(バニラの候補と Tab・上下を取り合う)
             typedFrom = value.startsWith("/") ? -1 : EmojiText.typingStart(value.substring(0, cursor));
-            matches = typedFrom < 0 ? List.of() : EmojiClient.table().search(value.substring(typedFrom + 1, cursor));
+            matches = typedFrom < 0 ? List.of() : EmojiClient.search(value.substring(typedFrom + 1, cursor));
         }
         return !matches.isEmpty() && box.isFocused() && !(open && search.isFocused());
     }
@@ -378,6 +399,11 @@ public final class EmojiPicker {
             box.setHighlightPos(from);
         }
         String typed = ":" + emoji.name() + ": ";
+        int before = Math.min(from, cursor - box.getHighlighted().length());
+        if (EmojiText.numeric(emoji.name()) && before > 0 && !Character.isWhitespace(value.charAt(before - 1))) {
+            // 数字だけの名前は、前が空いていないと絵にならない
+            typed = " " + typed;
+        }
         box.insertText(typed);
         if (!box.getValue().substring(0, box.getCursorPosition()).endsWith(typed)) {
             box.setValue(value);
@@ -401,6 +427,7 @@ public final class EmojiPicker {
     }
 
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        closedByClick = false;
         if (suggesting()) {
             int line = lineAt(event.x(), event.y());
             if (line >= 0) {
@@ -420,7 +447,7 @@ public final class EmojiPicker {
         if (group >= 0) {
             search.setValue("");
             search.setFocused(false);
-            firstRow = Math.min(groupRows.get(group), lastFirstRow());
+            scrollTo(groupRows.get(group));
             return true;
         }
         Emoji emoji = at(event.x(), event.y());
@@ -443,7 +470,12 @@ public final class EmojiPicker {
         if (!inPanel(x, y)) {
             return false;
         }
-        firstRow = Mth.clamp(firstRow - (int) Math.signum(scrollY), 0, lastFirstRow());
+        int step = (int) Math.signum(scrollY);
+        if (strip() > 0 && x < left() + PAD + strip()) {
+            firstGroup = Mth.clamp(firstGroup - step, 0, Math.max(0, groupRows.size() - rows()));
+        } else {
+            scrollTo(firstRow - step);
+        }
         return true;
     }
 
