@@ -76,13 +76,13 @@ class EmojiTest {
         assertEquals(List.of(":smile:100"), found("gg:smile:"));
         assertEquals(List.of(":smile:100"), found(":nai_emoji:smile:"));
         assertEquals(List.of(), found("dim:minecraft:ok:the_nether"));
-        // 数字と符号だけの名前は、座標と見分けるため、両側が空いているときだけ
-        assertEquals(List.of(":0209:107", ":0209:107"), found(":0209: と　:0209:"));
-        assertEquals(List.of(), found("0:0209:-456 あ:0209: :0209:い"));
+        // 数字と符号だけの名前は、すぐ隣が数字か符号なら座標と見る
+        assertEquals(List.of(":0209:107", ":0209:107", ":0209:107"), found(":0209::0209:と:0209:い"));
+        assertEquals(List.of(), found("0:0209:-456 座標:0209:64 0:0209: +:0209:"));
         assertEquals(List.of(), found("https://example.com/#a:ok:b <https://example.com/:smile:>"));
         assertEquals(List.of(), found(":smile"));
         // カスタムに無い名前は、ふつうの絵文字。一覧の無いサーバでは、名前はどちらも変えない
-        assertEquals(List.of("+1", "flag-jp"), EmojiText.find(":+1: :flag-jp: 12:30:45 [0:100:-456] a:+1:", TABLE, UNICODE).stream()
+        assertEquals(List.of("+1", "flag-jp"), EmojiText.find(":+1: :flag-jp: 12:30:45 [0:100:-456] 座標:-1:64:200", TABLE, UNICODE).stream()
                 .map(s -> s.emoji().name()).toList());
         assertEquals(UNICODE.get("thumbsup").id(), UNICODE.get("+1").id());
         assertEquals(List.of(), EmojiText.find(":smile: :+1:", EmojiTable.EMPTY, UNICODE));

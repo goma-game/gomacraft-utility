@@ -400,8 +400,8 @@ public final class EmojiPicker {
         }
         String typed = ":" + emoji.name() + ": ";
         int before = Math.min(from, cursor - box.getHighlighted().length());
-        if (EmojiText.numeric(emoji.name()) && before > 0 && !Character.isWhitespace(value.charAt(before - 1))) {
-            // 数字だけの名前は、前が空いていないと絵にならない
+        if (EmojiText.inCoordinates(emoji.name(), value, before, value.length())) {
+            // 数字のすぐ後ろだと、座標と見て絵にならない
             typed = " " + typed;
         }
         box.insertText(typed);
