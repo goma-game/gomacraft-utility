@@ -38,6 +38,11 @@ public final class ScreenshotNet {
         PayloadRegistrar registrar = event.registrar("1").optional();
         registrar.playToServer(ScreenshotPayloads.Chunk.TYPE, ScreenshotPayloads.Chunk.CODEC,
                 gomacraft.utility.screenshot.server.ServerInbox::handle);
+        registrar.playToServer(ScreenshotPayloads.Comment.TYPE, ScreenshotPayloads.Comment.CODEC,
+                gomacraft.utility.screenshot.server.ServerInbox::handleComment);
+        registrar.playToClient(ScreenshotPayloads.Channels.TYPE, ScreenshotPayloads.Channels.CODEC,
+                (names, context) -> Features.registry().guardLoaded(ScreenshotFeatures.SHARE, () ->
+                        gomacraft.utility.screenshot.client.ShareClient.onChannelNames(names.json())));
         registrar.playToClient(ScreenshotPayloads.Outcome.TYPE, ScreenshotPayloads.Outcome.CODEC,
                 (outcome, context) -> Features.guard(ScreenshotFeatures.SHARE,
                         () -> gomacraft.utility.screenshot.client.ShareClient.onOutcome(outcome)));

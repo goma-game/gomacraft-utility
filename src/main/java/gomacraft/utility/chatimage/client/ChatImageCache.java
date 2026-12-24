@@ -23,7 +23,7 @@ import net.minecraft.resources.ResourceLocation;
  * GPU の絵を放し({@code TextureManager.release} が DynamicTexture を閉じ、点の記憶も放す)、途中の取りにいきを
  * 取り消す({@code Future.cancel})。取り消しの後に届いた絵は、{@link #finish} で閉じる。
  */
-final class ChatImageCache {
+public final class ChatImageCache {
     /**
      * 覚えておく数(絵は長い辺 2048 まで。1 枚で GPU に約 16 MB、DynamicTexture が点を手元にも持つので合わせて約
      * 32 MB × この数)。
@@ -131,27 +131,40 @@ final class ChatImageCache {
             entry.failedAt = Util.getMillis();
             return;
         }
+        int width = image.getWidth();
+        int height = image.getHeight();
+        ResourceLocation location = register(image, ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
+                "chat_image/" + (textures++)));
+        if (location == null) {
+            fail(entry);
+            return;
+        }
+        entry.texture = location;
+        entry.width = width;
+        entry.height = height;
+        entry.state = State.READY;
+    }
+
+    /**
+     * 絵を、なめらかに拡大・縮小する形で登録する(主スレッドで)。以後の絵は登録の側が持つ({@code TextureManager.release}
+     * で放す)。落ちたら絵を閉じて null。
+     */
+    public static ResourceLocation register(NativeImage image, ResourceLocation location) {
         DynamicTexture texture;
         try {
             texture = new DynamicTexture(image);
         } catch (RuntimeException e) {
             image.close();
-            fail(entry);
-            return;
+            return null;
         }
         try {
             texture.setFilter(true, false);
-            ResourceLocation location = ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
-                    "chat_image/" + (textures++));
             Minecraft.getInstance().getTextureManager().register(location, texture);
-            entry.texture = location;
-            entry.width = image.getWidth();
-            entry.height = image.getHeight();
-            entry.state = State.READY;
+            return location;
         } catch (RuntimeException e) {
             // 登録で落ちたら、絵の ID と点の記憶を閉じる(DynamicTexture#close)
             texture.close();
-            fail(entry);
+            return null;
         }
     }
 

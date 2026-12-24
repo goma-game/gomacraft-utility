@@ -83,7 +83,7 @@ public final class Spool {
      * 同じサーバープロセスの書き込みが重なるので、保存直前の上限判定からメタの設置まではまとめて行う。
      */
     public static synchronized String write(Path dir, byte[] image, ScreenshotRules.Format format,
-            ScreenshotRules.Target target, String playerName, UUID playerId, Instant now, int random)
+            ScreenshotRules.Target target, String comment, String playerName, UUID playerId, Instant now, int random)
             throws IOException {
         Files.createDirectories(dir);
         if (!hasRoom(dir, image.length)) {
@@ -104,6 +104,9 @@ public final class Spool {
         meta.addProperty("format", format.extension);
         // 行き先の種類だけ(チャンネルの ID は Bot が宣言から引く)
         meta.addProperty("target", target.key());
+        if (!comment.isEmpty()) {
+            meta.addProperty("comment", comment);
+        }
         place(dir, imageName, image);
         try {
             place(dir, metaName, meta.toString().getBytes(StandardCharsets.UTF_8));

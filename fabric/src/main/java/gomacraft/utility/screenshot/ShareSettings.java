@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>{@code default_target}: 普通に押したときの行き先({@code chat} / {@code screenshot} / {@code both})。既定は chat。
- *   <li>{@code chooser_modifier}: 押しながら押すと行き先を選ぶ画面を出す修飾キー({@code ctrl} /
+ *   <li>{@code chooser_modifier}: 押しながら押すと確かめの画面(コメントと行き先)を出す修飾キー({@code ctrl} /
  *       {@code alt})。既定は ctrl。
  * </ul>
  *
@@ -27,7 +27,7 @@ public record ShareSettings(Target defaultTarget, Modifier chooserModifier, List
     private static final Pattern ENTRY = Pattern.compile("([a-z_]+)\\s*=\\s*\"?([A-Za-z]*)\"?\\s*(#.*)?");
 
     /**
-     * 選ぶ画面を出す修飾キー。⚠ Shift は選べない: バニラの {@code Screen#handleComponentClicked} は
+     * 確かめの画面を出す修飾キー。⚠ Shift は選べない: バニラの {@code Screen#handleComponentClicked} は
      * Shift を押している間 ClickEvent を飛ばして挿入の文字を入れるだけなので、押しても何も起きない
      * (1.21.1 の実物で確かめた。26.2 では確かめていない)。
      */
@@ -102,6 +102,12 @@ public record ShareSettings(Target defaultTarget, Modifier chooserModifier, List
     /** 撮ったらすぐに投稿するか。⚠ 既定は切(写り込みを確かめる前に送るので、本人が入れたときだけ)。 */
     public static final ClientSettings.Bool AUTO_POST =
             new ClientSettings.Bool(ScreenshotFeatures.SHARE, "auto_post", false);
+    /** ボタンをふつうに押したときも、確かめの画面を開くか(既定は切 = そのまま投稿)。 */
+    public static final ClientSettings.Bool CONFIRM_CLICK =
+            new ClientSettings.Bool(ScreenshotFeatures.SHARE, "confirm_click", false);
+    /** 撮ったらすぐに投稿する代わりに、確かめの画面を開くか({@link #AUTO_POST} が入のときだけ効く)。 */
+    public static final ClientSettings.Bool CONFIRM_AUTO_POST =
+            new ClientSettings.Bool(ScreenshotFeatures.SHARE, "confirm_auto_post", false);
 
     /** 手元の設定の今の値から作る(値は Choice が取りうる語に限られている)。 */
     public static ShareSettings from(ClientSettings settings) {

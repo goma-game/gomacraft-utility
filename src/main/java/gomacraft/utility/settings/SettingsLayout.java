@@ -262,6 +262,8 @@ public final class SettingsLayout {
                         group("screenshot", List.of(),
                                 feature(ScreenshotFeatures.SHARE,
                                         setting(ShareSettings.AUTO_POST),
+                                        setting(ShareSettings.CONFIRM_AUTO_POST),
+                                        setting(ShareSettings.CONFIRM_CLICK),
                                         setting(ShareSettings.DEFAULT_TARGET),
                                         setting(ShareSettings.CHOOSER_MODIFIER))),
                         group("chat", List.of(),

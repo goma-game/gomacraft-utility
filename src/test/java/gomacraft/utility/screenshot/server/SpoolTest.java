@@ -32,7 +32,7 @@ class SpoolTest {
         Path dir = Spool.dir(game);
         byte[] image = InboxStateTest.png(100);
         UUID id = UUID.fromString("0123abcd-0000-0000-0000-000000000000");
-        String stem = Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.BOTH,
+        String stem = Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.BOTH, "こめんと \"1\"",
                 "player_one", id, Instant.parse("2026-11-22T01:02:03Z"), 1);
         assertEquals("20261122T010203Z-0123abcd-00000001", stem);
         assertArrayEquals(image, Files.readAllBytes(dir.resolve(stem + ".png")));
@@ -42,6 +42,7 @@ class SpoolTest {
         assertEquals(id.toString(), meta.get("uuid").getAsString());
         assertEquals("png", meta.get("format").getAsString());
         assertEquals("both", meta.get("target").getAsString());
+        assertEquals("こめんと \"1\"", meta.get("comment").getAsString());
         assertEquals("2026-11-22T01:02:03Z", meta.get("taken_at").getAsString());
         try (Stream<Path> files = Files.list(dir)) {
             List<String> names = files.map(p -> p.getFileName().toString()).sorted().toList();
@@ -55,7 +56,7 @@ class SpoolTest {
         assertFalse(Spool.full(dir, 1));
         for (int i = 0; i < ScreenshotRules.SPOOL_MAX_FILES; i++) {
             assertFalse(Spool.full(dir, 1));
-            Spool.write(dir, InboxStateTest.png(10), ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT,
+            Spool.write(dir, InboxStateTest.png(10), ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "",
                     "p", UUID.randomUUID(), Instant.now(), i);
         }
         assertTrue(Spool.full(dir, 1));
@@ -68,7 +69,7 @@ class SpoolTest {
         UUID player = UUID.randomUUID();
         Instant now = Instant.EPOCH;
         for (int i = 0; i < ScreenshotRules.SPOOL_MAX_FILES - 1; i++) {
-            Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "p", player, now, i);
+            Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "", "p", player, now, i);
         }
         assertFalse(Spool.full(dir, 1));
         CountDownLatch start = new CountDownLatch(1);
@@ -89,7 +90,7 @@ class SpoolTest {
             throws Exception {
         start.await();
         try {
-            Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "p", player, now, random);
+            Spool.write(dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.CHAT, "", "p", player, now, random);
             return true;
         } catch (Spool.FullException full) {
             return false;
@@ -107,7 +108,7 @@ class SpoolTest {
         // メタの一時ファイルと同じ名前のディレクトリで、画像の設置後の書き込みを失敗させる。
         Files.createDirectory(dir.resolve("." + stem + ".json.tmp"));
         assertThrows(IOException.class, () -> Spool.write(
-                dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.BOTH, "p", id, now, 1));
+                dir, image, ScreenshotRules.Format.PNG, ScreenshotRules.Target.BOTH, "", "p", id, now, 1));
         assertFalse(Files.exists(dir.resolve(stem + ".png")), "メタが失敗したときは画像を残さない");
         assertFalse(Files.exists(dir.resolve(stem + ".json")));
         assertFalse(Files.exists(dir.resolve("." + stem + ".png.tmp")));
