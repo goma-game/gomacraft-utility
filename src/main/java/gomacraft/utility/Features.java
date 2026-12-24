@@ -117,6 +117,8 @@ public final class Features {
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
+        // NeoForge でないサーバの渡す絵文字の一覧を、Emojiful の表へ入れる(#206)
+        features.add(new gomacraft.utility.emoji.EmojifulServerList());
         // 座標の共有に、写しやすい値と Web の地図のリンクを足す(#183)
         features.addAll(gomacraft.utility.location.LocationFeatures.all());
         if (selftest) {

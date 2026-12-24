@@ -24,6 +24,7 @@ set -eu
 COPIES='
 main/java/gomacraft/utility/chatimage/ChatLinks.java
 main/java/gomacraft/utility/chatimage/DiscordImageUrl.java
+main/java/gomacraft/utility/emoji/EmojiTable.java
 main/java/gomacraft/utility/feature/Feature.java
 main/java/gomacraft/utility/feature/FeatureConfig.java
 main/java/gomacraft/utility/feature/FeatureState.java
