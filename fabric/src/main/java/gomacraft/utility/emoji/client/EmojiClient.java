@@ -150,6 +150,12 @@ public final class EmojiClient {
         return custom.isEmpty() ? List.of() : unicode.searchWith(custom, query);
     }
 
+    /** 選び口の検索。{@link #search} の後ろに、日本語で当たった物を足す。 */
+    static List<EmojiTable.Emoji> searchWithJapanese(String query) {
+        EmojiTable custom = table();
+        return custom.isEmpty() ? List.of() : unicode.searchWithJapanese(custom, query);
+    }
+
     /** 次の tick に、チャットの行を分け直す(何度呼んでも 1 回)。 */
     static void relayoutChat() {
         relayout = true;
