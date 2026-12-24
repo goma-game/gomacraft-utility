@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -44,6 +45,7 @@ public final class SettingsScreen extends Screen {
     private static final int WIDTH = 240;
     private static final int HEIGHT = 20;
     private static final int GAP = 4;
+    private static final int TOP = 40;
 
     private final Screen parent;
     private final FeatureRegistry registry = Features.registry();
@@ -55,6 +57,10 @@ public final class SettingsScreen extends Screen {
     private final Map<ClientSettings.Setting<?>, Object> values = new LinkedHashMap<>();
     /** 書いたか(閉じ方が 2 つ重なっても 2 度書かない)。 */
     private boolean committed;
+    /** 並べる列の数と幅、置いた数({@link #init} のたびに決める)。 */
+    private int columns;
+    private int columnWidth;
+    private int placed;
 
     public SettingsScreen(Screen parent) {
         super(Component.translatableWithFallback("gomacraft_utility.settings.title", "gomacraft utility settings"));
@@ -75,14 +81,17 @@ public final class SettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = (width - WIDTH) / 2;
-        int y = 40;
+        // 縦 1 列に入りきらなければ 2 列にする(「完了」を画面の外へ出さない)
+        int count = features.size() + settings.all().size();
+        columns = TOP + count * (HEIGHT + GAP) > height - 32 ? 2 : 1;
+        columnWidth = Math.min(WIDTH, (width - 20 - GAP * (columns - 1)) / columns);
+        placed = 0;
         for (Map.Entry<String, Boolean> entry : features.entrySet()) {
             String id = entry.getKey();
             Component label = Component.translatableWithFallback("gomacraft_utility.feature." + id, id);
             boolean usable = registry.isLoaded(id) || registry.enableableByRestart(id);
             CycleButton<Boolean> button = CycleButton.onOffBuilder(entry.getValue())
-                    .create(x, y, WIDTH, HEIGHT, label, (b, value) -> features.put(id, value));
+                    .create(0, 0, columnWidth, HEIGHT, label, (b, value) -> features.put(id, value));
             button.active = usable;
             if (registry.isFailed(id)) {
                 button.setTooltip(Tooltip.create(Component.translatableWithFallback(
@@ -94,34 +103,39 @@ public final class SettingsScreen extends Screen {
                 button.setTooltip(Tooltip.create(Component.translatableWithFallback(
                         "gomacraft_utility.feature." + id + ".tooltip", "")));
             }
-            addRenderableWidget(button);
-            y += HEIGHT + GAP;
+            place(button);
         }
         for (ClientSettings.Setting<?> setting : settings.all()) {
             if (setting instanceof ClientSettings.Choice choice) {
-                addRenderableWidget(choiceButton(choice, x, y));
-                y += HEIGHT + GAP;
+                place(choiceButton(choice));
             } else if (setting instanceof ClientSettings.Bool bool) {
                 CycleButton<Boolean> button = CycleButton.onOffBuilder((Boolean) values.get(bool))
-                        .create(x, y, WIDTH, HEIGHT, label(bool), (b, value) -> values.put(bool, value));
+                        .create(0, 0, columnWidth, HEIGHT, label(bool), (b, value) -> values.put(bool, value));
                 button.setTooltip(Tooltip.create(
                         Component.translatableWithFallback(bool.translationKey() + ".tooltip", "")));
-                addRenderableWidget(button);
-                y += HEIGHT + GAP;
+                place(button);
             }
             // 整数の項目は fabric 版の機能にまだ無い(足すときにここへ並べる)
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-                .bounds(x, Math.max(y + GAP, height - 28), WIDTH, HEIGHT)
+                .bounds((width - WIDTH) / 2, height - 28, WIDTH, HEIGHT)
                 .build());
     }
 
-    private CycleButton<String> choiceButton(ClientSettings.Choice choice, int x, int y) {
+    /** 次の場所(左から右、上から下)に置く。 */
+    private void place(AbstractWidget widget) {
+        int left = (width - columns * columnWidth - (columns - 1) * GAP) / 2;
+        widget.setPosition(left + placed % columns * (columnWidth + GAP), TOP + placed / columns * (HEIGHT + GAP));
+        placed++;
+        addRenderableWidget(widget);
+    }
+
+    private CycleButton<String> choiceButton(ClientSettings.Choice choice) {
         CycleButton<String> button = CycleButton.<String>builder(
                         value -> Component.translatableWithFallback(choice.translationKey() + "." + value, value),
                         (String) values.get(choice))
                 .withValues(choice.choices())
-                .create(x, y, WIDTH, HEIGHT, label(choice), (b, value) -> values.put(choice, value));
+                .create(0, 0, columnWidth, HEIGHT, label(choice), (b, value) -> values.put(choice, value));
         button.setTooltip(Tooltip.create(Component.translatableWithFallback(choice.translationKey() + ".tooltip", "")));
         return button;
     }
