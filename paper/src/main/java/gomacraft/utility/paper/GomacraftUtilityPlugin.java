@@ -82,6 +82,10 @@ public final class GomacraftUtilityPlugin extends JavaPlugin implements Listener
             // ⚠ 5 分は時計で数える(tick で数えると、重いときに切符の期限を越える)
             getServer().getScheduler().runTaskTimer(this, this::renew, 20, 20);
         }));
+        if (statuses.getLast().state() == FeatureState.ON && !upload.enabled()) {
+            // 設定は在るが、場所が空(次の読み直しで場所が入れば、そこから配り始める)
+            statuses.set(statuses.size() - 1, new FeatureStatus(UPLOAD, FeatureState.OFF, "no url"));
+        }
         getServer().getMessenger().registerOutgoingPluginChannel(this, Payloads.NAMES_CHANNEL);
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info(StatusLine.render(statuses));
