@@ -116,6 +116,8 @@ class EmojiTest {
         assertTrue(names.apply("犬").contains("dog"));
         assertEquals(names.apply("イヌ"), names.apply("いぬ"));
         assertTrue(names.apply("笑").contains("joy"));
+        // 名前がぴったりの物が先頭(言い換えに「骨」を持つ、どくろより先)
+        assertEquals("bone", names.apply("骨").getFirst());
         assertTrue(names.apply("ハート").contains("heart"));
         // 英語の並びは変わらない
         List<String> english = UNICODE.searchWith(custom, "dog").stream().map(EmojiTable.Emoji::name).toList();

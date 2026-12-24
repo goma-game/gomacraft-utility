@@ -163,12 +163,12 @@ public final class UnicodeEmojis {
         return out;
     }
 
-    /** {@link #searchWith} の後ろに、日本語の名前か言い換えで当たった物を足す(ぴったり → 始まる → 含む の順)。 */
+    /** {@link #searchWith} の後ろに、日本語で当たった物を足す(名前がぴったり → 言い換えがぴったり → 始まる → 含む)。 */
     public List<Emoji> searchWithJapanese(EmojiTable custom, String query) {
         Map<String, Emoji> out = new LinkedHashMap<>();
         searchWith(custom, query).forEach(emoji -> out.put(emoji.id(), emoji));
         String wanted = plain(query);
-        for (int rank = 0; rank < 3; rank++) {
+        for (int rank = 0; rank < NO_MATCH; rank++) {
             for (Group group : groups) {
                 for (Emoji emoji : group.emojis()) {
                     if (custom.get(emoji.name()) == null
@@ -181,13 +181,18 @@ public final class UnicodeEmojis {
         return List.copyOf(out.values());
     }
 
-    /** 0 = ぴったり、1 = 始まる、2 = 含む、3 = 当たらない。 */
+    private static final int NO_MATCH = 4;
+
+    /** 0 = 名前({@code words} の 1 つ目)がぴったり、1 = 言い換えがぴったり、2 = 始まる、3 = 含む。 */
     private static int rank(List<String> words, String wanted) {
-        int best = 3;
+        if (!words.isEmpty() && words.getFirst().equals(wanted)) {
+            return 0;
+        }
+        int best = NO_MATCH;
         for (String word : words) {
             int at = word.indexOf(wanted);
             if (at >= 0) {
-                best = Math.min(best, word.equals(wanted) ? 0 : at == 0 ? 1 : 2);
+                best = Math.min(best, word.equals(wanted) ? 1 : at == 0 ? 2 : 3);
             }
         }
         return best;
