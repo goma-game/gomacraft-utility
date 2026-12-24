@@ -232,7 +232,7 @@ public final class EmojiPicker {
         }
         found = List.of();
         if (!query.isBlank()) {
-            found = EmojiClient.search(query.strip());
+            found = EmojiClient.searchWithJapanese(query.strip());
             lines.clear();
             addRows(lines, found);
         }
@@ -337,7 +337,12 @@ public final class EmojiPicker {
             graphics.fill(right - PAD - 1, thumbY, right - PAD + 1, thumbY + thumb, DIM);
         }
         if (hovered != null) {
-            graphics.text(font, ":" + hovered.name() + ":", gridLeft + 2, bottom - FOOTER + 1, TEXT);
+            String japanese = Minecraft.getInstance().getLanguageManager().getSelected().equals("ja_jp")
+                    ? EmojiClient.unicode().japaneseName(hovered) : "";
+            // 日本語の名前を先に出す(英語の名前は長い物が多く、後ろが切れてよい)
+            String label = (japanese.isEmpty() ? "" : japanese + "  ") + ":" + hovered.name() + ":";
+            graphics.text(font, font.plainSubstrByWidth(label, right - PAD - gridLeft - 2), gridLeft + 2,
+                    bottom - FOOTER + 1, TEXT);
         }
     }
 
