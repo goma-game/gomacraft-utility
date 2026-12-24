@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /** 一覧の読み方・名前の決まり・通信の並び(#201)。名前と ID は合成の値。 */
@@ -136,6 +138,16 @@ class EmojiTest {
         EmojiListPayload.CODEC.encode(buffer, new EmojiListPayload("{}"));
         assertEquals("027b7d", ByteBufUtil.hexDump(buffer));
         assertEquals("{}", EmojiListPayload.CODEC.decode(buffer).json());
+    }
+
+    /** 灰色だけの PNG を getRGB で読むと、Java が明るさを変換して白っぽくなる。 */
+    @Test
+    void grayPicturesKeepTheirValues() throws IOException {
+        BufferedImage gray = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_GRAY);
+        gray.getRaster().setSample(0, 0, 0, 0x40);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(gray, "png", png);
+        assertArrayEquals(new int[] {0xFF404040}, EmojiFrames.decode(png.toByteArray(), "png").frames().getFirst().argb());
     }
 
     @Test

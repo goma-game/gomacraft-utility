@@ -51,19 +51,32 @@ final class ChatBar {
                     picker.render(graphics, Screens.getFont(s), mouseX, mouseY);
                 }));
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) ->
-                !Features.guard(EmojiFeatures.CHAT, () -> picker.keyPressed(event), false));
+                !Features.guard(EmojiFeatures.CHAT, () -> {
+                    boolean used = picker.keyPressed(event);
+                    focus(s, picker);
+                    return used;
+                }, false));
         ScreenKeyboardEvents.allowCharType(screen).register((s, event) ->
                 !Features.guard(EmojiFeatures.CHAT, () -> picker.charTyped(event), false));
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                 !Features.guard(EmojiFeatures.CHAT, () -> {
-                    if (over(x, y, event.x(), event.y())) {
+                    boolean icon = over(x, y, event.x(), event.y());
+                    if (icon) {
                         picker.toggle();
-                        return true;
                     }
-                    return picker.mouseClicked(event, false);
+                    boolean used = icon || picker.mouseClicked(event, false);
+                    focus(s, picker);
+                    return used;
                 }, false));
         ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, scrollX, scrollY) ->
                 !Features.guard(EmojiFeatures.CHAT, () -> picker.mouseScrolled(mouseX, mouseY, scrollX, scrollY), false));
+    }
+
+    /** 画面の焦点を、字の入る欄に合わせる(変換の途中の字は、画面の焦点の部品に出る)。 */
+    private static void focus(Screen screen, EmojiPicker picker) {
+        if (screen.getFocused() != picker.focusedBox()) {
+            screen.setFocused(picker.focusedBox());
+        }
     }
 
     private static boolean over(int x, int y, double mouseX, double mouseY) {

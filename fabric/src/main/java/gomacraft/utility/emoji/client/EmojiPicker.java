@@ -18,6 +18,7 @@ import net.minecraft.client.input.PreeditEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * 文字の欄に付ける、絵文字の選び口と候補。チャットの入力欄({@link ChatBar})と、スクリーンショットの投稿の確認画面で使う。
@@ -60,11 +61,13 @@ public final class EmojiPicker {
     /** 日本語などの変換の途中か。 */
     private boolean composing;
     private EditBox search;
-    /** 見出しと中身。カスタム絵文字(Discord のサーバごと)の後ろに、ふつうの絵文字の分類が並ぶ。 */
+    /** 見出しと中身(Discord のサーバごと)。 */
     private record Section(String title, List<Emoji> emojis) {
     }
 
     private List<Section> sections = List.of();
+    /** {@link #sections} の元。 */
+    private EmojiTable shown = EmojiTable.EMPTY;
     /** 印の列の、先頭に出すまとまり。 */
     private int firstGroup;
     /** 見せる段と、まとまりごとの始まりの段。 */
@@ -82,6 +85,8 @@ public final class EmojiPicker {
     /** 候補を作ったときの欄の文とカーソル(替わったら作り直す)。 */
     private String seenValue = "";
     private int seenCursor = -1;
+    /** 次に欄の文が替わっても、打った字ではない(履歴から呼び戻した・開いたときに入っていた)。候補を出さない。 */
+    private boolean recalled = true;
 
     private EmojiPicker() {
     }
@@ -97,9 +102,16 @@ public final class EmojiPicker {
         this.box = target;
         this.right = right;
         this.seenCursor = -1;
+        this.shown = EmojiClient.table();
         this.sections = sections();
         search = new EditBox(Minecraft.getInstance().font, left() + PAD + 3, top() + PAD + 2,
-                right - left() - PAD * 2 - 6, 10, text("search", "Search"));
+                right - left() - PAD * 2 - 6, 10, text("search", "Search")) {
+            @Override
+            public boolean preeditUpdated(PreeditEvent event) {
+                composing = event != null;
+                return super.preeditUpdated(event);
+            }
+        };
         search.setBordered(false);
         search.setMaxLength(64);
         search.setHint(text("search", "Search").copy().withStyle(EditBox.SEARCH_HINT_STYLE));
@@ -108,14 +120,30 @@ public final class EmojiPicker {
         filter(query);
     }
 
+    /**
+     * 検索欄の焦点を動かす。⚠ 26.x は、欄の焦点が外れると日本語入力を止める。外したら、結び付けた欄の焦点を入れ直して、
+     * 続けて日本語を打てるようにする(焦点の無い検索欄を「外す」だけでも止まるので、変わるときだけ動かす)。
+     */
+    private void focusSearch(boolean on) {
+        if (search.isFocused() == on) {
+            return;
+        }
+        search.setFocused(on);
+        if (!on) {
+            box.setFocused(true);
+        }
+    }
+
+    /** いま字が入る欄(検索欄か、結び付けた欄)。画面の焦点を合わせると、変換の途中の字もここに出る。 */
+    EditBox focusedBox() {
+        return open && search.isFocused() ? search : box;
+    }
+
     private static List<Section> sections() {
         List<Section> out = new ArrayList<>();
         for (EmojiTable.Group group : EmojiClient.table().groups()) {
             out.add(new Section(group.name().isEmpty() ? text("group.custom", "Discord").getString() : group.name(),
                     group.emojis()));
-        }
-        for (UnicodeEmojis.Group group : EmojiClient.unicode().groups()) {
-            out.add(new Section(text("group." + group.key(), group.key()).getString(), group.emojis()));
         }
         return out;
     }
@@ -130,7 +158,7 @@ public final class EmojiPicker {
             return;
         }
         open = !open;
-        search.setFocused(false);
+        focusSearch(false);
         if (open) {
             search.setValue("");
             filter("");
@@ -334,7 +362,7 @@ public final class EmojiPicker {
             selected = 0;
             firstLine = 0;
             // コマンドには出さない(バニラの候補と Tab・上下を取り合う)
-            typedFrom = value.startsWith("/") ? -1 : EmojiText.typingStart(value.substring(0, cursor));
+            typedFrom = recalled || value.startsWith("/") ? -1 : EmojiText.typingStart(value.substring(0, cursor));
             matches = typedFrom < 0 ? List.of() : EmojiClient.search(value.substring(typedFrom + 1, cursor));
         }
         return !matches.isEmpty() && box.isFocused() && !(open && search.isFocused());
@@ -416,6 +444,10 @@ public final class EmojiPicker {
 
     public void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
         closedByClick = false;
+        if (shown != EmojiClient.table()) {
+            // 開いている間に、別の一覧が届いた
+            attach(box, right);
+        }
         if (open) {
             graphics.nextStratum();
             renderPanel(graphics, font, mouseX, mouseY);
@@ -446,13 +478,13 @@ public final class EmojiPicker {
         int group = groupAt(event.x(), event.y());
         if (group >= 0) {
             search.setValue("");
-            search.setFocused(false);
+            focusSearch(false);
             scrollTo(groupRows.get(group));
             return true;
         }
         Emoji emoji = at(event.x(), event.y());
         boolean onSearch = event.y() < top() + PAD + HEADER;
-        search.setFocused(onSearch);
+        focusSearch(onSearch);
         if (onSearch) {
             search.onClick(event, doubled);
         } else if (emoji != null) {
@@ -498,6 +530,12 @@ public final class EmojiPicker {
                 return true;
             }
         }
+        if (event.isUp() || event.isDown()) {
+            recalled = true;
+        } else if (event.key() == GLFW.GLFW_KEY_BACKSPACE || event.key() == GLFW.GLFW_KEY_DELETE || event.isPaste()
+                || event.isCut()) {
+            recalled = false;
+        }
         if (!open) {
             return false;
         }
@@ -520,6 +558,7 @@ public final class EmojiPicker {
     }
 
     public boolean charTyped(CharacterEvent event) {
+        recalled = false;
         return open && search.isFocused() && search.charTyped(event);
     }
 
