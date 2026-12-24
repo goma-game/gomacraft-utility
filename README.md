@@ -23,6 +23,14 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 
 - 配布ファイルは `gomacraft_utility-fabric-<バージョン>.jar` として GitHub Release に公開します（NeoForge 版の `gomacraft_utility-<バージョン>.jar` とは別タグで管理します）。
 
+## Paper 版（`paper/`）
+
+Mod を導入できない Paper サーバー向けの小さなプラグインです。Mod を導入したクライアントへ、サーバーが決める値だけを渡します。画像は受け取りません。
+
+- 対応する機能: `map_links`（Web マップのリンク）、`emoji_list`（絵文字の一覧）、`screenshot_upload`（中継サービス経由の投稿）。設定ファイルは `plugins/gomacraft_utility/` に、Mod のサーバー側と同じ名前・同じ形式で置きます。ファイルがない機能は動作しません。
+- 配布ファイルは `gomacraft_utility-paper-<バージョン>.jar` として GitHub Release に公開します（タグは `paper-v<バージョン>`）。
+- Paper サーバーには「サーバー経由」の投稿がないため、中継サービスに接続できないときは投稿できません。
+
 ## 方針
 
 - ローダー（NeoForge / Fabric）ごとにサーバー・クライアント共通の単一 jar として配布します。通信処理はオプショナルなため、本 Mod を導入していないクライアントからも接続できます。

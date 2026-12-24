@@ -1,0 +1,51 @@
+name: build-paper
+
+# Paper 版(paper/)の組み立てと試験(JUnit)。build-fabric.yml の対。
+# paper/ は forge 版と別の組み立てなので、paper の側と、forge 版の src(写しの元)を触ったときだけ回す。
+# public のリポジトリなので GitHub-hosted の runner で回す。
+on:
+  pull_request:
+    paths:
+      - 'paper/**'
+      # forge 版から写したファイルのずれ(check-paper-build.sh copies)を、forge 版だけを直したときにも見る
+      - 'src/**'
+      - '.github/workflows/build-paper.yml'
+      - '.github/workflows/release-paper.yml'
+      - '.github/scripts/check-paper-build.sh'
+  push:
+    branches: [main]
+    paths:
+      - 'paper/**'
+      - 'src/**'
+      - '.github/workflows/build-paper.yml'
+      - '.github/workflows/release-paper.yml'
+      - '.github/scripts/check-paper-build.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-paper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: paper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: forge 版から写したファイルのずれを確かめる
+        run: sh ../.github/scripts/check-paper-build.sh copies
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      # wrapper の jar の検証(validate-wrappers)は既定で効く
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
+      - name: 組み立てと試験
+        run: ./gradlew --no-daemon build
+      - name: 配る jar を確かめる
+        run: sh ../.github/scripts/check-paper-build.sh jar
