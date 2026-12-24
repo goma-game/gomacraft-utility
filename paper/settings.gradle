@@ -1,0 +1,2 @@
+// Paper 版(プラグイン)の組み立て。forge 版(リポジトリの根)・fabric 版とは別の組み立てで、互いに読み合わない。
+rootProject.name = 'gomacraft-utility-paper'

@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+}
+
+version = mod_version
+group = 'gomacraft.utility'
+
+base {
+    // ⚠ 配る jar の名前は gomacraft_utility-paper-<mod_version>.jar(forge 版・fabric 版と分ける)。配布側の宣言がこの名前で
+    // 読むので約束(.github/scripts/check-paper-build.sh jar が固定する)
+    archivesName = 'gomacraft_utility-paper'
+}
+
+repositories {
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    // Gson(切符の JSON)は Paper が持っている
+    compileOnly "io.papermc.paper:paper-api:${paper_api_version}"
+    testImplementation "io.papermc.paper:paper-api:${paper_api_version}"
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+}
+
+processResources {
+    var replaceProperties = [mod_version: mod_version, paper_api: paper_api]
+    inputs.properties replaceProperties
+    filesMatching('plugin.yml') {
+        expand replaceProperties
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+jar {
+    from('../LICENSE') {
+        rename { 'LICENSE_gomacraft_utility' }
+    }
+}
