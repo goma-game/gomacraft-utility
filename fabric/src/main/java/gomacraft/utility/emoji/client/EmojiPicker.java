@@ -54,6 +54,10 @@ public final class EmojiPicker {
     private int right;
 
     private boolean open;
+    /** いまの押しで、外を押したので閉じたか(同じ押しが開くボタンに届いても、開き直さない)。 */
+    private boolean closedByClick;
+    /** 日本語などの変換の途中か。 */
+    private boolean composing;
     private EditBox search;
     /** 見せる段と、まとまりごとの始まりの段。 */
     private List<Row> content = List.of();
@@ -100,6 +104,10 @@ public final class EmojiPicker {
     }
 
     public void toggle() {
+        if (closedByClick) {
+            closedByClick = false;
+            return;
+        }
         open = !open;
         search.setFocused(false);
         if (open) {
@@ -381,6 +389,7 @@ public final class EmojiPicker {
     // ---- 画面から呼ぶ
 
     public void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+        closedByClick = false;
         if (open) {
             graphics.nextStratum();
             renderPanel(graphics, font, mouseX, mouseY);
@@ -400,6 +409,11 @@ public final class EmojiPicker {
             }
         }
         if (!inPanel(event.x(), event.y())) {
+            if (open) {
+                // 外を押したら閉じる。押しは使わない(下のボタンや欄にそのまま届く)
+                toggle();
+                closedByClick = true;
+            }
             return false;
         }
         int group = groupAt(event.x(), event.y());
@@ -434,6 +448,10 @@ public final class EmojiPicker {
     }
 
     public boolean keyPressed(KeyEvent event) {
+        if (composing) {
+            // 変換を決める Enter などで、候補や見つかったものを入れない。探す欄の変換なら、後ろの画面にも渡さない
+            return open && search.isFocused();
+        }
         if (suggesting()) {
             if (event.isCycleFocus()) {
                 insert(matches.get(selected), typedFrom);
@@ -474,6 +492,7 @@ public final class EmojiPicker {
     }
 
     public boolean preeditUpdated(PreeditEvent event) {
+        composing = event != null;
         return open && search.isFocused() && search.preeditUpdated(event);
     }
 }
