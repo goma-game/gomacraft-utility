@@ -51,14 +51,16 @@ public final class GomacraftUtilityPlugin extends JavaPlugin implements Listener
      * 入ったときに 1 回渡す物。
      *
      * @param feature 機能の名前(起動時の 1 行に出す)
-     * @param encode  設定の文 → 通信の中身。形が違えば {@link IllegalArgumentException}(⚠ 文に値を含めない)
+     * @param encode  設定の文 → 通信の中身。渡す物が無ければ null。形が違えば {@link IllegalArgumentException}
+     *                (⚠ 文に値を含めない)
      */
     private record Gift(String feature, String file, String channel, Function<String, byte[]> encode) {
     }
 
     private static final List<Gift> GIFTS = List.of(
             new Gift("map_links", MapLinks.FILE_NAME, Payloads.MAP_LINKS_CHANNEL,
-                    text -> Payloads.mapLinks(MapLinks.parse(text))));
+                    text -> Payloads.mapLinks(MapLinks.parse(text))),
+            new Gift("emoji_list", "gomacraft_utility-emoji_list.json", Payloads.EMOJI_CHANNEL, Payloads::emojiList));
 
     private static final String UPLOAD = "screenshot_upload";
     /** 渡し直しの間。⚠ 切符の寿命(10 分)の半分。 */

@@ -15,6 +15,8 @@ final class Payloads {
     static final String TICKET_CHANNEL = "gomacraft_utility:screenshot_ticket";
     static final String MAP_LINKS_CHANNEL = "gomacraft_utility:map_links";
     static final String NAMES_CHANNEL = "gomacraft_utility:screenshot_channels";
+    static final String EMOJI_CHANNEL = "gomacraft_utility:emoji_list";
+    static final int MAX_EMOJI_LIST = 131072;
 
     private Payloads() {
     }
@@ -32,6 +34,21 @@ final class Payloads {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         string(out, text);
         return out.toByteArray();
+    }
+
+    /**
+     * 絵文字の一覧。設定の文を解釈せずにそのまま入れる(形はクライアントが確かめる)。空なら null。
+     *
+     * <p>⚠ 上限(クライアントが受ける文字数)を越えた文を送ると、受けたクライアントが切断される。
+     */
+    static byte[] emojiList(String json) {
+        if (json.isBlank() || json.strip().equals("{}")) {
+            return null;
+        }
+        if (json.length() > MAX_EMOJI_LIST) {
+            throw new IllegalArgumentException("絵文字の一覧が長すぎる: " + json.length() + " 文字");
+        }
+        return text(json);
     }
 
     static byte[] mapLinks(MapLinks links) {
