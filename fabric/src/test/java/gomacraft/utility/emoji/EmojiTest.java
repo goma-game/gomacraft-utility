@@ -87,6 +87,9 @@ class EmojiTest {
         // カスタムに無い名前は、ふつうの絵文字。一覧の無いサーバでは、名前はどちらも変えない
         assertEquals(List.of("+1", "flag-jp"), EmojiText.find(":+1: :flag-jp: 12:30:45 [0:100:-456] 座標:-1:64:200", TABLE, UNICODE).stream()
                 .map(s -> s.emoji().name()).toList());
+        // 英字 1 文字の名前(座標の軸)も、すぐ隣が数字か符号なら座標と見る
+        assertEquals(List.of("x", "x"), EmojiText.find("座標:x:100 y:64 :x: だめ:x: a:b:2", TABLE, UNICODE).stream()
+                .map(s -> s.emoji().name()).toList());
         assertEquals(UNICODE.get("thumbsup").id(), UNICODE.get("+1").id());
         assertEquals(List.of(), EmojiText.find(":smile: :+1:", EmojiTable.EMPTY, UNICODE));
     }
