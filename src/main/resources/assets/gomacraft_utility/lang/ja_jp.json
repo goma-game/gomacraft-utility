@@ -209,6 +209,8 @@
   "gomacraft_utility.feature.vanilla_server_join_send_guard.tooltip": "NeoForge 以外のサーバーで、送れない Mod の通信を、切断せずに捨てます。",
   "gomacraft_utility.feature.vanilla_server_join_read_guard": "読めない Mod の通信を無視",
   "gomacraft_utility.feature.vanilla_server_join_read_guard.tooltip": "NeoForge 以外のサーバーで、読めない Mod の通信を、切断せずに捨てます。",
+  "gomacraft_utility.feature.vanilla_server_join_filter_lock": "接続中のまれな切断を防ぐ",
+  "gomacraft_utility.feature.vanilla_server_join_filter_lock.tooltip": "NeoForge 以外のサーバーに入るとき、NeoForge の不具合でまれに切断されるのを防ぎます。",
   "gomacraft_utility.feature.vanilla_server_join_map_read": "地図をバニラの形で読む",
   "gomacraft_utility.feature.vanilla_server_join_map_read.tooltip": "NeoForge 以外のサーバーで、地図の更新をバニラの形で読み、ほかの Mod の地図の拡張で切断されないようにします。",
   "gomacraft_utility.feature.vanilla_server_join_adastra_gravity": "Ad Astra の重力を直す",

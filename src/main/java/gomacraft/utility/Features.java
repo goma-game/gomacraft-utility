@@ -81,6 +81,8 @@ public final class Features {
         // 変わって当て損ねても本体を巻き込まないよう、別の機能に分けた
         features.add(new gomacraft.utility.features.vanilla_server_join_send_guard.VanillaServerJoinSendGuard());
         features.add(new gomacraft.utility.features.vanilla_server_join_read_guard.VanillaServerJoinReadGuard());
+        // その子の手当て(#208)。入る途中の、NeoForge の通信の絞りの入れ替えが 2 つの thread で重なる切断を防ぐ
+        features.add(new gomacraft.utility.features.vanilla_server_join_filter_lock.VanillaServerJoinFilterLock());
         // その子の手当て(#171)。地図の通信を、ほかの Mod が広げた形でなく素の形で読み書きする(当て先が別なので機能を分けた)
         features.add(new gomacraft.utility.features.vanilla_server_join_map_read.VanillaServerJoinMapRead());
         // その子の手当て。Ad Astra の重力を、惑星のデータが届かない間は地球の値にする(地上で跳べない件)

@@ -94,6 +94,7 @@
     "vanilla_server_join_send_guard.PacketEncoderSendGuardMixin",
     "vanilla_server_join_send_guard.ConnectionSendGuardMixin",
     "vanilla_server_join_read_guard.CustomPayloadCodecReadGuardMixin",
+    "vanilla_server_join_filter_lock.NetworkFiltersLockMixin",
     "vanilla_server_join_map_read.GameProtocolsMapCodecMixin",
     "vanilla_server_join_adastra_gravity.ClientDataEarthMixin",
     "server_switch_logout.ClientPacketListenerSwitchLogoutMixin",
