@@ -4,12 +4,14 @@ import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.emoji.EmojiTable.Emoji;
 import gomacraft.utility.emoji.EmojiText;
+import gomacraft.utility.mixin.chat_emoji.KeyboardHandlerAccessor;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -57,8 +59,6 @@ public final class EmojiPicker {
     private boolean open;
     /** いまの押しで、外を押したので閉じたか(同じ押しが開くボタンに届いても、開き直さない)。 */
     private boolean closedByClick;
-    /** 日本語などの変換の途中か。 */
-    private boolean composing;
     private EditBox search;
     /** 見出しと中身(Discord のサーバごと)。 */
     private record Section(String title, List<Emoji> emojis) {
@@ -97,20 +97,20 @@ public final class EmojiPicker {
 
     /** 欄に結び付ける。一覧は、右端を {@code right} に揃えて欄の上に開く。 */
     public void attach(EditBox target, int right) {
-        String query = search == null ? "" : search.getValue();
+        EditBox old = search;
+        String query = old == null ? "" : old.getValue();
         this.box = target;
         this.right = right;
         this.seenCursor = -1;
         this.shown = EmojiClient.table();
         this.sections = sections();
         search = new EditBox(Minecraft.getInstance().font, left() + PAD + 3, top() + PAD + 2,
-                right - left() - PAD * 2 - 6, 10, text("search", "Search")) {
-            @Override
-            public boolean preeditUpdated(PreeditEvent event) {
-                composing = event != null;
-                return super.preeditUpdated(event);
-            }
-        };
+                right - left() - PAD * 2 - 6, 10, text("search", "Search"));
+        Screen screen = Minecraft.getInstance().gui.screen();
+        if (old != null && screen != null && screen.getFocused() == old) {
+            // 検索欄を作り直したので、画面の焦点を古い欄に残さない
+            screen.setFocused(box);
+        }
         search.setBordered(false);
         search.setMaxLength(64);
         search.setHint(text("search", "Search").copy().withStyle(EditBox.SEARCH_HINT_STYLE));
@@ -133,9 +133,24 @@ public final class EmojiPicker {
         }
     }
 
-    /** いま字が入る欄(検索欄か、結び付けた欄)。画面の焦点を合わせると、変換の途中の字もここに出る。 */
-    EditBox focusedBox() {
-        return open && search.isFocused() ? search : box;
+    /**
+     * 画面の焦点を、検索欄と結び付けた欄の間で合わせる(変換の途中の字は、画面の焦点の部品に出る)。ほかの部品(ベッドの中の
+     * 「ベッドから出る」など)に在る焦点は動かさない。
+     */
+    void followFocus(Screen screen) {
+        if (open && search.isFocused()) {
+            if (screen.getFocused() != search) {
+                screen.setFocused(search);
+            }
+        } else if (screen.getFocused() == search) {
+            screen.setFocused(box);
+        }
+    }
+
+    /** 日本語などの変換の途中か(どの欄でも)。 */
+    private static boolean composing() {
+        return Minecraft.getInstance().keyboardHandler instanceof KeyboardHandlerAccessor keyboard
+                && keyboard.gomacraftUtility$lastPreedit() != null;
     }
 
     private static List<Section> sections() {
@@ -511,7 +526,7 @@ public final class EmojiPicker {
     }
 
     public boolean keyPressed(KeyEvent event) {
-        if (composing) {
+        if (composing()) {
             // 変換を決める Enter などで、候補や見つかったものを入れない。探す欄の変換なら、後ろの画面にも渡さない
             return open && search.isFocused();
         }
@@ -562,7 +577,6 @@ public final class EmojiPicker {
     }
 
     public boolean preeditUpdated(PreeditEvent event) {
-        composing = event != null;
         return open && search.isFocused() && search.preeditUpdated(event);
     }
 }
