@@ -2,7 +2,10 @@ package gomacraft.utility;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import gomacraft.utility.emoji.EmojiListPayload;
+import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.location.MapLinksPayload;
+import gomacraft.utility.screenshot.net.ScreenshotPayloads;
 import gomacraft.utility.screenshot.net.UploadTicketPayload;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;
@@ -12,7 +15,7 @@ import net.minecraft.network.codec.StreamCodec;
 import org.junit.jupiter.api.Test;
 
 /**
- * サーバから受ける 2 つの通信の並び。Paper 版は同じ並びを自分で作って送る({@code paper/} の {@code PayloadWireTest} が
+ * サーバから受ける通信の並び。Paper 版は同じ並びを自分で作って送る({@code paper/} の {@code PayloadWireTest} が
  * 同じ見本を持つ)。⚠ ここを変えるなら、Paper 版も同時に直す(ずれると、Paper のサーバに入ったクライアントが切断される)。
  */
 class PayloadWireTest {
@@ -25,6 +28,11 @@ class PayloadWireTest {
                         + "05776f726c64",
                 MapLinksPayload.CODEC,
                 new MapLinksPayload("https://example/", Map.of("minecraft:overworld", "world")));
+        assertBytes("027b7d", EmojiListPayload.CODEC, new EmojiListPayload("{}"));
+        assertEquals(131072, EmojiTable.MAX_TEXT);
+        assertBytes("027b7d", ScreenshotPayloads.Channels.CODEC, new ScreenshotPayloads.Channels("{}"));
+        assertEquals("gomacraft_utility:emoji_list", EmojiListPayload.TYPE.id().toString());
+        assertEquals("gomacraft_utility:screenshot_channels", ScreenshotPayloads.Channels.TYPE.id().toString());
         assertEquals("gomacraft_utility:screenshot_ticket", UploadTicketPayload.TYPE.id().toString());
         assertEquals("gomacraft_utility:map_links", MapLinksPayload.TYPE.id().toString());
     }

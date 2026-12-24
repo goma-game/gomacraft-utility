@@ -45,7 +45,7 @@ public final class EmojiTable {
 
     /**
      * @param name     ゲームの名前(チャットに打つ {@code :name:})
-     * @param id       Discord の絵文字の ID(数字だけ)か、ふつうの絵文字の「分類/番号」({@link UnicodeEmojis})
+     * @param id       Discord の絵文字の ID(数字だけ)か、ふつうの絵文字の「分類/番号」({@code UnicodeEmojis})
      * @param animated 動く絵文字か
      */
     public record Emoji(String name, String id, boolean animated) {
