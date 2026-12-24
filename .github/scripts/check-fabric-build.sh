@@ -39,6 +39,11 @@ main/java/gomacraft/utility/mixinsupport/GomacraftMixinPlugin.java
 main/java/gomacraft/utility/mixinsupport/MixinFailureHandler.java
 main/java/gomacraft/utility/screenshot/ScreenshotRules.java
 main/java/gomacraft/utility/screenshot/ShareFlow.java
+main/java/gomacraft/utility/screenshot/direct/UploadConfig.java
+main/java/gomacraft/utility/screenshot/direct/UploadLedger.java
+main/java/gomacraft/utility/screenshot/direct/UploadReply.java
+main/java/gomacraft/utility/screenshot/direct/UploadSender.java
+main/java/gomacraft/utility/screenshot/direct/UploadTicket.java
 main/java/gomacraft/utility/screenshot/server/InboxState.java
 main/java/gomacraft/utility/screenshot/server/Spool.java
 main/java/gomacraft/utility/settings/ClientSettings.java
@@ -52,6 +57,7 @@ test/java/gomacraft/utility/feature/FeatureConfigUpdateTest.java
 test/java/gomacraft/utility/screenshot/AutoPostDefaultTest.java
 test/java/gomacraft/utility/screenshot/ScreenshotRulesTest.java
 test/java/gomacraft/utility/screenshot/ShareFlowTest.java
+test/java/gomacraft/utility/screenshot/direct/DirectUploadTest.java
 test/java/gomacraft/utility/screenshot/server/InboxStateTest.java
 test/java/gomacraft/utility/screenshot/server/SpoolTest.java
 test/java/gomacraft/utility/settings/ClientSettingsTest.java

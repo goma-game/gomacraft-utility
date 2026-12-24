@@ -9,6 +9,14 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 - **座標共有（NeoForge / Fabric 共通）**: JourneyMap で座標をチャット共有した際に、コピーしやすい形式の座標と Web マップ（BlueMap）のリンクを付与します（ネザーと他ディメンションをまたぐ共有には付きません）。操作設定からキーを割り当てれば、現在地の座標をチャット欄へ入力することも可能です。マップリンクを使うには、サーバー側で `map_links` 機能を有効にし、`config/gomacraft_utility-map_links.toml` に URL を設定してください。
 - **軽量化・不具合修正（NeoForge 版）**: AE2 ターミナルの並べ替え最適化、EMI / JEI 読み込みのキャッシュ最適化、Refined Storage のツールチップエラー修正、TTF フォント読み込み保護など
 
+## スクリーンショット投稿の送り先
+
+投稿ボタンを押した（または自動投稿を有効にした）画像だけを送信します。送り方はサーバーの設定で決まります。
+
+- **サーバー経由（既定）**: 画像はゲームの通信でサーバーへ送られ、サーバー外の Bot が Discord へ投稿します（`screenshot_inbox`）。
+- **中継サービス経由**: 画像はサーバーを通らず、サーバーが指定した中継サービス（Cloudflare 上の受け口）へ HTTPS で直接送られ、そのまま Discord へ投稿されます。このとき、中継サービスには画像と、送信元の IP アドレス・プレイヤー名・UUID が伝わります。画像は保存しません。中継サービスに接続できないときは、サーバー経由に切り替わります。
+  - サーバー側で `screenshot_upload` 機能を有効にし、`config/gomacraft_utility-screenshot_upload.toml` に `url`・`server`・`key` を設定してください（`url` が空なら使いません）。`key` は公開しないでください。
+
 ## Fabric 版（`fabric/`）
 
 バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。
