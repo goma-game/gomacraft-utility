@@ -2,6 +2,7 @@ package gomacraft.utility.emoji.client;
 
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiFrames;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -140,18 +141,21 @@ final class EmojiFetcher {
                 .header("Accept", "image/" + format)
                 .GET()
                 .build();
-        CompletableFuture<HttpResponse<byte[]>> sending = CLIENT.sendAsync(request,
-                info -> info.headers().firstValueAsLong("Content-Length").orElse(0) > MAX_BYTES
-                        ? HttpResponse.BodySubscribers.replacing(null)
-                        // ⚠ Content-Length を信じず、読んだ量でも止める
-                        : HttpResponse.BodySubscribers.limiting(HttpResponse.BodySubscribers.ofByteArray(), MAX_BYTES));
-        HttpResponse<byte[]> response;
+        // ⚠ 長さの知らせ(Content-Length)を当てにせず、受けた量で見る。上限を越えたら、残りは捨てながら読む
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        CompletableFuture<HttpResponse<Void>> sending = CLIENT.sendAsync(request,
+                HttpResponse.BodyHandlers.ofByteArrayConsumer(part -> part.ifPresent(bytes -> {
+                    if (body.size() <= MAX_BYTES) {
+                        body.writeBytes(bytes);
+                    }
+                })));
+        HttpResponse<Void> response;
         try {
             response = sending.get(DEADLINE_SECONDS, TimeUnit.SECONDS);
         } catch (ExecutionException e) {
             throw new IOException(e.getCause());
         } catch (TimeoutException e) {
-            throw new IOException("timeout");
+            throw body.size() > MAX_BYTES ? new NoImageException("too large") : new IOException("timeout");
         } finally {
             sending.cancel(true);
         }
@@ -163,10 +167,10 @@ final class EmojiFetcher {
         if (status != 200) {
             throw new IOException("status " + status);
         }
-        if (response.body() == null) {
+        if (body.size() > MAX_BYTES) {
             throw new NoImageException("too large");
         }
-        return response.body();
+        return body.toByteArray();
     }
 
     private static void pace() throws InterruptedException {

@@ -245,6 +245,10 @@ final class ConfirmScreen extends Screen {
             return true;
         }
         if (emoji != null && emoji.mouseClicked(event, doubled)) {
+            // キーで開いた後は、開くボタンに焦点が残っている。そのままだと、続けて打った字が消え、Enter が開け閉めになる
+            if (getFocused() != commentBox) {
+                setFocused(commentBox);
+            }
             return true;
         }
         if (super.mouseClicked(event, doubled)) {

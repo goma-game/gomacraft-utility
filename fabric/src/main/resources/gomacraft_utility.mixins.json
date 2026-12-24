@@ -17,6 +17,7 @@
     "chat_link.ChatComponentLinkMixin",
     "chat_emoji.GuiMessageMixin",
     "chat_emoji.ChatComponentAccessor",
+    "chat_emoji.KeyboardHandlerAccessor",
     "chat_emoji.CachedFontProviderMixin"
   ],
   "server": []
