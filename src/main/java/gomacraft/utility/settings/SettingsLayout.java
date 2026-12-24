@@ -23,6 +23,7 @@ import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
 import gomacraft.utility.features.vanilla_server_join_adastra_gravity.VanillaServerJoinAdAstraGravity;
+import gomacraft.utility.features.vanilla_server_join_filter_lock.VanillaServerJoinFilterLock;
 import gomacraft.utility.features.vanilla_server_join_map_read.VanillaServerJoinMapRead;
 import gomacraft.utility.features.vanilla_server_join_read_guard.VanillaServerJoinReadGuard;
 import gomacraft.utility.features.vanilla_server_join_send_guard.VanillaServerJoinSendGuard;
@@ -292,6 +293,7 @@ public final class SettingsLayout {
                                 feature(VanillaServerJoin.ID),
                                 feature(VanillaServerJoinSendGuard.ID),
                                 feature(VanillaServerJoinReadGuard.ID),
+                                feature(VanillaServerJoinFilterLock.ID),
                                 feature(VanillaServerJoinMapRead.ID),
                                 feature(VanillaServerJoinAdAstraGravity.ID),
                                 feature(ServerSwitchLogout.ID),
