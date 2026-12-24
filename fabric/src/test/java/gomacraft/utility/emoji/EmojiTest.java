@@ -42,6 +42,20 @@ class EmojiTest {
         assertEquals(List.of("ok", "smile"), List.of(TABLE.search("O").getFirst().name(), TABLE.search("mil").getFirst().name()));
     }
 
+    @Test
+    void groupsKeepTheirOrderAndSharedNamesStayWithTheFirst() {
+        EmojiTable table = EmojiTable.parse("""
+                {"先のサーバ": {"zz": "<:zz:1>", "aa": "<:aa:2>"}, "§cB": {"bb": "<:bb:3>", "aa": "<:aa:4>"},
+                 "空": {}, "壊れ": {"x": "<:x:5>"}, "alone": "<:alone:6>"}
+                """);
+        assertEquals(List.of("先のサーバ", "cB", ""), table.groups().stream().map(EmojiTable.Group::name).toList());
+        assertEquals(List.of("aa", "zz"),
+                table.groups().getFirst().emojis().stream().map(EmojiTable.Emoji::name).toList());
+        assertEquals("2", table.get("aa").id());
+        assertEquals(2, table.dropped());
+        assertEquals(List.of("aa", "alone", "bb", "zz"), table.all().stream().map(EmojiTable.Emoji::name).toList());
+    }
+
     /** Discord へ中継する側と同じ決まり。 */
     @Test
     void findsTheSameEmojisAsTheRelay() {
