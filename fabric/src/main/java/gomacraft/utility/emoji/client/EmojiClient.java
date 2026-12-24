@@ -6,13 +6,16 @@ import gomacraft.utility.emoji.EmojiFeatures;
 import gomacraft.utility.emoji.EmojiListPayload;
 import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.emoji.EmojiText;
+import gomacraft.utility.mixin.chat_emoji.ChatComponentAccessor;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -79,10 +82,37 @@ public final class EmojiClient {
             // サーバを移っても前の行は残る。次のサーバの一覧で(無ければ文字に)分け直す
             relayoutChat();
         }
+        if (EmojiImages.retryDue()) {
+            // 取れなくて文字に戻した行を、もう一度絵にしてみる
+            relayoutChat();
+        }
         if (relayout) {
             relayout = false;
-            mc.gui.hud.getChat().rescaleChat();
+            splitAgain(mc.gui.hud.getChat());
         }
+    }
+
+    /** 行を分け直す。さかのぼって読んでいる途中なら、同じ発言が下に来る所へ戻す。 */
+    private static void splitAgain(ChatComponent chat) {
+        GuiMessage bottom = null;
+        List<GuiMessage.Line> lines = List.of();
+        if (chat instanceof ChatComponentAccessor access) {
+            lines = access.gomacraftUtility$lines();
+            int scroll = access.gomacraftUtility$scroll();
+            bottom = scroll > 0 && scroll < lines.size() ? lines.get(scroll).parent() : null;
+        }
+        chat.rescaleChat();
+        for (int i = 0; bottom != null && i < lines.size(); i++) {
+            if (lines.get(i).parent() == bottom) {
+                chat.scrollChat(i);
+                return;
+            }
+        }
+    }
+
+    /** 名前に {@code query} を含むもの。 */
+    static List<EmojiTable.Emoji> search(String query) {
+        return table().search(query);
     }
 
     /** 今つないでいるサーバの一覧(渡されていない・機能を止めているなら空)。 */

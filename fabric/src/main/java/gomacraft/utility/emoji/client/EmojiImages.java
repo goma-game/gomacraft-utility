@@ -3,7 +3,6 @@ package gomacraft.utility.emoji.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiFrames;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -18,7 +17,7 @@ import net.minecraft.util.Util;
 import org.slf4j.LoggerFactory;
 
 /**
- * 絵文字の絵の作り置き。主スレッドだけが触る(読むのは 4 本の別のスレッド)。
+ * 絵文字の絵の作り置き。主スレッドだけが触る(取るのと、画面の大きさへ縮めるのは別のスレッド。主スレッドは GPU へ渡すだけ)。
  *
  * <p>読み始めるのは、画面に出そうとしたとき(チャットの行か、選び口)。一覧を受けただけでは取りにいかない。取れなかった
  * ものは {@link #RETRY_MS} の間は「使えない」と答え、チャットの行は文字に戻る。
@@ -27,6 +26,9 @@ final class EmojiImages {
     private static final long RETRY_MS = 60_000;
     /** 1 つの絵文字に持つ大きさの数(チャットの行・選び口。GUI の倍率を変えると、古い大きさから捨てる)。 */
     private static final int MAX_SIZES = 4;
+    /** 持っておく絵文字の数。越えたら、しばらく描いていない物から捨てる(選び口を端まで送っても増え続けない)。 */
+    private static final int MAX_ENTRIES = 400;
+    private static final long KEEP_MS = 2_000;
 
     /** 画面の点の数に合わせて縮めた絵。コマを縦に並べた 1 枚で、描くときに今のコマの場所を見る。 */
     record Scaled(Identifier location, DynamicTexture texture, GlyphRenderTypes renderTypes, EmojiFrames source) {
@@ -42,30 +44,47 @@ final class EmojiImages {
     }
 
     private static final class Entry {
-        /** 読めるまで null。 */
+        final String id;
+        final boolean animated;
+        /** 取れるまで null。 */
         EmojiFrames frames;
+        /** 取っている・縮めている途中か(1 つの絵文字で同時に 1 つだけ)。 */
+        boolean busy;
         boolean failed;
         long retryAt;
+        long usedAt;
         final Map<Integer, Scaled> sizes = new LinkedHashMap<>();
+
+        Entry(String id, boolean animated) {
+            this.id = id;
+            this.animated = animated;
+        }
     }
 
-    private static final ThreadPoolExecutor IO = new ThreadPoolExecutor(4, 4, 10, TimeUnit.SECONDS,
-            new LinkedBlockingQueue<>(), r -> {
-                Thread thread = new Thread(r, "gomacraft_utility emoji");
-                thread.setDaemon(true);
-                return thread;
-            });
+    private static final ThreadPoolExecutor NETWORK = pool(4);
+    /** もう取ってある絵を縮める(通信の待ちの後ろに並ばせない)。 */
+    private static final ThreadPoolExecutor LOCAL = pool(1);
 
-    static {
-        IO.allowCoreThreadTimeOut(true);
-    }
-
-    private static final Map<String, Entry> ENTRIES = new HashMap<>();
+    /** 描いた順(古いものが先)。 */
+    private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>(16, 0.75f, true);
     private static int generation;
     private static int textures;
     private static boolean warned;
+    /** 取れなかった物のうち、いちばん早く取り直せる時刻。 */
+    private static long nextRetry = Long.MAX_VALUE;
 
     private EmojiImages() {
+    }
+
+    private static ThreadPoolExecutor pool(int threads) {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(threads, threads, 10, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), r -> {
+                    Thread thread = new Thread(r, "gomacraft_utility emoji");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
     }
 
     /** 絵で出してよいか。取れなかったばかりのものは false(まだ問われていないもの・読んでいる途中は true)。 */
@@ -81,58 +100,99 @@ final class EmojiImages {
         return true;
     }
 
-    /** {@code size} 点四方の絵。まだ無ければ null を返し、初めてなら読み始める。 */
+    /** 取り直してよい物が出たか(1 度だけ true)。文字に戻した行を、絵に分け直すきっかけ。 */
+    static boolean retryDue() {
+        if (Util.getMillis() < nextRetry) {
+            return false;
+        }
+        nextRetry = Long.MAX_VALUE;
+        return true;
+    }
+
+    /** {@code size} 点四方の絵。まだ無ければ null を返し、用意を始める。 */
     static Scaled get(String id, boolean animated, int size) {
         Entry entry = ENTRIES.get(id);
         if (entry == null) {
-            entry = new Entry();
+            entry = new Entry(id, animated);
+            entry.usedAt = Util.getMillis();
             ENTRIES.put(id, entry);
-            load(id, animated, entry);
+            trim();
         }
-        if (entry.frames == null) {
-            return null;
-        }
+        entry.usedAt = Util.getMillis();
         Scaled scaled = entry.sizes.get(size);
-        if (scaled == null) {
-            while (entry.sizes.size() >= MAX_SIZES) {
-                Iterator<Scaled> eldest = entry.sizes.values().iterator();
-                release(eldest.next());
-                eldest.remove();
-            }
-            scaled = upload(entry.frames, size);
-            entry.sizes.put(size, scaled);
+        if (scaled == null && !entry.busy && !entry.failed) {
+            load(entry, size);
         }
         return scaled;
     }
 
-    private static void load(String id, boolean animated, Entry entry) {
+    private static void trim() {
+        Iterator<Entry> eldest = ENTRIES.values().iterator();
+        while (ENTRIES.size() > MAX_ENTRIES) {
+            Entry entry = eldest.next();
+            if (Util.getMillis() - entry.usedAt < KEEP_MS) {
+                return;
+            }
+            eldest.remove();
+            entry.sizes.values().forEach(EmojiImages::release);
+        }
+    }
+
+    private static void load(Entry entry, int size) {
+        entry.busy = true;
         int started = generation;
+        EmojiFrames known = entry.frames;
         Minecraft mc = Minecraft.getInstance();
-        IO.execute(() -> {
-            EmojiFrames frames = null;
+        (known != null ? LOCAL : NETWORK).execute(() -> {
+            EmojiFrames frames = known;
+            NativeImage image = null;
             Throwable error = null;
             try {
-                frames = EmojiFetcher.load(id, animated);
+                if (frames == null) {
+                    frames = EmojiFetcher.load(entry.id, entry.animated);
+                }
+                image = shrink(frames, size);
             } catch (Throwable t) {
                 error = t;
             }
-            EmojiFrames result = frames;
+            EmojiFrames source = frames;
+            NativeImage result = image;
             Throwable failure = error;
-            mc.execute(() -> {
-                if (started == generation) {
-                    finish(entry, result, failure);
-                }
-            });
+            mc.execute(() -> finish(entry, started, size, source, result, failure));
         });
     }
 
-    private static void finish(Entry entry, EmojiFrames frames, Throwable error) {
-        if (error == null) {
-            entry.frames = frames;
+    private static void finish(Entry entry, int started, int size, EmojiFrames frames, NativeImage image,
+            Throwable error) {
+        entry.busy = false;
+        if (started != generation || ENTRIES.get(entry.id) != entry) {
+            // 捨てた後に届いた絵は、使わずに閉じる
+            if (image != null) {
+                image.close();
+            }
             return;
         }
+        if (error != null) {
+            fail(entry, error);
+            return;
+        }
+        entry.frames = frames;
+        while (entry.sizes.size() >= MAX_SIZES) {
+            Iterator<Scaled> eldest = entry.sizes.values().iterator();
+            release(eldest.next());
+            eldest.remove();
+        }
+        entry.sizes.put(size, upload(frames, image));
+    }
+
+    private static void fail(Entry entry, Throwable error) {
         entry.failed = true;
-        entry.retryAt = error instanceof EmojiFetcher.GoneException ? Long.MAX_VALUE : Util.getMillis() + RETRY_MS;
+        if (error instanceof EmojiFetcher.NoImageException) {
+            entry.retryAt = Long.MAX_VALUE;
+        } else {
+            entry.retryAt = Util.getMillis() + RETRY_MS;
+            nextRetry = Math.min(nextRetry, entry.retryAt);
+        }
         if (!warned) {
             warned = true;
             LoggerFactory.getLogger(GomacraftUtility.MOD_ID)
@@ -142,7 +202,8 @@ final class EmojiImages {
         EmojiClient.relayoutChat();
     }
 
-    private static Scaled upload(EmojiFrames source, int size) {
+    /** コマを縮めて縦に並べる。⚠ 返した絵を閉じるのは呼ぶ側。 */
+    private static NativeImage shrink(EmojiFrames source, int size) {
         int count = source.frames().size();
         NativeImage image = new NativeImage(NativeImage.Format.RGBA, size, size * count, false);
         for (int frame = 0; frame < count; frame++) {
@@ -154,6 +215,10 @@ final class EmojiImages {
                         (p & 0xFF00FF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16));
             }
         }
+        return image;
+    }
+
+    private static Scaled upload(EmojiFrames source, NativeImage image) {
         DynamicTexture texture = new DynamicTexture(() -> GomacraftUtility.MOD_ID + " emoji", image);
         Identifier location = Identifier.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "emoji/" + textures++);
         Minecraft.getInstance().getTextureManager().register(location, texture);
@@ -167,7 +232,9 @@ final class EmojiImages {
     /** 全部を捨てる(接続が替わったとき・機能を止めたとき)。待っている分は始めず、途中の分は届いても使わない。 */
     static void clear() {
         generation++;
-        IO.getQueue().clear();
+        nextRetry = Long.MAX_VALUE;
+        NETWORK.getQueue().clear();
+        LOCAL.getQueue().clear();
         for (Entry entry : ENTRIES.values()) {
             entry.sizes.values().forEach(EmojiImages::release);
         }

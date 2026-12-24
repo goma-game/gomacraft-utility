@@ -16,6 +16,7 @@
     "chat_image_viewer.ChatScreenPreviewMixin",
     "chat_link.ChatComponentLinkMixin",
     "chat_emoji.GuiMessageMixin",
+    "chat_emoji.ChatComponentAccessor",
     "chat_emoji.CachedFontProviderMixin"
   ],
   "server": []

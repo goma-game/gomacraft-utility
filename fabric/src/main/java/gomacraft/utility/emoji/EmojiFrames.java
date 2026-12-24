@@ -2,7 +2,11 @@ package gomacraft.utility.emoji;
 
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
+import java.awt.image.IndexColorModel;
+import java.awt.image.Raster;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -20,8 +24,8 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
  * @param ends   コマごとの、終わりの時刻(始めからのミリ秒)
  */
 public record EmojiFrames(List<EmojiPixels> frames, long[] ends) {
-    /** 絵の辺の上限(取りにいくときに頼む大きさより大きければよい)。 */
-    private static final int MAX_SIDE = 512;
+    /** 絵の辺の上限(取りにいくときに頼む大きさの 2 倍)。 */
+    private static final int MAX_SIDE = 128;
     /** 読むコマの上限と、残すコマの上限(多ければ間引く。1 枚の縦長の絵にまとめるので、長くしすぎない)。 */
     private static final int MAX_READ = 400;
     private static final int MAX_FRAMES = 60;
@@ -122,7 +126,20 @@ public record EmojiFrames(List<EmojiPixels> frames, long[] ends) {
     private static EmojiPixels pixels(BufferedImage image) {
         int width = image.getWidth();
         int height = image.getHeight();
-        return new EmojiPixels(width, height, image.getRGB(0, 0, width, height, null, 0, width));
+        ColorModel model = image.getColorModel();
+        if (model instanceof IndexColorModel || model.getColorSpace().getType() != ColorSpace.TYPE_GRAY) {
+            return new EmojiPixels(width, height, image.getRGB(0, 0, width, height, null, 0, width));
+        }
+        // ⚠ 灰色だけの絵を getRGB で読むと、Java が明るさを変換して白っぽくなる。元の値をそのまま使う
+        Raster raster = image.getRaster();
+        int shift = model.getComponentSize(0) - 8;
+        int[] argb = new int[width * height];
+        for (int i = 0; i < argb.length; i++) {
+            int gray = raster.getSample(i % width, i / width, 0) >> shift;
+            int alpha = model.hasAlpha() ? raster.getSample(i % width, i / width, 1) >> shift : 0xFF;
+            argb[i] = alpha << 24 | gray << 16 | gray << 8 | gray;
+        }
+        return new EmojiPixels(width, height, argb);
     }
 
     /** 無ければ null。 */

@@ -11,11 +11,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +36,9 @@ final class EmojiFetcher {
     /** 頼む辺の長さ(画面で使うのは、GUI の倍率が大きいときでもこのくらいまで)。 */
     private static final int SOURCE_SIZE = 64;
     private static final int MAX_BYTES = 1024 * 1024;
+    /** 手元に残す絵の数の上限(1 枚は数 KB〜数百 KB)。 */
+    private static final int MAX_FILES = 1000;
+    private static final AtomicBoolean PRUNED = new AtomicBoolean();
     private static final long DEADLINE_SECONDS = 15;
     /** 取りにいく間隔(全部のスレッドで合わせて)。 */
     private static final long INTERVAL_MS = 50;
@@ -43,9 +51,9 @@ final class EmojiFetcher {
     private static final Object PACE = new Object();
     private static long nextRequest;
 
-    /** 消された絵文字(もう一度取りにいっても無い)。 */
-    static final class GoneException extends IOException {
-        GoneException(String message) {
+    /** 使える絵が無い(消された・その形が無い・大きすぎる・読めない)。もう一度取りにいっても同じ。 */
+    static final class NoImageException extends IOException {
+        NoImageException(String message) {
             super(message);
         }
     }
@@ -53,15 +61,15 @@ final class EmojiFetcher {
     private EmojiFetcher() {
     }
 
-    /** 動く絵文字は GIF で読み、だめなら(GIF の無い絵文字・大きすぎる)止まった 1 枚にする。 */
+    /** 動く絵文字は GIF で読み、使える GIF が無ければ止まった 1 枚にする(通信の失敗では代えない —— 後で取り直す)。 */
     static EmojiFrames load(String id, boolean animated) throws IOException, InterruptedException {
         if (!ID.matcher(id).matches()) {
-            throw new GoneException("bad id");
+            throw new NoImageException("bad id");
         }
         if (animated) {
             try {
                 return load(id + ".gif", "gif");
-            } catch (IOException e) {
+            } catch (NoImageException e) {
                 // 下で 1 枚の絵を読む
             }
         }
@@ -78,7 +86,12 @@ final class EmojiFetcher {
             }
         }
         byte[] data = download(name, format);
-        EmojiFrames frames = EmojiFrames.decode(data, format);
+        EmojiFrames frames;
+        try {
+            frames = EmojiFrames.decode(data, format);
+        } catch (IOException e) {
+            throw new NoImageException(e.toString());
+        }
         try {
             save(file, data);
         } catch (IOException e) {
@@ -91,12 +104,30 @@ final class EmojiFetcher {
 
     private static void save(Path file, byte[] data) throws IOException {
         Files.createDirectories(file.getParent());
+        if (PRUNED.compareAndSet(false, true)) {
+            prune(file.getParent());
+        }
         Path part = Files.createTempFile(file.getParent(), "emoji", ".part");
         try {
             Files.write(part, data);
             Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(part);
+        }
+    }
+
+    /** 控えが上限を越えていたら、古い物から半分まで消す(起動ごとに 1 度だけ見る)。 */
+    private static void prune(Path dir) throws IOException {
+        List<Path> files;
+        try (Stream<Path> listed = Files.list(dir)) {
+            files = new ArrayList<>(listed.filter(Files::isRegularFile).toList());
+        }
+        if (files.size() <= MAX_FILES) {
+            return;
+        }
+        files.sort(Comparator.comparingLong(file -> file.toFile().lastModified()));
+        for (Path file : files.subList(0, files.size() - MAX_FILES / 2)) {
+            Files.deleteIfExists(file);
         }
     }
 
@@ -110,7 +141,10 @@ final class EmojiFetcher {
                 .GET()
                 .build();
         CompletableFuture<HttpResponse<byte[]>> sending = CLIENT.sendAsync(request,
-                HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_BYTES));
+                info -> info.headers().firstValueAsLong("Content-Length").orElse(0) > MAX_BYTES
+                        ? HttpResponse.BodySubscribers.replacing(null)
+                        // ⚠ Content-Length を信じず、読んだ量でも止める
+                        : HttpResponse.BodySubscribers.limiting(HttpResponse.BodySubscribers.ofByteArray(), MAX_BYTES));
         HttpResponse<byte[]> response;
         try {
             response = sending.get(DEADLINE_SECONDS, TimeUnit.SECONDS);
@@ -122,11 +156,15 @@ final class EmojiFetcher {
             sending.cancel(true);
         }
         int status = response.statusCode();
-        if (status == 404 || status == 410) {
-            throw new GoneException("status " + status);
+        // 415: その形(GIF)では出せない絵文字
+        if (status == 404 || status == 410 || status == 415) {
+            throw new NoImageException("status " + status);
         }
         if (status != 200) {
             throw new IOException("status " + status);
+        }
+        if (response.body() == null) {
+            throw new NoImageException("too large");
         }
         return response.body();
     }
