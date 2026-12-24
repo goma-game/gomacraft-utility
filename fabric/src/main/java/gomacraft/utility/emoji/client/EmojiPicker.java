@@ -61,7 +61,7 @@ public final class EmojiPicker {
     /** 日本語などの変換の途中か。 */
     private boolean composing;
     private EditBox search;
-    /** 見出しと中身(Discord のサーバごと)。 */
+    /** 見出しと中身。カスタム絵文字(Discord のサーバごと)の後ろに、ふつうの絵文字の分類が並ぶ。 */
     private record Section(String title, List<Emoji> emojis) {
     }
 
@@ -144,6 +144,9 @@ public final class EmojiPicker {
         for (EmojiTable.Group group : EmojiClient.table().groups()) {
             out.add(new Section(group.name().isEmpty() ? text("group.custom", "Discord").getString() : group.name(),
                     group.emojis()));
+        }
+        for (UnicodeEmojis.Group group : EmojiClient.unicode().groups()) {
+            out.add(new Section(text("group." + group.key(), group.key()).getString(), group.emojis()));
         }
         return out;
     }

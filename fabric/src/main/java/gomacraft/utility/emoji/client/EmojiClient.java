@@ -6,7 +6,10 @@ import gomacraft.utility.emoji.EmojiFeatures;
 import gomacraft.utility.emoji.EmojiListPayload;
 import gomacraft.utility.emoji.EmojiTable;
 import gomacraft.utility.emoji.EmojiText;
+import gomacraft.utility.emoji.UnicodeEmojis;
 import gomacraft.utility.mixin.chat_emoji.ChatComponentAccessor;
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -130,11 +133,6 @@ public final class EmojiClient {
                 return;
             }
         }
-    }
-
-    /** 名前に {@code query} を含むもの。 */
-    static List<EmojiTable.Emoji> search(String query) {
-        return table().search(query);
     }
 
     /** 今つないでいるサーバの一覧(渡されていない・機能を止めているなら空)。 */

@@ -3,6 +3,7 @@ package gomacraft.utility.emoji.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.emoji.EmojiFrames;
+import gomacraft.utility.emoji.UnicodeEmojis;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,8 +20,9 @@ import org.slf4j.LoggerFactory;
 /**
  * 絵文字の絵の作り置き。主スレッドだけが触る(取るのと、画面の大きさへ縮めるのは別のスレッド。主スレッドは GPU へ渡すだけ)。
  *
- * <p>ふつうの絵文字は jar の中から、カスタム絵文字は Discord から読む。読み始めるのは、画面に出そうとしたとき(チャットの行か、選び口)。一覧を受けただけでは取りにいかない。取れなかった
- * ものは {@link #RETRY_MS} の間は「使えない」と答え、チャットの行は文字に戻る。
+ * <p>ふつうの絵文字は jar の中から、カスタム絵文字は Discord から読む。読み始めるのは、画面に出そうとしたとき(チャットの行か、
+ * 選び口)。一覧を受けただけでは取りにいかない。取れなかったものは {@link #RETRY_MS} の間は「使えない」と答え、チャットの行は
+ * 文字に戻る。
  */
 final class EmojiImages {
     private static final long RETRY_MS = 60_000;
@@ -43,10 +45,6 @@ final class EmojiImages {
         }
     }
 
-    /** 持っておく絵文字の数。越えたら、しばらく描いていない物から捨てる(選び口を端まで送っても増え続けない)。 */
-    private static final int MAX_ENTRIES = 400;
-    private static final long KEEP_MS = 2_000;
-
     private static final class Entry {
         final String id;
         final boolean animated;
@@ -66,7 +64,7 @@ final class EmojiImages {
     }
 
     private static final ThreadPoolExecutor NETWORK = pool(4);
-    /** もう取ってある絵を縮める(通信の待ちの後ろに並ばせない)。 */
+    /** jar の中の絵を読む・もう取ってある絵を縮める(通信の待ちの後ろに並ばせない)。 */
     private static final ThreadPoolExecutor LOCAL = pool(1);
 
     /** 描いた順(古いものが先)。 */
@@ -147,13 +145,15 @@ final class EmojiImages {
         int started = generation;
         EmojiFrames known = entry.frames;
         Minecraft mc = Minecraft.getInstance();
-        (known != null ? LOCAL : NETWORK).execute(() -> {
+        // カスタム絵文字の ID は数字だけ、ふつうの絵文字の id は「分類/番号」
+        boolean unicode = entry.id.indexOf('/') >= 0;
+        (known != null || unicode ? LOCAL : NETWORK).execute(() -> {
             EmojiFrames frames = known;
             NativeImage image = null;
             Throwable error = null;
             try {
                 if (frames == null) {
-                    frames = EmojiFetcher.load(entry.id, entry.animated);
+                    frames = unicode ? UnicodeEmojis.image(entry.id) : EmojiFetcher.load(entry.id, entry.animated);
                 }
                 image = shrink(frames, size);
             } catch (Throwable t) {
