@@ -37,8 +37,11 @@ main/java/gomacraft/utility/mixin/selftest_broken/SelftestBrokenMixin.java
 main/java/gomacraft/utility/mixin/selftest_missing_class/SelftestMissingClassMixin.java
 main/java/gomacraft/utility/mixinsupport/GomacraftMixinPlugin.java
 main/java/gomacraft/utility/mixinsupport/MixinFailureHandler.java
+main/java/gomacraft/utility/screenshot/ChannelNames.java
+main/java/gomacraft/utility/screenshot/ScreenshotComment.java
 main/java/gomacraft/utility/screenshot/ScreenshotRules.java
 main/java/gomacraft/utility/screenshot/ShareFlow.java
+main/java/gomacraft/utility/screenshot/client/ZoomView.java
 main/java/gomacraft/utility/screenshot/direct/UploadConfig.java
 main/java/gomacraft/utility/screenshot/direct/UploadLedger.java
 main/java/gomacraft/utility/screenshot/direct/UploadReply.java
@@ -55,6 +58,7 @@ test/java/gomacraft/utility/chatimage/DiscordImageUrlTest.java
 test/java/gomacraft/utility/feature/FeatureConfigTest.java
 test/java/gomacraft/utility/feature/FeatureConfigUpdateTest.java
 test/java/gomacraft/utility/screenshot/AutoPostDefaultTest.java
+test/java/gomacraft/utility/screenshot/ScreenshotCommentTest.java
 test/java/gomacraft/utility/screenshot/ScreenshotRulesTest.java
 test/java/gomacraft/utility/screenshot/ShareFlowTest.java
 test/java/gomacraft/utility/screenshot/direct/DirectUploadTest.java

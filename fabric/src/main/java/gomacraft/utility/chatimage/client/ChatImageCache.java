@@ -32,7 +32,7 @@ import net.minecraft.util.Util;
  * 線形(LINEAR)の sampler に差し替える(forge 版の {@code setFilter(true, false)} の対 —— 26.2 の実物で確かめた:
  * {@code DynamicTexture} は作るときに {@code SamplerCache.getRepeat(NEAREST)} を入れ、描く側は {@code getSampler()} を読む)。
  */
-final class ChatImageCache {
+public final class ChatImageCache {
     /** 線形に補間する(縁は伸ばす・mipmap は使わない)DynamicTexture。 */
     private static final class LinearTexture extends DynamicTexture {
         LinearTexture(NativeImage image) {
@@ -150,26 +150,39 @@ final class ChatImageCache {
             entry.failedAt = Util.getMillis();
             return;
         }
+        int width = image.getWidth();
+        int height = image.getHeight();
+        Identifier location = register(image, Identifier.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
+                "chat_image/" + (textures++)));
+        if (location == null) {
+            fail(entry);
+            return;
+        }
+        entry.texture = location;
+        entry.width = width;
+        entry.height = height;
+        entry.state = State.READY;
+    }
+
+    /**
+     * 絵を、なめらかに拡大・縮小する形で登録する(主スレッドで)。以後の絵は登録の側が持つ({@code TextureManager.release}
+     * で放す)。落ちたら絵を閉じて null。
+     */
+    public static Identifier register(NativeImage image, Identifier location) {
         DynamicTexture texture;
         try {
             texture = new LinearTexture(image);
         } catch (RuntimeException e) {
             image.close();
-            fail(entry);
-            return;
+            return null;
         }
         try {
-            Identifier location = Identifier.fromNamespaceAndPath(GomacraftUtility.MOD_ID,
-                    "chat_image/" + (textures++));
             Minecraft.getInstance().getTextureManager().register(location, texture);
-            entry.texture = location;
-            entry.width = image.getWidth();
-            entry.height = image.getHeight();
-            entry.state = State.READY;
+            return location;
         } catch (RuntimeException e) {
             // 登録で落ちたら、絵の ID と点の記憶を閉じる(DynamicTexture#close)
             texture.close();
-            fail(entry);
+            return null;
         }
     }
 

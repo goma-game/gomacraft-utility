@@ -13,8 +13,10 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 
 投稿ボタンを押した（または自動投稿を有効にした）画像だけを送信します。送り方はサーバーの設定で決まります。
 
+Ctrl キーを押しながら投稿ボタンを押すと、画像を確かめてコメントと投稿先を選ぶ画面が開きます（設定で、いつもこの画面を通すこともできます）。
+
 - **サーバー経由（既定）**: 画像はゲームの通信でサーバーへ送られ、サーバー外の Bot が Discord へ投稿します（`screenshot_inbox`）。
-- **中継サービス経由**: 画像はサーバーを通らず、サーバーが指定した中継サービス（Cloudflare 上の受け口）へ HTTPS で直接送られ、そのまま Discord へ投稿されます。このとき、中継サービスには画像と、送信元の IP アドレス・プレイヤー名・UUID が伝わります。画像は保存しません。中継サービスに接続できないときは、サーバー経由に切り替わります。
+- **中継サービス経由**: 画像はサーバーを通らず、サーバーが指定した中継サービス（Cloudflare 上の受け口）へ HTTPS で直接送られ、そのまま Discord へ投稿されます。このとき、中継サービスには画像とコメント（付けた場合）、送信元の IP アドレス・プレイヤー名・UUID が伝わります。画像は保存しません。中継サービスに接続できないときは、サーバー経由に切り替わります。
   - サーバー側で `screenshot_upload` 機能を有効にし、`config/gomacraft_utility-screenshot_upload.toml` に `url`・`server`・`key` を設定してください（`url` が空なら使いません）。`key` は公開しないでください。
 
 ## Fabric 版（`fabric/`）
@@ -22,6 +24,14 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。Emojiful のない環境向けに、Discord のカスタム絵文字をチャットで使う機能も持ちます（Fabric 版のみ）。
 
 - 配布ファイルは `gomacraft_utility-fabric-<バージョン>.jar` として GitHub Release に公開します（NeoForge 版の `gomacraft_utility-<バージョン>.jar` とは別タグで管理します）。
+
+## Paper 版（`paper/`）
+
+Mod を導入できない Paper サーバー向けの小さなプラグインです。Mod を導入したクライアントへ、サーバーが決める値だけを渡します。画像は受け取りません。
+
+- 対応する機能: `map_links`（Web マップのリンク）、`emoji_list`（絵文字の一覧）、`screenshot_upload`（中継サービス経由の投稿）。設定ファイルは `plugins/gomacraft_utility/` に、Mod のサーバー側と同じ名前・同じ形式で置きます。ファイルがない機能は動作しません。
+- 配布ファイルは `gomacraft_utility-paper-<バージョン>.jar` として GitHub Release に公開します（タグは `paper-v<バージョン>`）。
+- Paper サーバーには「サーバー経由」の投稿がないため、中継サービスに接続できないときは投稿できません。
 
 ## 方針
 

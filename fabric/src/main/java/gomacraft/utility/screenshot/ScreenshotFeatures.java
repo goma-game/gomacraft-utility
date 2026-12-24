@@ -5,6 +5,7 @@ import gomacraft.utility.feature.FeatureContext;
 import gomacraft.utility.screenshot.client.ShareClient;
 import gomacraft.utility.screenshot.net.ScreenshotNet;
 import gomacraft.utility.screenshot.net.UploadTicketPayload;
+import gomacraft.utility.screenshot.server.ChannelAnnouncer;
 import gomacraft.utility.screenshot.server.ServerInbox;
 import gomacraft.utility.screenshot.server.UploadTickets;
 import java.util.List;
@@ -87,6 +88,7 @@ public final class ScreenshotFeatures {
             if (context.dedicatedServer()) {
                 ScreenshotNet.registerTypes(id());
                 ServerInbox.init();
+                ChannelAnnouncer.init();
             }
         }
     }

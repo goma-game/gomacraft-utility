@@ -1,5 +1,6 @@
 package gomacraft.utility.screenshot.server;
 
+import gomacraft.utility.screenshot.ScreenshotComment;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import java.util.HashMap;
@@ -14,15 +15,18 @@ import java.util.UUID;
  * 上限を超えたら断る、順番どおりでない・大きさが合わない切れ端はその送りごと捨てる。
  */
 public final class InboxState {
-    /** 切れ端を受けた結果。{@code result} が空でなければ返事を出す。{@code done} は揃った 1 枚。 */
-    public record Step(Result result, byte[] done, ScreenshotRules.Target target) {
+    /** 切れ端を受けた結果。{@code result} が空でなければ返事を出す。{@code done} は揃った 1 枚({@code comment} は空もある)。 */
+    public record Step(Result result, byte[] done, ScreenshotRules.Target target, String comment) {
         static Step reply(Result result) {
-            return new Step(result, null, null);
+            return new Step(result, null, null, "");
         }
 
         static Step quiet() {
-            return new Step(null, null, null);
+            return new Step(null, null, null, "");
         }
+    }
+
+    private record Pending(int upload, String text) {
     }
 
     private static final class Upload {
@@ -30,14 +34,16 @@ public final class InboxState {
         final int total;
         final byte[] data;
         final int target;
+        final String comment;
         /** 最後に切れ端を受けた時刻(止まった送りを捨てる目安)。 */
         long last;
         int next;
 
-        Upload(int id, int total, int target, long now) {
+        Upload(int id, int total, int target, String comment, long now) {
             this.id = id;
             this.total = total;
             this.target = target;
+            this.comment = comment;
             this.data = new byte[total];
             this.last = now;
         }
@@ -45,8 +51,15 @@ public final class InboxState {
 
     private final Map<UUID, Upload> uploads = new HashMap<>();
     private final Map<UUID, Long> lastStart = new HashMap<>();
+    /** 切れ端より先に届いたコメント(1 人 1 つ。次の最初の切れ端で使うか捨てる)。 */
+    private final Map<UUID, Pending> comments = new HashMap<>();
     /** 揃って、置き場へ書いている途中の数(書き終えたら {@link #written} で減らす)。 */
     private int writing;
+
+    /** 続く送り {@code upload} に付けるコメントを受ける。 */
+    public void comment(UUID player, int upload, String text) {
+        comments.put(player, new Pending(upload, text));
+    }
 
     /**
      * 1 個の切れ端を受ける。
@@ -57,6 +70,8 @@ public final class InboxState {
             boolean spoolFull) {
         Upload current = uploads.get(player);
         if (index == 0) {
+            Pending pending = comments.remove(player);
+            String comment = pending != null && pending.upload == upload ? pending.text : "";
             if (current != null) {
                 return Step.reply(Result.BUSY);
             }
@@ -71,6 +86,10 @@ public final class InboxState {
                 // 知らない行き先は受けない(チャンネルを選ぶのはサーバの外の Bot の宣言だけ)
                 return Step.reply(Result.BROKEN);
             }
+            if (!ScreenshotComment.valid(comment)) {
+                // コメントだけを捨てて通さない(黙って落ちたことになる)
+                return Step.reply(Result.BROKEN);
+            }
             if (!ScreenshotRules.acceptableTotal(total)) {
                 return Step.reply(Result.TOO_LARGE);
             }
@@ -80,7 +99,7 @@ public final class InboxState {
             if (spoolFull) {
                 return Step.reply(Result.SPOOL_FULL);
             }
-            current = new Upload(upload, total, target, now);
+            current = new Upload(upload, total, target, comment, now);
             uploads.put(player, current);
             lastStart.put(player, now);
         } else if (current == null || current.id != upload) {
@@ -100,7 +119,8 @@ public final class InboxState {
         }
         uploads.remove(player);
         writing++;
-        return new Step(null, current.data, ScreenshotRules.Target.of(current.target).orElseThrow());
+        return new Step(null, current.data, ScreenshotRules.Target.of(current.target).orElseThrow(),
+                current.comment);
     }
 
     /** 揃った 1 枚を書き終えた(成否によらず呼ぶ)。 */
@@ -133,6 +153,7 @@ public final class InboxState {
 
     /** 抜けた人の途中の送りを捨てる。 */
     public void forget(UUID player) {
+        comments.remove(player);
         uploads.remove(player);
     }
 

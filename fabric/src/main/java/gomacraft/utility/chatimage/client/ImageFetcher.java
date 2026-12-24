@@ -36,7 +36,7 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
  * <p>fabric 版: forge 版の同じ名前のクラスから写した。違うのは点を書く口の名前だけ(26.x の
  * {@code NativeImage#setPixelABGR}。1.21.1 の {@code setPixelRGBA} と同じく ABGR の並びを取る)。
  */
-final class ImageFetcher {
+public final class ImageFetcher {
     /** 受け取る大きさの上限。 */
     static final int MAX_BYTES = 16 * 1024 * 1024;
     /** 読む形(ImageIO の読み手の名前。webp は Discord の側で PNG に変えてもらう)。 */
@@ -203,7 +203,8 @@ final class ImageFetcher {
         }
     }
 
-    private static NativeImage toNative(BufferedImage image) {
+    /** 絵を写す。⚠ 返した絵を閉じるのは呼ぶ側。 */
+    public static NativeImage toNative(BufferedImage image) {
         int width = image.getWidth();
         int height = image.getHeight();
         NativeImage out = new NativeImage(NativeImage.Format.RGBA, width, height, false);

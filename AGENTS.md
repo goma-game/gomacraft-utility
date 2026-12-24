@@ -85,3 +85,14 @@
 - CI は `.github/workflows/build-fabric.yml`(`fabric/` を触ったときだけ。組み立てと JUnit・配る jar・起動の自己検査)。起動の自己検査は Fabric API の gametest のサーバ(`runSelftestServer`)で、わざと壊した 3 つの機能が最初の 1 行で FAILED になることを見る(forge 版と同じ壊し方。何を確かめるかの正は `.github/scripts/check-fabric-build.sh`)。クライアントの mixin が当たったかは、forge 版と同じく配布側のクライアントの起動の検証が見る。
 - 版の上げ方は forge 版と同じ決まりで、forge 版とは別に数える。
 - release: `fabric/gradle.properties` の `mod_version` を上げた PR をマージしてから、main の commit に `fabric-v<mod_version>` の tag を付けて `git push origin refs/tags/fabric-v<mod_version>` で押す(`release-fabric.yml`。forge 版の `v*` の release とは別。公開は GitHub の Release だけ)。
+
+## Paper 版(`paper/`)
+
+- 位置づけ: Mod を積めない Paper のサーバから、クライアントの Mod へ「サーバが決める値」を渡すだけのプラグイン(#199)。画像を受ける口・ゲームの中身を変える機能は持たない。
+- 組み立ては `paper/` の中で閉じる(fabric 版と同じ)。手元では `paper/` で `./gradlew build`(JDK 25)。
+- 渡す物を足すとき: 入ったときに 1 回渡すだけの物は、設定のファイル 1 つを通信 1 つにして、`GomacraftUtilityPlugin.GIFTS` に 1 行足す。通信の中身は文字列 1 つにして設定の文をそのまま入れ、形はクライアントが確かめる形にすると、Paper の側は中身を知らなくてよい。
+- 通信の並びは、forge 版の `CODEC` と同じ物を自分で作る。forge 版・fabric 版・Paper 版の `PayloadWireTest` が同じ見本を持つ(ずれると、Paper のサーバに入ったクライアントが切断される)。
+- 切符と設定の読み方は forge 版からの写しで、`check-paper-build.sh copies` がずれを止める(CI は `build-paper.yml`)。写しの元を直したら、同じ PR で揃える。
+- 約束: jar の名前は `gomacraft_utility-paper-<mod_version>.jar`、プラグインの名前は `gomacraft_utility`(設定の置き場 `plugins/gomacraft_utility/` になる)。起動時の 1 行の形は forge 版と同じ。
+- ⚠ 受ける口(incoming)を登録しない。クライアントは、サーバが画像の切れ端の口を名乗るかで「サーバを通して送れるか」を決める。
+- 版の上げ方は forge 版と同じ決まりで、別に数える。release は `paper/gradle.properties` の `mod_version` を上げた PR をマージしてから、main の commit に `paper-v<mod_version>` の tag を付けて `git push origin refs/tags/paper-v<mod_version>` で押す(`release-paper.yml`)。

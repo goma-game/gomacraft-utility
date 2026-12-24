@@ -30,6 +30,10 @@ public final class ScreenshotNet {
         }
         try {
             PayloadTypeRegistry.serverboundPlay().register(ScreenshotPayloads.Chunk.TYPE, ScreenshotPayloads.Chunk.CODEC);
+            PayloadTypeRegistry.serverboundPlay().register(ScreenshotPayloads.Comment.TYPE,
+                    ScreenshotPayloads.Comment.CODEC);
+            PayloadTypeRegistry.clientboundPlay().register(ScreenshotPayloads.Channels.TYPE,
+                    ScreenshotPayloads.Channels.CODEC);
             PayloadTypeRegistry.clientboundPlay().register(ScreenshotPayloads.Outcome.TYPE,
                     ScreenshotPayloads.Outcome.CODEC);
         } catch (Throwable t) {
