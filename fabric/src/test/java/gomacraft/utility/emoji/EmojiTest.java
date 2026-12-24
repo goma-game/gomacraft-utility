@@ -94,6 +94,20 @@ class EmojiTest {
         assertEquals(List.of(), EmojiText.find(":smile: :+1:", EmojiTable.EMPTY, UNICODE));
     }
 
+    /** 名前を打ち切って Tab を押したら、その絵文字が入る。 */
+    @Test
+    void theExactNameComesFirst() {
+        EmojiTable custom = EmojiTable.parse("""
+                {"heart_custom": "<:heart_custom:1>", "tada": "<:tada:2>", "Ok_x": "<:Ok_x:3>", "ok": "<:ok:4>"}
+                """);
+        for (EmojiTable.Emoji emoji : UNICODE.named()) {
+            assertEquals(emoji.name(), UNICODE.searchWith(custom, emoji.name()).getFirst().name());
+        }
+        assertEquals("3", UNICODE.searchWith(custom, "ok_X").getFirst().id());
+        // 同じ名前はカスタムだけ
+        assertEquals(List.of("2"), UNICODE.searchWith(custom, "tada").stream().map(EmojiTable.Emoji::id).toList());
+    }
+
     private static List<String> pictures(String text) {
         return EmojiText.find(text, EmojiTable.EMPTY, UNICODE).stream()
                 .map(s -> text.substring(s.start(), s.end()) + " " + s.emoji().name()).toList();

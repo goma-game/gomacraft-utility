@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pillow", "imagequant"]
+# dependencies = ["pillow==13.0.0", "imagequant==1.1.6"]
 # ///
 """ふつうの絵文字(Unicode)の表と絵を、fabric 版の jar に同梱する形へ書き出す(#204)。
 
@@ -15,7 +15,7 @@
 - NOTICE.txt: 出典とライセンス(手で書いたもの。この道具は触らない)
 
 肌の色の違い(skin)と、肌の色だけの字(component)は、選び口には出さない(hidden)。
-元は版と sha256 を固定してある。新しい Emoji の版の絵文字が要るときだけ、一緒に上げて打ち直す。
+元は版と sha256 を、減色の道具は版を固定してある(同じ物を作り直せるように)。新しい Emoji の版の絵文字が要るときだけ、一緒に上げて打ち直す。
 """
 
 import hashlib

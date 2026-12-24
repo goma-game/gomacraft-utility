@@ -170,12 +170,20 @@ public final class EmojiTable {
         return search(emojis, query);
     }
 
-    /** 同じ絵文字が別の名前で 2 度当たったら、先の 1 つだけにする。 */
+    /**
+     * ぴったりの名前 → その字で始まるもの → 含むもの、の順(打ち切って Tab を押したら、その絵文字が入るように)。同じ絵文字が
+     * 別の名前で 2 度当たったら、先の 1 つだけにする。
+     */
     static List<Emoji> search(List<Emoji> emojis, String query) {
         String wanted = query.toLowerCase(Locale.ROOT);
         List<Emoji> starts = new ArrayList<>();
         List<Emoji> contains = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        for (Emoji emoji : emojis) {
+            if (emoji.name().equalsIgnoreCase(query) && seen.add(emoji.id())) {
+                starts.add(emoji);
+            }
+        }
         for (Emoji emoji : emojis) {
             int at = emoji.name().toLowerCase(Locale.ROOT).indexOf(wanted);
             if (at < 0 || !seen.add(emoji.id())) {

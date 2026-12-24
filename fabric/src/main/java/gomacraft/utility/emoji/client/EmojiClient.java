@@ -9,7 +9,6 @@ import gomacraft.utility.emoji.EmojiText;
 import gomacraft.utility.emoji.UnicodeEmojis;
 import gomacraft.utility.mixin.chat_emoji.ChatComponentAccessor;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -148,17 +147,7 @@ public final class EmojiClient {
     /** 名前に {@code query} を含むもの。カスタム絵文字が先。 */
     static List<EmojiTable.Emoji> search(String query) {
         EmojiTable custom = table();
-        if (custom.isEmpty()) {
-            return List.of();
-        }
-        List<EmojiTable.Emoji> out = new ArrayList<>(custom.search(query));
-        for (EmojiTable.Emoji emoji : unicode.search(query)) {
-            // 同じ名前のカスタム絵文字が在れば、その名前で出るのはカスタムのほう
-            if (custom.get(emoji.name()) == null) {
-                out.add(emoji);
-            }
-        }
-        return out;
+        return custom.isEmpty() ? List.of() : unicode.searchWith(custom, query);
     }
 
     /** 次の tick に、チャットの行を分け直す(何度呼んでも 1 回)。 */

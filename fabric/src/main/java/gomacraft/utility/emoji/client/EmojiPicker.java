@@ -146,7 +146,12 @@ public final class EmojiPicker {
                     group.emojis()));
         }
         for (UnicodeEmojis.Group group : EmojiClient.unicode().groups()) {
-            out.add(new Section(text("group." + group.key(), group.key()).getString(), group.emojis()));
+            // 同じ名前のカスタム絵文字が在れば、入れても出るのはカスタムのほうなので、並べない
+            List<Emoji> emojis = group.emojis().stream()
+                    .filter(emoji -> EmojiClient.table().get(emoji.name()) == null).toList();
+            if (!emojis.isEmpty()) {
+                out.add(new Section(text("group." + group.key(), group.key()).getString(), emojis));
+            }
         }
         return out;
     }

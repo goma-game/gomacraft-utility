@@ -119,9 +119,29 @@ public final class UnicodeEmojis {
         return byName.get(name);
     }
 
-    /** 名前に {@code query} を含むもの。同じ絵文字は 1 度だけ(先の名前)。その字で始まるものを先に並べる。 */
-    public List<Emoji> search(String query) {
-        return EmojiTable.search(named, query);
+    /**
+     * カスタム絵文字と合わせて探す。カスタムが先で、同じ名前の物はカスタムだけ(その名前で出るのはカスタムのほう)。名前が
+     * ぴったりの物は、どちらでも先頭に来る。
+     */
+    public List<Emoji> searchWith(EmojiTable custom, String query) {
+        List<Emoji> out = new ArrayList<>(custom.search(query));
+        for (Emoji emoji : EmojiTable.search(named, query)) {
+            if (custom.get(emoji.name()) != null) {
+                continue;
+            }
+            if (emoji.name().equalsIgnoreCase(query) && !out.isEmpty()
+                    && !out.getFirst().name().equalsIgnoreCase(query)) {
+                out.addFirst(emoji);
+            } else {
+                out.add(emoji);
+            }
+        }
+        return out;
+    }
+
+    /** 引ける名前の全部。 */
+    List<Emoji> named() {
+        return named;
     }
 
     /** {@code start} から始まる絵文字。無ければ null。 */
