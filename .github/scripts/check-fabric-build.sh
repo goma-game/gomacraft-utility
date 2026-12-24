@@ -31,6 +31,8 @@ main/java/gomacraft/utility/feature/FeatureState.java
 main/java/gomacraft/utility/feature/FeatureStatus.java
 main/java/gomacraft/utility/feature/StatusLine.java
 main/java/gomacraft/utility/feature/TomlLines.java
+main/java/gomacraft/utility/features/dh_server_switch/DhLevelKeys.java
+main/java/gomacraft/utility/features/dh_server_switch/client/BeforeNewLevel.java
 main/java/gomacraft/utility/location/LocationText.java
 main/java/gomacraft/utility/location/MapLinks.java
 main/java/gomacraft/utility/mixin/selftest_at/SelftestAtMixin.java

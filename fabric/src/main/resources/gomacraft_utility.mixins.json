@@ -18,6 +18,7 @@
     "chat_emoji.GuiMessageMixin",
     "chat_emoji.ChatComponentAccessor",
     "chat_emoji.KeyboardHandlerAccessor",
+    "dh_server_switch.ClientPacketListenerDhKeysMixin",
     "chat_emoji.CachedFontProviderMixin"
   ],
   "server": []

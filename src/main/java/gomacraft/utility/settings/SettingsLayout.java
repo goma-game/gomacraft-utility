@@ -15,6 +15,7 @@ import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCac
 import gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders;
 import gomacraft.utility.features.emi_tag_ingredient_index.EmiTagIngredientIndex;
 import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
+import gomacraft.utility.features.dh_server_switch.DhServerSwitch;
 import gomacraft.utility.features.server_switch_channels.ServerSwitchChannels;
 import gomacraft.utility.features.server_switch_logout.ServerSwitchLogout;
 import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
@@ -297,7 +298,8 @@ public final class SettingsLayout {
                                 feature(VanillaServerJoinMapRead.ID),
                                 feature(VanillaServerJoinAdAstraGravity.ID),
                                 feature(ServerSwitchLogout.ID),
-                                feature(ServerSwitchChannels.ID)))));
+                                feature(ServerSwitchChannels.ID),
+                                feature(DhServerSwitch.ID)))));
     }
 
     /**

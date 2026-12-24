@@ -21,7 +21,7 @@ Ctrl キーを押しながら投稿ボタンを押すと、画像を確かめて
 
 ## Fabric 版（`fabric/`）
 
-バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。Emojiful のない環境向けに、Discord のカスタム絵文字と Unicode の絵文字をチャットで使う機能も持ちます（Fabric 版のみ）。
+バニラベース環境（Minecraft の版は `fabric/gradle.properties`）向けに、NeoForge 版から Discord 連携・チャット関連機能（スクリーンショット投稿・Discord 画像表示・URL リンク化・座標共有）のみを移植した版です。Emojiful のない環境向けに、Discord のカスタム絵文字と Unicode の絵文字をチャットで使う機能も持ちます（Fabric 版のみ）。サーバー間の移動で Distant Horizons の遠景が混ざる不具合の対策も、NeoForge 版と同じものが入っています。
 
 - 配布ファイルは `gomacraft_utility-fabric-<バージョン>.jar` として GitHub Release に公開します（NeoForge 版の `gomacraft_utility-<バージョン>.jar` とは別タグで管理します）。
 
