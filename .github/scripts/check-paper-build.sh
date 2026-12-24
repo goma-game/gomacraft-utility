@@ -4,29 +4,21 @@
 #
 # 1. jar: build/libs に jar がちょうど 1 つ在り、名前が gomacraft_utility-paper-<mod_version>.jar で、plugin.yml の
 #    名前と版が合う。⚠ jar の名前とプラグインの名前(設定の置き場 plugins/gomacraft_utility/ になる)は配布側との約束。
-# 2. 写し: forge 版から直さずに写したファイル(下の COPIES)が、forge 版と同じ中身のままか。切符の形や設定の読み方が
-#    forge 版だけで変わり、Paper のサーバだけ黙って投稿を断られるのを止める。build-paper.yml は forge 版の src/** の
-#    変更でも回る。
+# 2. 写し: Paper 版だけのコード(gomacraft/utility/paper/)のほかは全部、forge 版から直さずに写したファイルで、
+#    中身が同じままか。切符の形や設定の読み方が forge 版だけで変わり、Paper のサーバだけ黙って投稿を断られるのを止める。
+#    一覧は持たない(写しを足したときに書き忘れても、検査から漏れない)。build-paper.yml は forge 版の src/** の変更でも回る。
 #
 # 使い方(paper/ で): sh ../.github/scripts/check-paper-build.sh jar
 #                    sh ../.github/scripts/check-paper-build.sh copies
 set -eu
 
-# forge 版(../src)と同じ中身のはずのファイル(src/ からの相対パス)
-COPIES='
-main/java/gomacraft/utility/feature/FeatureState.java
-main/java/gomacraft/utility/feature/FeatureStatus.java
-main/java/gomacraft/utility/feature/StatusLine.java
-main/java/gomacraft/utility/location/MapLinks.java
-main/java/gomacraft/utility/screenshot/direct/UploadConfig.java
-main/java/gomacraft/utility/screenshot/direct/UploadTicket.java
-'
-
 case "${1:-}" in
   copies)
     bad=0
-    for path in $COPIES; do
-      if ! cmp "../src/$path" "src/$path"; then
+    copies=$(find src/main/java -type f ! -path 'src/main/java/gomacraft/utility/paper/*')
+    [ -n "$copies" ] || { echo "NG: 写しが 1 つも無い(置き場が変わった)" >&2; exit 1; }
+    for path in $copies; do
+      if ! cmp "../$path" "$path"; then
         echo "NG: forge 版と中身が違うか、片方が無い: $path(同じ PR で揃える)" >&2
         bad=1
       fi

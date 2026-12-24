@@ -5,8 +5,3 @@ main: gomacraft.utility.paper.GomacraftUtilityPlugin
 api-version: '${paper_api}'
 description: gomacraft utility の Mod を入れたクライアントへ、スクリーンショットの直送りの切符と Web の地図の場所を渡す
 website: https://github.com/goma-game/gomacraft-utility
-commands:
-  # 投稿先のチャンネルの名前を Bot が知らせる。⚠ 名前と中身の形は forge 版・fabric 版と同じ約束
-  gomacraft_utility_channels:
-    description: 投稿先のチャンネルの名前を受ける(コンソールと RCON だけ)
-    usage: '/<command> <JSON>'

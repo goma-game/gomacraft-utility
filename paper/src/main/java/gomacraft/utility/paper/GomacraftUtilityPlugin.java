@@ -1,14 +1,17 @@
 package gomacraft.utility.paper;
 
 import com.destroystokyo.paper.profile.ProfileProperty;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import gomacraft.utility.feature.FeatureState;
 import gomacraft.utility.feature.FeatureStatus;
 import gomacraft.utility.feature.StatusLine;
 import gomacraft.utility.location.MapLinks;
 import gomacraft.utility.screenshot.direct.UploadConfig;
 import gomacraft.utility.screenshot.direct.UploadTicket;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,8 +25,9 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -35,7 +39,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Paper 版: 入った人のクライアントの Mod へ、サーバが決める値を渡すだけのプラグイン。渡す物は 3 種類。
  *
  * <ul>
- *   <li>投稿先のチャンネルの名前。Bot がコマンドで知らせた物を渡す({@link #onCommand})。</li>
+ *   <li>投稿先のチャンネルの名前。Bot がコマンドで知らせた物を渡す({@link #namesCommand})。</li>
  *   <li>入ったときに 1 回渡す物({@link #GIFTS})。設定のファイル 1 つを、通信 1 つにして渡す。足すときは表に 1 行足す。</li>
  *   <li>スクリーンショットの直送りの切符({@code screenshot_upload})。人ごとに作り、期限が来る前に渡し直す
  *       (forge 版の {@code UploadTickets} と同じ動き)。</li>
@@ -89,6 +93,8 @@ public final class GomacraftUtilityPlugin extends JavaPlugin implements Listener
             statuses.set(statuses.size() - 1, new FeatureStatus(UPLOAD, FeatureState.OFF, "no url"));
         }
         getServer().getMessenger().registerOutgoingPluginChannel(this, Payloads.NAMES_CHANNEL);
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar()
+                .register(namesCommand(), "投稿先のチャンネルの名前を受ける(コンソールと RCON だけ)"));
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info(StatusLine.render(statuses));
     }
@@ -128,33 +134,27 @@ public final class GomacraftUtilityPlugin extends JavaPlugin implements Listener
     /**
      * 投稿先のチャンネルの名前を受けて、入っている人と、これから入る人へ渡す。名前は Discord の側が正なので、設定には
      * 書かない(Bot が、サーバの起動・名前の変更のたびに知らせる)。
+     *
+     * <p>コンソールと RCON だけに見せる(遊ぶ人の補完にも出ない)。Bukkit の古いコマンドの口は使わない: 引数を空白で切って
+     * 渡すので、名前の中の続いた空白が詰まる。
      */
-    @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (sender instanceof Player) {
-            sender.sendMessage("console only");
-            return true;
-        }
-        String json = String.join(" ", args);
-        if (!isChannelNames(json)) {
-            sender.sendMessage("names: wrong format");
-            return true;
-        }
-        gifts.put(Payloads.NAMES_CHANNEL, Payloads.text(json));
-        getServer().getOnlinePlayers().forEach(player -> give(player, Payloads.NAMES_CHANNEL));
-        sender.sendMessage("ok");
-        return true;
-    }
-
-    /** 名前の文の形か({@code {"chat":"…","screenshot":"…"}}。長さの上限はクライアントが受ける長さ)。 */
-    private static boolean isChannelNames(String json) {
-        try {
-            JsonObject names = JsonParser.parseString(json).getAsJsonObject();
-            return json.length() <= 300 && names.get("chat").getAsString().length() <= 100
-                    && names.get("screenshot").getAsString().length() <= 100;
-        } catch (RuntimeException wrong) {
-            return false;
-        }
+    private LiteralCommandNode<CommandSourceStack> namesCommand() {
+        return Commands.literal("gomacraft_utility_channels")
+                .requires(source -> source.getSender() instanceof ConsoleCommandSender
+                        || source.getSender() instanceof RemoteConsoleCommandSender)
+                .then(Commands.argument("names", StringArgumentType.greedyString()).executes(context -> {
+                    CommandSender sender = context.getSource().getSender();
+                    try {
+                        gifts.put(Payloads.NAMES_CHANNEL,
+                                Payloads.channelNames(StringArgumentType.getString(context, "names")));
+                    } catch (IllegalArgumentException wrong) {
+                        sender.sendMessage("names: wrong format");
+                        return 0;
+                    }
+                    getServer().getOnlinePlayers().forEach(player -> give(player, Payloads.NAMES_CHANNEL));
+                    sender.sendMessage("ok");
+                    return 1;
+                })).build();
     }
 
     private void give(Player player, String channel) {
