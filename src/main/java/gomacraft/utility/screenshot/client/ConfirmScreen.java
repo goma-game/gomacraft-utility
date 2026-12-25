@@ -1,6 +1,7 @@
 package gomacraft.utility.screenshot.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.screenshot.ChannelNames;
 import gomacraft.utility.screenshot.ScreenshotComment;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
@@ -30,6 +31,8 @@ import org.lwjgl.glfw.GLFW;
  */
 final class ConfirmScreen extends Screen {
     private static final int BUTTON_H = 20;
+    private static final ResourceLocation EMOJI_ICON =
+            ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "emoji");
     private static final int GAP = 4;
     private static final int LABEL_W = 44;
     private static final int COUNTER_W = 48;
@@ -38,7 +41,7 @@ final class ConfirmScreen extends Screen {
 
     private final Path file;
     private final BiConsumer<Target, String> post;
-    private final Consumer<String> draft;
+    private final BiConsumer<Target, String> draft;
     private final boolean commentable;
     private final Optional<ChannelNames> names;
     /** このサーバにチャットの投稿先が在るか(名前が届いていなければ、在るとみなす)。 */
@@ -69,6 +72,8 @@ final class ConfirmScreen extends Screen {
     private int formX;
     private int formWidth;
     private int commentY;
+    /** 選び口を開くボタンの左端。 */
+    private int emojiX;
     /** 縮めた絵を置いた所。 */
     private int previewX;
     private int previewY;
@@ -80,11 +85,12 @@ final class ConfirmScreen extends Screen {
      * @param names       投稿先のチャンネルの名前(サーバから届いていなければ空)
      * @param comment     前に書きかけたコメント(無ければ空)
      * @param commentable 今の送り方でコメントを付けられるか
-     * @param draft       閉じるときに、書いてあるコメントを渡す(押し直したときに続きから書けるように)
+     * @param draft       閉じるときに、選んである投稿先(無ければ null)と書いてあるコメントを渡す(断られて押し直した
+     *                    ときに、続きから直せるように)
      * @param post        「投稿する」を押したとき
      */
     ConfirmScreen(Path file, Target target, Optional<ChannelNames> names, String comment, boolean commentable,
-            Consumer<String> draft, BiConsumer<Target, String> post) {
+            BiConsumer<Target, String> draft, BiConsumer<Target, String> post) {
         super(Component.translatableWithFallback("gomacraft_utility.screenshot.confirm.title",
                 "Post this screenshot to Discord"));
         this.file = file;
@@ -131,11 +137,10 @@ final class ConfirmScreen extends Screen {
         box.active = commentable;
         commentBox = addRenderableWidget(box);
         if (emoji != null) {
-            int at = formX + boxWidth + 2;
-            emoji.attach(box, at);
-            Button open = addRenderableWidget(Button.builder(
-                    Component.literal(emoji.drawsIcon() ? "" : "☺"), button -> emoji.toggle())
-                    .bounds(at, commentY, BUTTON_H, BUTTON_H).build());
+            emojiX = formX + boxWidth + 2;
+            emoji.attach(box, emojiX);
+            Button open = addRenderableWidget(Button.builder(Component.empty(), button -> emoji.toggle())
+                    .bounds(emojiX, commentY, BUTTON_H, BUTTON_H).build());
             open.setTooltip(Tooltip.create(text("emoji", "Emoji")));
         }
 
@@ -189,15 +194,26 @@ final class ConfirmScreen extends Screen {
                     changed.accept(value);
                     submit.active = toChat || toScreenshot;
                 }).build();
-        check.setTooltip(Tooltip.create(Component.literal(all)));
+        // 全部見えているときの吹き出しは、同じ字で下のボタンを隠すだけ
+        if (!shown.equals(all)) {
+            check.setTooltip(Tooltip.create(Component.literal(all)));
+        }
         addRenderableWidget(check);
     }
 
+    /** 選んである投稿先(どちらも外していたら null)。 */
+    private Target target() {
+        if (toChat) {
+            return toScreenshot ? Target.BOTH : Target.CHAT;
+        }
+        return toScreenshot ? Target.SCREENSHOT : null;
+    }
+
     private void submit() {
-        if (!toChat && !toScreenshot) {
+        Target target = target();
+        if (target == null) {
             return;
         }
-        Target target = toChat && toScreenshot ? Target.BOTH : toChat ? Target.CHAT : Target.SCREENSHOT;
         String text = commentable ? ScreenshotComment.clean(comment) : "";
         onClose();
         post.accept(target, text);
@@ -352,9 +368,7 @@ final class ConfirmScreen extends Screen {
         release(full);
         preview = null;
         full = null;
-        if (commentable) {
-            draft.accept(comment);
-        }
+        draft.accept(target(), comment);
     }
 
     private static void release(ResourceLocation texture) {
@@ -383,6 +397,7 @@ final class ConfirmScreen extends Screen {
         graphics.drawString(font, text("target", "Post to"), formX, commentY + BUTTON_H + GAP + 6, 0xFFE0E0E0);
         renderPreview(graphics, mouseX, mouseY);
         if (emoji != null) {
+            graphics.blitSprite(EMOJI_ICON, emojiX + 5, commentY + 5, 10, 10);
             emoji.render(graphics, font, mouseX, mouseY);
         }
     }

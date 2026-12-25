@@ -27,8 +27,8 @@ public final class ScreenshotRules {
     /** 置き場の上限(manager が止まっていても溜まり続けない)。 */
     public static final int SPOOL_MAX_FILES = 20;
     public static final long SPOOL_MAX_BYTES = 64L * 1024 * 1024;
-    /** 1 人が次の 1 枚を送れるまでの間(ミリ秒)。 */
-    public static final long COOLDOWN_MILLIS = 30_000;
+    /** 1 人が次の 1 枚を送れるまでの間(ミリ秒)。続けて数枚を出す普通の使い方は止めない長さにする。 */
+    public static final long COOLDOWN_MILLIS = 1_000;
     /** 揃わない送りを捨てるまでの間(ミリ秒)。 */
     public static final long TIMEOUT_MILLIS = 60_000;
     /** サーバ全体で同時に受ける送りの数。 */

@@ -7,6 +7,7 @@ import gomacraft.utility.screenshot.ChannelNames;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
+import gomacraft.utility.screenshot.ShareDrafts;
 import gomacraft.utility.screenshot.ShareFlow;
 import gomacraft.utility.screenshot.ShareSettings;
 import gomacraft.utility.screenshot.direct.UploadLedger;
@@ -106,13 +107,8 @@ public final class ShareClient {
         }
     });
 
-    /** 札 → 書きかけのコメント(押し直したときに続きから書ける。主スレッドだけが触る)。 */
-    private static final Map<String, String> DRAFTS = new LinkedHashMap<>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-            return size() > MAX_TOKENS;
-        }
-    };
+    /** 確かめの画面の書きかけ(主スレッドだけが触る)。 */
+    private static final ShareDrafts DRAFTS = new ShareDrafts(MAX_TOKENS);
 
     /** 途中の 1 枚と返事の待ち(主スレッドだけが触る)。押したときの接続に結び付く。 */
     private static final ShareFlow FLOW = new ShareFlow();
@@ -322,8 +318,8 @@ public final class ShareClient {
     private static void choose(String token) {
         Minecraft mc = Minecraft.getInstance();
         ClientPacketListener clicked = mc.getConnection();
-        // 書きかけのコメントが在るなら、見せずに付けて投稿しない(画面で確かめてもらう)
-        if (!modifierDown() && !confirmClick && DRAFTS.getOrDefault(token, "").isEmpty()) {
+        // 書きかけが在るなら、見せずに投稿しない(画面で確かめてもらう)
+        if (!modifierDown() && !confirmClick && !DRAFTS.differs(token, settings.defaultTarget())) {
             post(token, settings.defaultTarget(), "", clicked, false);
             return;
         }
@@ -343,9 +339,11 @@ public final class ShareClient {
         }
         // 片方だけ投稿できた 1 枚は、残りの側を選んでおく
         Target rest = LEDGER.remaining(token, Target.BOTH).orElse(Target.BOTH);
-        mc.setScreen(new ConfirmScreen(file.get(), rest == Target.BOTH ? settings.defaultTarget() : rest,
-                channelNames(), DRAFTS.getOrDefault(token, ""), pass().isPresent() || serverTakesComments(),
-                text -> DRAFTS.put(token, text), (target, comment) -> Features.guard(ScreenshotFeatures.SHARE,
+        mc.setScreen(new ConfirmScreen(file.get(),
+                rest == Target.BOTH ? DRAFTS.target(token, settings.defaultTarget()) : rest, channelNames(),
+                DRAFTS.comment(token), pass().isPresent() || serverTakesComments(),
+                (target, comment) -> DRAFTS.keep(token, target, comment),
+                (target, comment) -> Features.guard(ScreenshotFeatures.SHARE,
                         () -> post(token, target, comment, clicked, false))));
     }
 
@@ -673,7 +671,7 @@ public final class ShareClient {
     private static void posted(String token) {
         TOKENS.remove(token);
         POSTED.add(token);
-        DRAFTS.remove(token);
+        DRAFTS.posted(token);
         FLOW.accepted(Util.getMillis());
     }
 

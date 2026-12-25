@@ -20,9 +20,6 @@ interface EmojiPicker {
     /** 欄と、その右に置く 20x20 のボタン(左端が {@code button})に結び付ける。一覧は欄の上に開く。 */
     void attach(EditBox box, int button);
 
-    /** ボタンの中の印を、選び口の側が描くか。 */
-    boolean drawsIcon();
-
     /** 一覧を開く・閉じる。 */
     void toggle();
 
