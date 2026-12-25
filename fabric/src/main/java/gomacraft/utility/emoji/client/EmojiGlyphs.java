@@ -32,7 +32,9 @@ import org.joml.Matrix4fc;
 public final class EmojiGlyphs {
     /** チャットの 1 行の高さいっぱい(GUI の単位)。 */
     private static final int SIZE = 9;
-    private static final GlyphInfo INFO = GlyphInfo.simple(SIZE + 1);
+    /** 絵 1 つの幅(次の字までの空きを含む)。 */
+    static final int ADVANCE = SIZE + 1;
+    private static final GlyphInfo INFO = GlyphInfo.simple(ADVANCE);
     /** 書体の中の字。どの字でも同じ絵になる(バニラの絵の部品と同じ「物の代わりの字」を使う)。 */
     static final String CHARACTER = "\uFFFC";
 
