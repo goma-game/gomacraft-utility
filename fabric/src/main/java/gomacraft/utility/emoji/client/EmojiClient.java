@@ -192,7 +192,7 @@ public final class EmojiClient {
     }
 
     private static Component glyph(Style style, EmojiTable.Emoji found, String typed) {
-        Style emoji = style.withFont(new EmojiGlyphs.EmojiFont(found.id(), found.animated()));
+        Style emoji = style.withFont(new EmojiGlyphs.EmojiFont(found.id(), found.animated(), true));
         if (style.getHoverEvent() == null) {
             String name = typed.startsWith(":") ? typed : ":" + found.name() + ":";
             emoji = emoji.withHoverEvent(new HoverEvent.ShowText(Component.literal(name)));

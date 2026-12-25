@@ -32,12 +32,18 @@ import org.joml.Matrix4fc;
 public final class EmojiGlyphs {
     /** チャットの 1 行の高さいっぱい(GUI の単位)。 */
     private static final int SIZE = 9;
-    private static final GlyphInfo INFO = GlyphInfo.simple(SIZE + 1);
+    /** 絵 1 つの幅(次の字までの空きを含む)。 */
+    static final int ADVANCE = SIZE + 1;
+    private static final GlyphInfo INFO = GlyphInfo.simple(ADVANCE);
     /** 書体の中の字。どの字でも同じ絵になる(バニラの絵の部品と同じ「物の代わりの字」を使う)。 */
     static final String CHARACTER = "\uFFFC";
 
-    /** 絵文字 1 つだけの書体。 */
-    public record EmojiFont(String id, boolean animated) implements FontDescription {
+    /**
+     * 絵文字 1 つだけの書体。
+     *
+     * @param line チャットの行か(「チャットの文字の大きさ」の設定で縮む。入力欄は縮まない)
+     */
+    public record EmojiFont(String id, boolean animated, boolean line) implements FontDescription {
     }
 
     private static final Map<EmojiFont, GlyphSource> SOURCES = new HashMap<>();
@@ -61,7 +67,7 @@ public final class EmojiGlyphs {
                 float boldOffset, float shadowOffset) {
             Minecraft mc = Minecraft.getInstance();
             int size = Math.max(1, (int) Math.round(
-                    SIZE * mc.getWindow().getGuiScale() * mc.options.chatScale().get()));
+                    SIZE * mc.getWindow().getGuiScale() * (font.line() ? mc.options.chatScale().get() : 1)));
             EmojiImages.Scaled image;
             try {
                 image = EmojiImages.get(font.id(), font.animated(), size);

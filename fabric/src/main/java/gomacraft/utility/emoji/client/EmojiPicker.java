@@ -102,6 +102,9 @@ public final class EmojiPicker {
         EditBox old = search;
         String query = old == null ? "" : old.getValue();
         this.box = target;
+        if (target instanceof EmojiInput.Box input) {
+            input.gomacraftUtility$showEmojis();
+        }
         if (old != null) {
             // 検索欄は作り直す。選んでいたなら、焦点を欄へ戻す(戻さないと、どの欄にも字が入らない)
             focusSearch(false);

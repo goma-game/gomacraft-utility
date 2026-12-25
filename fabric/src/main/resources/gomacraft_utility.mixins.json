@@ -19,6 +19,8 @@
     "chat_emoji.GuiMessageMixin",
     "chat_emoji.ChatComponentAccessor",
     "chat_emoji.KeyboardHandlerAccessor",
+    "chat_emoji_input.EditBoxMixin",
+    "chat_emoji_input_imblocker.MinecraftTextFieldWidgetMixin",
     "dh_server_switch.ClientPacketListenerDhKeysMixin",
     "chat_emoji.CachedFontProviderMixin"
   ],
