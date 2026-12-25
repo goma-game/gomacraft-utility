@@ -84,12 +84,6 @@ final class EmojifulPicker implements EmojiPicker {
         }
     }
 
-    /** Emojiful は、自分の顔の絵文字を読めているときだけ、その 1 つを印に描く。 */
-    @Override
-    public boolean drawsIcon() {
-        return guard(() -> Constants.EMOJI_MAP.containsKey("Smileys & Emotion"));
-    }
-
     @Override
     public void toggle() {
         guard(() -> {
@@ -121,12 +115,16 @@ final class EmojifulPicker implements EmojiPicker {
         if (open) {
             // Emojiful の一覧の地は半分透けるので、画像の上でも見えるように下に敷く(大きさは Emojiful の一覧と同じ)
             graphics.fill(host.width - 146, host.height - 130, host.width - 10, host.height - 16, 0xD0101010);
+            // Emojiful は、開くたびに違う絵文字を「開く印」としてボタンの上に描く。ボタンの絵はこちらで描くので、一覧の
+            // 下端で切って見せない(閉じている間は、描くのがその印だけなので呼ばない)
+            graphics.enableScissor(0, 0, graphics.guiWidth(), host.height - 15);
+            guard(() -> {
+                selection.mouseMoved(mouseX, mouseY);
+                selection.render(graphics);
+                return true;
+            });
+            graphics.disableScissor();
         }
-        guard(() -> {
-            selection.mouseMoved(mouseX, mouseY);
-            selection.render(graphics);
-            return true;
-        });
         graphics.pose().popPose();
     }
 

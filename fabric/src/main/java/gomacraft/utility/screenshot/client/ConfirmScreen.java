@@ -48,7 +48,7 @@ final class ConfirmScreen extends Screen {
 
     private final Path file;
     private final BiConsumer<Target, String> post;
-    private final Consumer<String> draft;
+    private final BiConsumer<Target, String> draft;
     private final boolean commentable;
     /** 絵文字の選び口と候補。使えなければ null。 */
     private final EmojiPicker emoji;
@@ -94,11 +94,12 @@ final class ConfirmScreen extends Screen {
      * @param names       投稿先のチャンネルの名前(サーバから届いていなければ空)
      * @param comment     前に書きかけたコメント(無ければ空)
      * @param commentable 今の送り方でコメントを付けられるか
-     * @param draft       閉じるときに、書いてあるコメントを渡す(押し直したときに続きから書けるように)
+     * @param draft       閉じるときに、選んである投稿先(無ければ null)と書いてあるコメントを渡す(断られて押し直した
+     *                    ときに、続きから直せるように)
      * @param post        「投稿する」を押したとき
      */
     ConfirmScreen(Path file, Target target, Optional<ChannelNames> names, String comment, boolean commentable,
-            Consumer<String> draft, BiConsumer<Target, String> post) {
+            BiConsumer<Target, String> draft, BiConsumer<Target, String> post) {
         super(Component.translatableWithFallback("gomacraft_utility.screenshot.confirm.title",
                 "Post this screenshot to Discord"));
         this.file = file;
@@ -202,15 +203,26 @@ final class ConfirmScreen extends Screen {
                     changed.accept(value);
                     submit.active = toChat || toScreenshot;
                 }).build();
-        check.setTooltip(Tooltip.create(Component.literal(all)));
+        // 全部見えているときの吹き出しは、同じ字で下のボタンを隠すだけ
+        if (!shown.equals(all)) {
+            check.setTooltip(Tooltip.create(Component.literal(all)));
+        }
         addRenderableWidget(check);
     }
 
+    /** 選んである投稿先(どちらも外していたら null)。 */
+    private Target target() {
+        if (toChat) {
+            return toScreenshot ? Target.BOTH : Target.CHAT;
+        }
+        return toScreenshot ? Target.SCREENSHOT : null;
+    }
+
     private void submit() {
-        if (!toChat && !toScreenshot) {
+        Target target = target();
+        if (target == null) {
             return;
         }
-        Target target = toChat && toScreenshot ? Target.BOTH : toChat ? Target.CHAT : Target.SCREENSHOT;
         String text = commentable ? ScreenshotComment.clean(comment) : "";
         onClose();
         post.accept(target, text);
@@ -374,9 +386,7 @@ final class ConfirmScreen extends Screen {
         release(full);
         preview = null;
         full = null;
-        if (commentable) {
-            draft.accept(comment);
-        }
+        draft.accept(target(), comment);
     }
 
     private static void release(Identifier texture) {
