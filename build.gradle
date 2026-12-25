@@ -135,6 +135,7 @@ dependencies {
     compileOnly "maven.modrinth:mcjtylib:${mcjtylib_version}"
     // screenshot_share: 確かめの画面のコメントの欄で、Emojiful の選び口と補完の部品を使う(在るときだけ呼ぶ)
     compileOnly("maven.modrinth:emojiful:${emojiful_version}") { transitive = false }
+    testRuntimeOnly("maven.modrinth:emojiful:${emojiful_version}") { transitive = false }
     // vanilla_server_join_adastra_gravity: 惑星のデータの型(PlanetData)と読み口(ClientData)だけを使う
     compileOnly "maven.modrinth:ad-astra:${adastra_version}"
     // 当て先の試験(MixinTargetsTest)が、当て先のクラスとメソッドが組み立ての版に在ることを ASM で読む
@@ -255,6 +256,16 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
+
+// ふつうの絵文字の名前の表と日本語の辞書(emojiful_japanese_search)。fabric 版の resources に在る 1 組を、こちらの jar にも
+// 入れる(写しを持たない。入らなくなったことは EmojiNamesTest が見る)。出典の NOTICE.txt も一緒に入れる
+processResources {
+    from('fabric/src/main/resources') {
+        include 'gomacraft_utility/unicode_emoji/table.json'
+        include 'gomacraft_utility/unicode_emoji/ja.json'
+        include 'gomacraft_utility/unicode_emoji/NOTICE.txt'
+    }
+}
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

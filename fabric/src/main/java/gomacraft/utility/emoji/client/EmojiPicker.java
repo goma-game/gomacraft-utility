@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -101,6 +102,10 @@ public final class EmojiPicker {
         EditBox old = search;
         String query = old == null ? "" : old.getValue();
         this.box = target;
+        if (old != null) {
+            // 検索欄は作り直す。選んでいたなら、焦点を欄へ戻す(戻さないと、どの欄にも字が入らない)
+            focusSearch(false);
+        }
         this.right = right;
         this.seenCursor = -1;
         this.shown = EmojiClient.table();
@@ -128,9 +133,15 @@ public final class EmojiPicker {
         if (search.isFocused() == on) {
             return;
         }
+        if (on) {
+            // 焦点が在る欄にはカーソルが出る。結び付けた欄からは外す(チャットの欄は、外せないようにしてある)
+            box.setCanLoseFocus(true);
+            box.setFocused(false);
+        }
         search.setFocused(on);
         if (!on) {
             box.setFocused(true);
+            box.setCanLoseFocus(!(Minecraft.getInstance().gui.screen() instanceof ChatScreen));
         }
     }
 
