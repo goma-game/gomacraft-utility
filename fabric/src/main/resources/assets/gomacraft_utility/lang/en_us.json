@@ -21,6 +21,8 @@
   "gomacraft_utility.settings.screenshot_share.chooser_modifier.alt": "Alt",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
   "gomacraft_utility.feature.screenshot_share.tooltip": "Adds a button to post screenshots to Discord in the chat. Posted images reach Discord through the server, or through a relay service (Cloudflare) chosen by the server.",
+  "gomacraft_utility.feature.screenshot_clipboard": "Copy screenshots to clipboard",
+  "gomacraft_utility.feature.screenshot_clipboard.tooltip": "Also copies each screenshot to the clipboard (Windows only).",
   "gomacraft_utility.screenshot.button": "[Post to Discord]",
   "gomacraft_utility.screenshot.button.hover": "Post this screenshot to Discord under your name. Hold %s to add a comment or choose the channel.",
   "gomacraft_utility.screenshot.confirm.title": "Post this screenshot to Discord",

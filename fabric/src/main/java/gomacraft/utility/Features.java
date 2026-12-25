@@ -45,6 +45,8 @@ public final class Features {
         List<Feature> features = new ArrayList<>();
         // スクショの Discord への投稿(forge 版の段 4)
         features.addAll(ScreenshotFeatures.all());
+        // 撮ったスクショをクリップボードにも入れる(#219。fabric 版だけ)
+        features.add(new gomacraft.utility.features.screenshot_clipboard.ScreenshotClipboard());
         // チャットの Discord の画像の表示と、URL のリンク(forge 版の #47)
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
         // 座標の共有に、写しやすい値と Web の地図のリンクを足す(#183)
