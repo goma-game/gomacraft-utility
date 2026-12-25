@@ -101,7 +101,7 @@ class InboxStateTest {
         // 書いている間も数える
         assertEquals(Result.BUSY, state.accept(C, 1, data.length, 0, 0, piece(data, 0), 10, false).result());
         state.written();
-        // A は始めてから 30 秒は次を始められない
+        // A は、間隔が空くまで次を始められない
         assertEquals(Result.COOLDOWN, state.accept(A, 3, data.length, 0, 0, piece(data, 0), 20, false).result());
         assertNull(state.accept(A, 3, data.length, 0, 0, piece(data, 0),
                 ScreenshotRules.COOLDOWN_MILLIS + 1, false).result());
