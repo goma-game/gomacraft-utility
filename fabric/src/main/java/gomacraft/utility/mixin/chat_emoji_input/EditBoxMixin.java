@@ -7,6 +7,7 @@ import gomacraft.utility.Features;
 import gomacraft.utility.emoji.EmojiFeatures;
 import gomacraft.utility.emoji.EmojiLine;
 import gomacraft.utility.emoji.client.EmojiInput;
+import gomacraft.utility.emoji.client.ImblockerCaret;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.FormattedCharSequence;
@@ -47,9 +48,18 @@ public abstract class EditBoxMixin implements EmojiInput.Box {
     @Shadow
     public abstract int getInnerWidth();
 
+    @Shadow
+    private void scrollTo(int position) {
+        throw new AssertionError();
+    }
+
     @Override
     public void gomacraftUtility$showEmojis() {
         gomacraftUtility$input = new EmojiInput(font);
+        // もう文が入っていれば(書きかけの続き)、出し始めは文字のままの幅で決まっている。絵での幅で決め直す
+        displayPos = 0;
+        scrollTo(cursorPos);
+        ImblockerCaret.measureAgain();
     }
 
     @Override

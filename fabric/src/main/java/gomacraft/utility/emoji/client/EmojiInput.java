@@ -74,8 +74,8 @@ public final class EmojiInput {
                     return sink.accept(index, style, codePoint);
                 }
                 next[1] = e.end();
-                return sink.accept(index, style.withFont(new EmojiGlyphs.EmojiFont(e.emoji().id(), e.emoji().animated())),
-                        EmojiGlyphs.CHARACTER.codePointAt(0));
+                EmojiGlyphs.EmojiFont font = new EmojiGlyphs.EmojiFont(e.emoji().id(), e.emoji().animated(), false);
+                return sink.accept(index, style.withFont(font), EmojiGlyphs.CHARACTER.codePointAt(0));
             });
         };
     }
