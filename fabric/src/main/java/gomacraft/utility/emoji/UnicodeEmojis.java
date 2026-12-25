@@ -11,12 +11,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.ref.SoftReference;
 import java.nio.charset.StandardCharsets;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import javax.imageio.ImageIO;
 
@@ -55,9 +53,8 @@ public final class UnicodeEmojis {
     private final List<Emoji> named = new ArrayList<>();
     private final Map<String, Emoji> byName = new HashMap<>();
     private final Map<String, Emoji> byText = new HashMap<>();
-    /** {@code id} → 日本語の名前と言い換え(1 つ目が名前)。読み方は {@link #plain} で揃えたもの。 */
-    private final Map<String, List<String>> japanese = new LinkedHashMap<>();
-    private final Map<String, String> japaneseName = new HashMap<>();
+    /** {@code id} → 日本語の名前と言い換え。 */
+    private final Map<String, JapaneseEmojiWords> japanese = new HashMap<>();
     /** 並びの始めの字 → いちばん長い並びの長さ({@code String} の長さ)。 */
     private final Map<Integer, Integer> longest = new HashMap<>();
 
@@ -75,25 +72,8 @@ public final class UnicodeEmojis {
                 out.addSheet(element.getAsJsonObject());
             }
         }
-        try (InputStream in = open("ja.json");
-                InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-            for (JsonElement element : JsonParser.parseReader(reader).getAsJsonArray()) {
-                List<String> row = element.getAsJsonArray().asList().stream().map(JsonElement::getAsString).toList();
-                String id = out.byText.get(row.getFirst()).id();
-                out.japaneseName.put(id, row.get(1));
-                out.japanese.put(id, row.stream().skip(1).map(UnicodeEmojis::plain).toList());
-            }
-        }
+        JapaneseEmojiWords.load(open("ja.json")).forEach((text, words) -> out.japanese.put(out.byText.get(text).id(), words));
         return out;
-    }
-
-    /** 全角と半角・大文字と小文字・ひらがなとカタカナを揃える。 */
-    private static String plain(String text) {
-        StringBuilder out = new StringBuilder();
-        for (char c : Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).toCharArray()) {
-            out.append(c >= 'ぁ' && c <= 'ゖ' ? (char) (c + ('ァ' - 'ぁ')) : c);
-        }
-        return out.toString();
     }
 
     private void addSheet(JsonObject sheet) {
@@ -167,12 +147,12 @@ public final class UnicodeEmojis {
     public List<Emoji> searchWithJapanese(EmojiTable custom, String query) {
         Map<String, Emoji> out = new LinkedHashMap<>();
         searchWith(custom, query).forEach(emoji -> out.put(emoji.id(), emoji));
-        String wanted = plain(query);
-        for (int rank = 0; rank < NO_MATCH; rank++) {
+        String wanted = JapaneseEmojiWords.plain(query);
+        for (int rank = 0; rank < JapaneseEmojiWords.NO_MATCH; rank++) {
             for (Group group : groups) {
                 for (Emoji emoji : group.emojis()) {
-                    if (custom.get(emoji.name()) == null
-                            && rank(japanese.getOrDefault(emoji.id(), List.of()), wanted) == rank) {
+                    JapaneseEmojiWords words = japanese.get(emoji.id());
+                    if (words != null && words.rank(wanted) == rank && custom.get(emoji.name()) == null) {
                         out.putIfAbsent(emoji.id(), emoji);
                     }
                 }
@@ -181,26 +161,10 @@ public final class UnicodeEmojis {
         return List.copyOf(out.values());
     }
 
-    private static final int NO_MATCH = 4;
-
-    /** 0 = 名前({@code words} の 1 つ目)がぴったり、1 = 言い換えがぴったり、2 = 始まる、3 = 含む。 */
-    private static int rank(List<String> words, String wanted) {
-        if (!words.isEmpty() && words.getFirst().equals(wanted)) {
-            return 0;
-        }
-        int best = NO_MATCH;
-        for (String word : words) {
-            int at = word.indexOf(wanted);
-            if (at >= 0) {
-                best = Math.min(best, word.equals(wanted) ? 1 : at == 0 ? 2 : 3);
-            }
-        }
-        return best;
-    }
-
     /** 日本語の名前。無ければ空。 */
     public String japaneseName(Emoji emoji) {
-        return japaneseName.getOrDefault(emoji.id(), "");
+        JapaneseEmojiWords words = japanese.get(emoji.id());
+        return words == null ? "" : words.name();
     }
 
     /** 引ける名前の全部。 */

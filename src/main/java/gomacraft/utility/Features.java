@@ -123,6 +123,8 @@ public final class Features {
         features.addAll(gomacraft.utility.chatimage.ChatImageFeatures.all());
         // NeoForge でないサーバの渡す絵文字の一覧を、Emojiful の表へ入れる(#206)
         features.add(new gomacraft.utility.emoji.EmojifulServerList());
+        // Emojiful の一覧の検索で、ふつうの絵文字を日本語でも探せるようにする(#216)
+        features.add(new gomacraft.utility.emoji.EmojifulJapaneseSearch());
         // 座標の共有に、写しやすい値と Web の地図のリンクを足す(#183)
         features.addAll(gomacraft.utility.location.LocationFeatures.all());
         if (selftest) {
