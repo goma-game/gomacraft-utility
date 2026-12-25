@@ -89,7 +89,7 @@ public final class UploadTickets {
             return;
         }
         if (!config.enabled()) {
-            PacketDistributor.sendToPlayer(player, new UploadTicketPayload("", ""));
+            PacketDistributor.sendToPlayer(player, new UploadTicketPayload("", "", 0));
             return;
         }
         // 名前と誰かは接続から決める(クライアントの値は使わない)
@@ -103,6 +103,6 @@ public final class UploadTickets {
             // その人だけ、サーバを通す道のまま
             return;
         }
-        PacketDistributor.sendToPlayer(player, new UploadTicketPayload(config.url(), ticket));
+        PacketDistributor.sendToPlayer(player, new UploadTicketPayload(config.url(), ticket, config.maxBytes()));
     }
 }

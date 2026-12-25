@@ -5,6 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import gomacraft.utility.Features;
 import gomacraft.utility.screenshot.ScreenshotFeatures;
 import gomacraft.utility.screenshot.ChannelNames;
+import gomacraft.utility.screenshot.ImageFit;
 import gomacraft.utility.screenshot.ScreenshotRules;
 import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import gomacraft.utility.screenshot.ScreenshotRules.Target;
@@ -14,15 +15,12 @@ import gomacraft.utility.screenshot.ShareSettings;
 import gomacraft.utility.screenshot.direct.UploadLedger;
 import gomacraft.utility.screenshot.direct.UploadReply;
 import gomacraft.utility.screenshot.direct.UploadSender;
+import gomacraft.utility.screenshot.direct.UploadSpeed;
 import gomacraft.utility.screenshot.net.ScreenshotPayloads;
 import gomacraft.utility.screenshot.net.UploadTicketPayload;
 import gomacraft.utility.mixin.screenshot_share.ConnectionAccessor;
 import gomacraft.utility.settings.ClientSettings;
 import gomacraft.utility.settings.Settings;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Collections;
@@ -34,11 +32,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.ImageOutputStream;
+import java.util.function.LongPredicate;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -123,6 +117,8 @@ public final class ShareClient {
     private static Long droppedAt;
     /** 受け口へ直に送るための切符と、送りの番号(主スレッドだけが触る)。 */
     private static final UploadLedger LEDGER = new UploadLedger();
+    /** 受け口へ直に送る速さ(主スレッドだけが触る)。 */
+    private static final UploadSpeed SPEED = new UploadSpeed();
 
     /** 各自の手元の設定(普通に押したときの行き先・確かめの画面を出す修飾キー)。撮った thread からも読む。 */
     private static volatile ShareSettings settings = ShareSettings.defaults();
@@ -185,7 +181,7 @@ public final class ShareClient {
     /** サーバから切符を受けた(止めている間も覚える —— 動かし直した後に、次の渡し直しまで待たせない)。 */
     public static void onTicket(UploadTicketPayload payload) {
         if (!LEDGER.receive(Minecraft.getInstance().getConnection(), payload.url(), payload.ticket(),
-                Util.getMillis())) {
+                payload.maxBytes(), Util.getMillis())) {
             LOGGER.warn("gomacraft_utility: サーバの渡したスクショの切符の形が違うので、使わない");
         }
     }
@@ -441,8 +437,12 @@ public final class ShareClient {
         if (skipped[0]) {
             sayAutoSkipped();
         }
+        boolean direct = pass().isPresent();
+        long max = direct ? LEDGER.maxBytes(connection) : ScreenshotRules.MAX_BYTES;
+        // サーバを通す道は、ゲームの通信を遅らせないように自分で絞るので、速さは見ない
+        LongPredicate slow = direct ? SPEED.slow(connection) : bytes -> false;
         next.ifPresent(post -> CompletableFuture
-                .supplyAsync(() -> load(post.file()), Util.backgroundExecutor())
+                .supplyAsync(() -> ImageFit.fit(post.file(), max, slow), Util.backgroundExecutor())
                 .whenComplete((data, error) -> Minecraft.getInstance().execute(() -> Features.guard(
                         ScreenshotFeatures.SHARE,
                         () -> onLoaded(post, error == null && data != null ? data : Optional.empty())))));
@@ -474,9 +474,36 @@ public final class ShareClient {
         if (pass.isPresent()) {
             sendDirect(post.token(), post, pass.get(), data.get());
         } else {
-            warnIfCommentLost(post);
-            FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
+            sendRelayed(post, data.get());
         }
+    }
+
+    /** サーバを通す道で送る。直に送る上限のほうが大きいので、越えていれば作り直してから。 */
+    private static void sendRelayed(ShareFlow.Post post, byte[] image) {
+        if (image.length > ScreenshotRules.MAX_BYTES) {
+            shrink(post, ScreenshotRules.MAX_BYTES, smaller -> sendRelayed(post, smaller));
+            return;
+        }
+        warnIfCommentLost(post);
+        FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
+    }
+
+    /** {@code max} の内に作り直して、続ける。その間も自分の番のまま。 */
+    private static void shrink(ShareFlow.Post post, long max, Consumer<byte[]> then) {
+        CompletableFuture.supplyAsync(() -> ImageFit.fit(post.file(), max, bytes -> false),
+                Util.backgroundExecutor()).whenComplete((data, error) -> Minecraft.getInstance().execute(
+                        () -> Features.guard(ScreenshotFeatures.SHARE, () -> {
+                            if (!FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
+                                return;
+                            }
+                            if (error != null || data.isEmpty()) {
+                                FLOW.cancel();
+                                say("gomacraft_utility.screenshot.unreadable",
+                                        "Could not read the screenshot, or it is too large to send.");
+                                return;
+                            }
+                            then.accept(data.get());
+                        })));
     }
 
     /** この 1 枚はサーバを通す道で送るのに、サーバがコメントを受けられない。黙って落とさずに知らせる。 */
@@ -505,6 +532,7 @@ public final class ShareClient {
     /** 受け口へ直に送る。応答が来るまで、流れは「読み込みの途中」のまま(次の 1 枚を始めない)。 */
     private static void sendDirect(String token, ShareFlow.Post post, UploadLedger.Pass pass, byte[] image) {
         long started = Util.getMillis();
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
         UploadSender.send(pass, LEDGER.upload(token, started), post.target(), post.comment(), image, VERSION,
                         Util.ioPool())
                 // 帳簿に付けるのは、送っている間に機能を止めていても行う(もう Discord に出ている 1 枚を、動かし直した
@@ -512,6 +540,11 @@ public final class ShareClient {
                 .thenAccept(answer -> Minecraft.getInstance().execute(() -> Features.registry().guardLoaded(
                         ScreenshotFeatures.SHARE, () -> {
                             UploadReply reply = LEDGER.settle(token, answer, started, Util.getMillis());
+                            long took = Util.getMillis() - started;
+                            if (reply.kind() == UploadReply.Kind.POSTED || reply.kind() == UploadReply.Kind.PARTIAL
+                                    || took >= UploadSender.timeoutSeconds(image.length) * 1_000) {
+                                SPEED.sent(connection, image.length, took);
+                            }
                             if (reply.kind() == UploadReply.Kind.POSTED) {
                                 posted(token);
                             }
@@ -527,8 +560,16 @@ public final class ShareClient {
         LOGGER.info("gomacraft_utility: screenshot upload {} {}", reply.kind(), reply.reason());
         boolean alive = FLOW.alive(Minecraft.getInstance().getConnection(), post);
         if (alive && reply.kind() == UploadReply.Kind.RELAY && serverAccepts()) {
-            warnIfCommentLost(post);
-            FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
+            sendRelayed(post, image);
+            return;
+        }
+        if (alive && reply.kind() == UploadReply.Kind.STOP && reply.reason().equals("too_large")
+                && image.length > UploadLedger.REFUSED_MAX_BYTES) {
+            // 受け口の上限の内なのに、Discord が大きさで断った(流れてはいない): 小さくして 1 回だけ送り直す
+            // (次も断られたら、この条件に当たらないので止まる)
+            ClientPacketListener connection = Minecraft.getInstance().getConnection();
+            LEDGER.refusedLarge(connection);
+            shrink(post, LEDGER.maxBytes(connection), smaller -> retry(post, smaller, reply));
             return;
         }
         if (alive && reply.kind() == UploadReply.Kind.RELAY && post.mayRetry()) {
@@ -587,52 +628,6 @@ public final class ShareClient {
             default -> say("gomacraft_utility.screenshot.direct.failed",
                     "Could not post the screenshot. Try again shortly.");
         }
-    }
-
-    /**
-     * 送る中身。PNG のまま上限を超えるときだけ JPEG に作り直す。それでも超える・読めないなら空。
-     *
-     * <p>⚠ 上限の内の PNG は作り直さない: 4K の PNG(7.8 MB)を JPEG(0.92)にしても 2.3 MB にしかならず、
-     * 作り直しに 3〜4 秒かかる(実測)。⚠ PNG のまま送るほうが速いのは、送りが約 1.5 MB/s 以上出る回線のとき
-     * (LAN・速い上り)。遅い上りでは JPEG のほうが早く着くが、速さを測らずに選ぶ形は持たない(上限の内は PNG)。
-     */
-    static Optional<byte[]> load(Path file) {
-        try {
-            byte[] png = Files.readAllBytes(file);
-            if (png.length <= ScreenshotRules.MAX_BYTES && ScreenshotRules.check(png).isEmpty()) {
-                return Optional.of(png);
-            }
-            BufferedImage source = ImageIO.read(file.toFile());
-            if (source == null) {
-                return Optional.empty();
-            }
-            BufferedImage rgb = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_RGB);
-            rgb.createGraphics().drawImage(source, 0, 0, null);
-            for (float quality : new float[] {0.9f, 0.75f, 0.6f}) {
-                byte[] jpeg = jpeg(rgb, quality);
-                if (ScreenshotRules.check(jpeg).isEmpty()) {
-                    return Optional.of(jpeg);
-                }
-            }
-            return Optional.empty();
-        } catch (IOException e) {
-            return Optional.empty();
-        }
-    }
-
-    private static byte[] jpeg(BufferedImage image, float quality) throws IOException {
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (ImageOutputStream stream = ImageIO.createImageOutputStream(out)) {
-            writer.setOutput(stream);
-            ImageWriteParam param = writer.getDefaultWriteParam();
-            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            param.setCompressionQuality(quality);
-            writer.write(null, new IIOImage(image, null, null), param);
-        } finally {
-            writer.dispose();
-        }
-        return out.toByteArray();
     }
 
     private static void tick() {

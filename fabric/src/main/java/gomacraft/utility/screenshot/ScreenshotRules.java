@@ -131,6 +131,11 @@ public final class ScreenshotRules {
         return ((d[at] & 0xff) << 24) | ((d[at + 1] & 0xff) << 16) | ((d[at + 2] & 0xff) << 8) | (d[at + 3] & 0xff);
     }
 
+    /** 幅と高さが、送れる範囲か(JPEG に作り直しても変わらない)。 */
+    public static boolean acceptable(Size size) {
+        return size.width() > 0 && size.height() > 0 && size.width() <= MAX_SIDE && size.height() <= MAX_SIDE;
+    }
+
     /** 受けてよい画像か。だめなら理由。 */
     public static Optional<Result> check(byte[] data) {
         if (data.length == 0 || data.length > MAX_BYTES) {
@@ -140,8 +145,7 @@ public final class ScreenshotRules {
         if (size.isEmpty()) {
             return Optional.of(Result.BAD_IMAGE);
         }
-        Size s = size.get();
-        if (s.width() <= 0 || s.height() <= 0 || s.width() > MAX_SIDE || s.height() > MAX_SIDE) {
+        if (!acceptable(size.get())) {
             return Optional.of(Result.BAD_IMAGE);
         }
         return Optional.empty();

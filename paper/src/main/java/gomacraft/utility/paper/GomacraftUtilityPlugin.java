@@ -207,6 +207,6 @@ public final class GomacraftUtilityPlugin extends JavaPlugin implements Listener
                 return;
             }
         }
-        player.sendPluginMessage(this, Payloads.TICKET_CHANNEL, Payloads.ticket(upload.url(), ticket));
+        player.sendPluginMessage(this, Payloads.TICKET_CHANNEL, Payloads.ticket(upload.url(), ticket, upload.maxBytes()));
     }
 }

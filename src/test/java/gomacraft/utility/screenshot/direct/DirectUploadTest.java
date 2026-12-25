@@ -98,14 +98,14 @@ class DirectUploadTest {
         UploadLedger ledger = new UploadLedger();
         Object here = new Object();
         String ticket = "a." + "b".repeat(43);
-        assertTrue(ledger.receive(here, URL, ticket, 1_000));
+        assertTrue(ledger.receive(here, URL, ticket, 1 << 20, 1_000));
         assertTrue(ledger.pass(here, 1_000 + UploadLedger.USABLE_MILLIS - 1).isPresent());
         assertTrue(ledger.pass(here, 1_000 + UploadLedger.USABLE_MILLIS).isEmpty());
         assertTrue(ledger.pass(new Object(), 1_000).isEmpty(), "別のサーバの切符は使わない");
-        assertTrue(ledger.receive(here, "", "", 2_000), "取りやめ");
+        assertTrue(ledger.receive(here, "", "", 0, 2_000), "取りやめ");
         assertTrue(ledger.pass(here, 2_000).isEmpty());
-        assertFalse(ledger.receive(here, "http://shots.example.com/v1", ticket, 2_000), "https だけ");
-        assertFalse(ledger.receive(here, URL, "a.b\r\nX-Other: 1", 2_000), "ヘッダを壊す字は通さない");
+        assertFalse(ledger.receive(here, "http://shots.example.com/v1", ticket, 1 << 20, 2_000), "https だけ");
+        assertFalse(ledger.receive(here, URL, "a.b\r\nX-Other: 1", 1 << 20, 2_000), "ヘッダを壊す字は通さない");
         assertTrue(ledger.pass(here, 2_000).isEmpty());
     }
 
