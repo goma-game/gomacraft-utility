@@ -7,10 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.function.Function;
 
 /**
- * 投稿の流れ(順番の待ち → 読み込み → 送信 → 返事の待ち)。1 枚ずつ順に進める。クライアントの主スレッドだけが触る。Minecraft に依らないので
- * JUnit で確かめる。
+ * 投稿の流れ(順番の待ち → 読み込み → 送信 → 返事の待ち)。1 枚ずつ順に進める。クライアントの主スレッドだけが触る。
+ * Minecraft に依らないので JUnit で確かめる。
  *
  * <p>⚠ 投稿は、押したときの接続に結び付ける。どの口も今の接続を受け取り、始めたときの接続と違えば(抜けた・別のサーバへ
  * 入り直した・プロキシの中で移った)、待っている分も、途中のものも、返事の待ちも全部捨てる。押したときとは別のサーバへ画像を送らず、
@@ -27,18 +28,20 @@ public final class ShareFlow {
     public static final class Post {
         private final String token;
         private final Path file;
-        private final Target target;
-        private final String comment;
+        private Target target;
+        private String comment;
+        private boolean auto;
         private int upload;
         private byte[] data;
         private int next;
         private boolean retried;
 
-        private Post(String token, Path file, Target target, String comment) {
+        private Post(String token, Path file, Target target, String comment, boolean auto) {
             this.token = token;
             this.file = file;
             this.target = target;
             this.comment = comment;
+            this.auto = auto;
         }
 
         public String token() {
@@ -51,6 +54,11 @@ public final class ShareFlow {
 
         public Target target() {
             return target;
+        }
+
+        /** 撮ったものを自動で並べたか(手で押した分は偽)。 */
+        public boolean auto() {
+            return auto;
         }
 
         /** 付けるコメント(無ければ空)。 */
@@ -85,8 +93,8 @@ public final class ShareFlow {
     private final Queue<Post> waiting = new ArrayDeque<>();
     /** 読んでいるか送っている 1 枚。 */
     private Post current;
-    /** 送り終えて返事を待っている送り → 札。 */
-    private final Map<Integer, String> awaiting = new LinkedHashMap<>();
+    /** 送り終えて返事を待っている送り → 1 枚。 */
+    private final Map<Integer, Post> awaiting = new LinkedHashMap<>();
     /** 最後に送り終えた送り(その返事が来るまで、次を始めない)。次を始めたら null。 */
     private Integer awaited;
     /** 前の {@link #next} で、1 枚が流れていたか。 */
@@ -95,13 +103,23 @@ public final class ShareFlow {
     private long sentAt;
     /** 前の 1 枚が終わった時刻。まだ無ければ null。 */
     private Long endedAt;
+    /** 接続が替わって、自動で並べた待ちの分を捨てたか。 */
+    private boolean droppedAuto;
 
     /** 今の接続に合わせる。前と違う接続(無いときは null)なら、途中のものを捨てる。 */
     private void sync(Object now) {
         if (connection != now) {
+            droppedAuto |= waiting.stream().anyMatch(Post::auto);
             reset();
             connection = now;
         }
+    }
+
+    /** 接続が替わって、自動で並べた待ちの分を捨てていれば真(1 回だけ)。 */
+    public boolean takeDroppedAuto() {
+        boolean dropped = droppedAuto;
+        droppedAuto = false;
+        return dropped;
     }
 
     /** 途中のものを全部捨てる(機能を止めた・動かし直したとき)。 */
@@ -115,26 +133,37 @@ public final class ShareFlow {
     }
 
     /**
-     * 1 枚を、順番の最後に並べる。始めるのは {@link #next}。
+     * 1 枚を、順番の最後に並べる。始めるのは {@link #next}。同じ札がまだ待っていれば、順番はそのままで中身を替える
+     * (確かめの画面で直して、出し直した)。
      *
-     * @return 並べたか。待っている数が上限に達しているか、同じ札がもう流れの中に在れば偽
+     * @return 並べたか。待っている数が上限に達しているか、同じ札をもう始めていれば偽
      */
-    public boolean add(Object now, String token, Path file, Target target, String comment) {
+    public boolean add(Object now, String token, Path file, Target target, String comment, boolean auto) {
         sync(now);
-        boolean known = current != null && current.token.equals(token) || awaiting.containsValue(token)
-                || waiting.stream().anyMatch(post -> post.token.equals(token));
-        if (known || waiting.size() >= MAX_WAITING) {
+        for (Post post : waiting) {
+            if (post.token.equals(token)) {
+                post.target = target;
+                post.comment = comment;
+                post.auto = auto;
+                return true;
+            }
+        }
+        boolean started = current != null && current.token.equals(token)
+                || awaiting.values().stream().anyMatch(post -> post.token.equals(token));
+        if (started || waiting.size() >= MAX_WAITING) {
             return false;
         }
-        waiting.add(new Post(token, file, target, comment));
+        waiting.add(new Post(token, file, target, comment, auto));
         return true;
     }
 
     /**
      * 待っている 1 枚を始める番なら、始めて返す(tick ごとに呼ぶ)。前の 1 枚の結果が出て、決まりの間隔が空いてから始める
      * (サーバと受け口に、間隔で断られない)。
+     *
+     * @param check 始める直前の見直し(並べた後に変わったことを見る)。送ってよい行き先を返す。空なら捨てて次へ進む
      */
-    public Optional<Post> next(Object now, long millis) {
+    public Optional<Post> next(Object now, long millis, Function<Post, Optional<Target>> check) {
         sync(now);
         if (current != null) {
             sentAt = millis;
@@ -152,11 +181,22 @@ public final class ShareFlow {
         if (waiting.isEmpty() || endedAt != null && millis - endedAt < ScreenshotRules.COOLDOWN_MILLIS) {
             return Optional.empty();
         }
-        busy = true;
-        sentAt = millis;
-        awaited = null;
-        current = waiting.remove();
-        return Optional.of(current);
+        while (!waiting.isEmpty()) {
+            Post post = waiting.remove();
+            Optional<Target> target = check.apply(post);
+            if (target.isEmpty()) {
+                continue;
+            }
+            post.target = target.get();
+            busy = true;
+            sentAt = millis;
+            awaited = null;
+            // 返事の来なかった 1 枚は、札だけ覚えておけばよい
+            awaiting.values().forEach(lost -> lost.data = null);
+            current = post;
+            return Optional.of(post);
+        }
+        return Optional.empty();
     }
 
     /** 読み込みが終わった 1 枚が、まだ生きているか(接続が替わった・止めた後なら偽。何も出さずに捨てる)。 */
@@ -169,6 +209,7 @@ public final class ShareFlow {
     public void loaded(Post post, int upload, byte[] data) {
         post.upload = upload;
         post.data = data;
+        post.next = 0;
     }
 
     /** 途中の 1 枚をやめる(札は残るので、押し直せる)。 */
@@ -186,23 +227,37 @@ public final class ShareFlow {
     public void sent(Post post, int next, int count) {
         post.next = next;
         if (next >= count) {
-            awaiting.put(post.upload, post.token);
+            awaiting.put(post.upload, post);
             awaited = post.upload;
             current = null;
         }
     }
 
     /**
-     * サーバの返事を受ける。今の接続で始めた送りに当たれば、その札を返して流れから外す。当たらなければ空(前の接続の
+     * サーバの返事を受ける。今の接続で始めた送りに当たれば、その 1 枚を返して流れから外す。当たらなければ空(前の接続の
      * 送りの返事など。呼び手は何も出さない)。
      */
-    public Optional<String> outcome(Object now, int upload) {
+    public Optional<Post> outcome(Object now, int upload) {
         Optional<Post> post = sending(now);
         if (post.isPresent() && post.get().upload == upload) {
             // 送り終える前に来る返事は、途中で断られたもの
             current = null;
-            return Optional.of(post.get().token);
+            return post;
         }
         return Optional.ofNullable(awaiting.remove(upload));
+    }
+
+    /**
+     * 断られた 1 枚を、送り直すまで自分の番のままにする(もう一度 {@link #loaded} を呼ぶと送り始める)。
+     *
+     * @return もう次の 1 枚が始まっていれば偽
+     */
+    public boolean hold(Post post) {
+        if (current != null) {
+            return false;
+        }
+        post.data = null;
+        current = post;
+        return true;
     }
 }

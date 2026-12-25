@@ -90,6 +90,8 @@ public final class ShareClient {
     private static final int MAX_CHUNKS_PER_TICK = 8;
     /** 断られた 1 枚を送り直すまでの間(秒)。 */
     private static final int RETRY_SECONDS = 3;
+    /** サーバを移って捨てたことを、移った先で知らせる長さ(ミリ秒)。 */
+    private static final long DROPPED_MILLIS = 30_000;
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Logger LOGGER = LoggerFactory.getLogger(gomacraft.utility.GomacraftUtility.MOD_ID);
@@ -117,6 +119,8 @@ public final class ShareClient {
 
     /** 途中の 1 枚と返事の待ち(主スレッドだけが触る)。押したときの接続に結び付く。 */
     private static final ShareFlow FLOW = new ShareFlow();
+    /** サーバを移って、自動で並べた分を捨てた時刻(知らせたら null。主スレッドだけが触る)。 */
+    private static Long droppedAt;
     /** 受け口へ直に送るための切符と、送りの番号(主スレッドだけが触る)。 */
     private static final UploadLedger LEDGER = new UploadLedger();
 
@@ -217,24 +221,32 @@ public final class ShareClient {
     public static Consumer<Component> wrap(Consumer<Component> delegate) {
         // すぐに投稿するときに結び付ける、撮ったときの接続(書き終わるまでに替わることがある)
         ClientPacketListener taken = Minecraft.getInstance().getConnection();
-        return message -> delegate.accept(
-                Features.guard(ScreenshotFeatures.SHARE, () -> decorate(message, taken), message));
+        return message -> {
+            Decorated shown = Features.guard(ScreenshotFeatures.SHARE, () -> decorate(message),
+                    new Decorated(message, null));
+            delegate.accept(shown.message());
+            // 「保存しました」の後に始める(先に始めると、「自動投稿しています」が先に出る)
+            if (shown.token() != null && autoPost) {
+                Minecraft.getInstance().execute(() -> Features.guard(ScreenshotFeatures.SHARE,
+                        () -> postTaken(shown.token(), taken)));
+            }
+        };
     }
 
-    private static Component decorate(Component message, ClientPacketListener taken) {
+    /** @param token 「投稿」を足した 1 枚の札(足していなければ null) */
+    private record Decorated(Component message, String token) {
+    }
+
+    private static Decorated decorate(Component message) {
         Optional<Path> file = savedFile(message);
         if (file.isEmpty() || !accepting) {
-            return message;
+            return new Decorated(message, null);
         }
         String token = HexFormat.of().toHexDigits(RANDOM.nextInt());
         synchronized (TOKENS) {
             TOKENS.put(token, file.get());
         }
-        if (autoPost) {
-            Minecraft.getInstance().execute(() -> Features.guard(ScreenshotFeatures.SHARE,
-                    () -> postTaken(token, taken)));
-        }
-        return message.copy().append(" ").append(button(token));
+        return new Decorated(message.copy().append(" ").append(button(token)), token);
     }
 
     /** バニラの「スクリーンショットを … として保存しました」の、名前の部品が開くファイル。ほかの知らせは空。 */
@@ -396,7 +408,7 @@ public final class ShareClient {
             say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
             return;
         }
-        if (!FLOW.add(clicked, token, found.get(), remaining.get(), comment)) {
+        if (!FLOW.add(clicked, token, found.get(), remaining.get(), comment, auto)) {
             if (auto) {
                 sayAutoSkipped();
             } else {
@@ -415,9 +427,21 @@ public final class ShareClient {
         startNext(clicked);
     }
 
-    /** 順番が来ていれば、待っている次の 1 枚を始める。 */
+    /** 順番が来ていれば、待っている次の 1 枚を始める。並べた後に変わったことは、始める直前に見直す。 */
     private static void startNext(ClientPacketListener connection) {
-        FLOW.next(connection, Util.getMillis()).ifPresent(post -> CompletableFuture
+        boolean[] skipped = new boolean[1];
+        Optional<ShareFlow.Post> next = FLOW.next(connection, Util.getMillis(), post -> {
+            if (post.auto() && !autoPost) {
+                // 待っている間に、自動投稿を切った
+                skipped[0] = true;
+                return Optional.empty();
+            }
+            return POSTED.contains(post.token()) ? Optional.empty() : LEDGER.remaining(post.token(), post.target());
+        });
+        if (skipped[0]) {
+            sayAutoSkipped();
+        }
+        next.ifPresent(post -> CompletableFuture
                 .supplyAsync(() -> load(post.file()), Util.backgroundExecutor())
                 .whenComplete((data, error) -> Minecraft.getInstance().execute(() -> Features.guard(
                         ScreenshotFeatures.SHARE,
@@ -509,8 +533,7 @@ public final class ShareClient {
         }
         if (alive && reply.kind() == UploadReply.Kind.RELAY && post.mayRetry()) {
             // サーバを通す道が無い所: Discord へ流れていないと言い切れる断りだけ、少し待って 1 回送り直す
-            CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS).execute(() -> Minecraft.getInstance()
-                    .execute(() -> Features.guard(ScreenshotFeatures.SHARE, () -> retry(post, image, reply))));
+            later(() -> retry(post, image, reply));
             return;
         }
         if (alive) {
@@ -529,6 +552,12 @@ public final class ShareClient {
             case RELAY -> say("gomacraft_utility.screenshot.direct.failed",
                     "Could not post the screenshot. Try again shortly.");
         }
+    }
+
+    /** 送り直すまで待ってから、主スレッドで走らせる。 */
+    private static void later(Runnable body) {
+        CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS).execute(() -> Minecraft.getInstance()
+                .execute(() -> Features.guard(ScreenshotFeatures.SHARE, body)));
     }
 
     private static void retry(ShareFlow.Post post, byte[] image, UploadReply refused) {
@@ -611,6 +640,16 @@ public final class ShareClient {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         // 接続が替わっていたら、待っている分・途中の 1 枚・返事の待ちは、ここで捨てられる
         startNext(connection);
+        if (FLOW.takeDroppedAuto()) {
+            droppedAt = Util.getMillis();
+        }
+        if (droppedAt != null && connection != null) {
+            // サーバを移って捨てた分は、移った先で 1 回だけ知らせる(ゲームを抜けて、後で入り直したときには出さない)
+            if (Util.getMillis() - droppedAt < DROPPED_MILLIS) {
+                sayAutoSkipped();
+            }
+            droppedAt = null;
+        }
         ShareFlow.Post current = FLOW.sending(connection).orElse(null);
         if (current == null) {
             return;
@@ -645,13 +684,30 @@ public final class ShareClient {
 
     /** サーバの返事。今の接続で始めた送りの返事でなければ、何も出さない。 */
     public static void onOutcome(ScreenshotPayloads.Outcome outcome) {
-        Optional<String> token = FLOW.outcome(Minecraft.getInstance().getConnection(), outcome.upload());
-        if (token.isEmpty()) {
+        Optional<ShareFlow.Post> found = FLOW.outcome(Minecraft.getInstance().getConnection(), outcome.upload());
+        if (found.isEmpty()) {
             return;
         }
+        ShareFlow.Post post = found.get();
         Result result = Result.of(outcome.result());
         if (result == Result.ACCEPTED) {
-            posted(token.get());
+            posted(post.token());
+        }
+        byte[] image = post.data();
+        if (result == Result.BUSY && image != null && post.mayRetry() && FLOW.hold(post)) {
+            // ほかの人の送りの最中: 受け取られていないと言い切れるので、少し待って 1 回送り直す
+            later(() -> {
+                if (!FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
+                    return;
+                }
+                if (serverAccepts()) {
+                    FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
+                } else {
+                    FLOW.cancel();
+                    say(result.key(), fallback(result));
+                }
+            });
+            return;
         }
         say(result.key(), fallback(result));
     }
