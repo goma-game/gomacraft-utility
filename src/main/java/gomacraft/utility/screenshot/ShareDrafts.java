@@ -47,8 +47,9 @@ public final class ShareDrafts {
         return draft == null || draft.target() == null ? usual : draft.target();
     }
 
-    /** 見せずに {@code usual} へ投稿すると、書きかけと違うものになるか。 */
+    /** 見せずに {@code usual} へ投稿すると、書きかけと違うものになるか(どちらの投稿先も外していたときを含む)。 */
     public boolean differs(String token, Target usual) {
-        return !comment(token).isEmpty() || target(token, usual) != usual;
+        Draft draft = drafts.get(token);
+        return draft != null && (!draft.comment().isEmpty() || draft.target() != usual);
     }
 }
