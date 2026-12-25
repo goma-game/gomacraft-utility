@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import net.minecraft.network.chat.Component;
@@ -27,8 +27,12 @@ import org.slf4j.LoggerFactory;
 public final class ScreenshotToClipboard {
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
 
+    /** 撮った順の番号。⚠ 書き終わる順は撮った順と限らない(軽い絵が先に終わる)ので、どれが新しいかはこれで決める。 */
+    private static final AtomicLong TAKEN = new AtomicLong();
+    /** 受けた中で、いちばん新しい番号。 */
+    private static long newest;
     /** 次に入れる 1 枚。続けて撮ったら、新しいほうに替わる。 */
-    private static final AtomicReference<Path> NEXT = new AtomicReference<>();
+    private static volatile Path next;
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("gomacraft_utility screenshot clipboard").daemon().factory());
 
@@ -49,20 +53,35 @@ public final class ScreenshotToClipboard {
         if (clipboard == null) {
             return delegate;
         }
+        long order = TAKEN.incrementAndGet();
         return message -> {
             delegate.accept(message);
-            Features.guard(ScreenshotClipboard.ID, () -> ShareClient.savedFile(message).ifPresent(file -> {
-                if (NEXT.getAndSet(file) == null) {
-                    WORKER.execute(ScreenshotToClipboard::next);
-                }
-            }));
+            Features.guard(ScreenshotClipboard.ID, () -> ShareClient.savedFile(message)
+                    .ifPresent(file -> offer(order, file)));
         };
     }
 
-    private static void next() {
-        // ⚠ 先に取り出す(機能を切られて何もしなかったときも、次の 1 枚を受けられるように)
-        Path file = NEXT.getAndSet(null);
-        Features.guard(ScreenshotClipboard.ID, () -> copy(file));
+    /** 書き終わった 1 枚を受ける(書いたスレッドから呼ばれる)。もっと新しい物を受けた後なら捨てる。 */
+    private static synchronized void offer(long order, Path file) {
+        if (order < newest) {
+            return;
+        }
+        newest = order;
+        boolean waiting = next != null;
+        next = file;
+        if (!waiting) {
+            WORKER.execute(() -> {
+                // ⚠ 先に取り出す(機能を切られて何もしなかったときも、次の 1 枚を受けられるように)
+                Path taken = take();
+                Features.guard(ScreenshotClipboard.ID, () -> copy(taken));
+            });
+        }
+    }
+
+    private static synchronized Path take() {
+        Path file = next;
+        next = null;
+        return file;
     }
 
     private static void copy(Path file) {
@@ -72,7 +91,7 @@ public final class ScreenshotToClipboard {
             if (image == null) {
                 throw new IOException("not an image");
             }
-            WindowsClipboard.Result result = clipboard.put(Dib.of(image), png, () -> NEXT.get() != null);
+            WindowsClipboard.Result result = clipboard.put(Dib.of(image), png, () -> next != null);
             if (result != WindowsClipboard.Result.DONE && result != WindowsClipboard.Result.SKIPPED) {
                 LOGGER.warn("gomacraft_utility: スクリーンショットをクリップボードに入れられなかった({}): {}", result,
                         file.getFileName());
