@@ -41,7 +41,12 @@ public final class UploadLedger {
     private Pass pass;
     /** サーバから受けた、受け口の 1 枚の上限(バイト)。 */
     private int maxBytes = UploadConfig.DEFAULT_MAX_BYTES;
-    /** 大きさで断られた接続(その間は、上限を {@link UploadConfig#DEFAULT_MAX_BYTES} とみなす)。 */
+    /**
+     * 大きさで断られた後に使う上限(バイト)。サーバの知らせた上限のほうが、Discord の本当の上限より大きかったとみて、Discord の
+     * 昔からの上限(10 MB)の下に置く。
+     */
+    public static final int REFUSED_MAX_BYTES = 9 * 1024 * 1024 + 512 * 1024;
+    /** 大きさで断られた接続(その間は、上限を {@link #REFUSED_MAX_BYTES} までにする)。 */
     private Object refusedLarge;
     private long receivedAt;
     /**
@@ -91,7 +96,8 @@ public final class UploadLedger {
 
     /** 今の接続から、直に送ってよい 1 枚の大きさ(バイト)。 */
     public int maxBytes(Object now) {
-        return connection == now && refusedLarge != now ? maxBytes : UploadConfig.DEFAULT_MAX_BYTES;
+        int max = connection == now ? maxBytes : UploadConfig.DEFAULT_MAX_BYTES;
+        return refusedLarge == now ? Math.min(max, REFUSED_MAX_BYTES) : max;
     }
 
     /** 上限の内のはずの 1 枚を、大きさで断られた。この接続の間は、次から先に小さくする(毎回断られないように)。 */

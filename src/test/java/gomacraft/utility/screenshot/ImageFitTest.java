@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class ImageFitTest {
-    /** 上限の内ならそのまま → 色を変えない圧縮し直し → JPEG の順。遅い回線では、上限の内でも JPEG。 */
+    /** 上限の内ならそのまま → 色を変えない圧縮し直し → JPEG の順。遅い回線では、待たせすぎない物が作れるまで同じ順。 */
     @Test
     void thePictureIsKeptAsLongAsItFits(@TempDir Path folder) throws Exception {
         BufferedImage image = new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB);
@@ -58,8 +58,30 @@ class ImageFitTest {
         byte[] jpeg = ImageFit.fit(file, packed.length - 1, size -> false).orElseThrow();
         assertEquals(Optional.of(Format.JPEG), ScreenshotRules.sniff(jpeg));
         assertTrue(jpeg.length < packed.length);
-        assertEquals(Optional.of(Format.JPEG),
-                ScreenshotRules.sniff(ImageFit.fit(file, png.length, size -> size == png.length).orElseThrow()));
         assertTrue(ImageFit.fit(file, 100, size -> false).isEmpty());
+
+        assertArrayEquals(packed, ImageFit.fit(file, png.length, size -> size >= png.length).orElseThrow());
+        byte[] lower = ImageFit.fit(file, png.length, size -> size >= jpeg.length).orElseThrow();
+        assertTrue(lower.length < jpeg.length, "品質を下げてでも、待たせすぎない大きさにする");
+        // どうやっても待たせすぎるなら、いちばん小さい物
+        assertTrue(ImageFit.fit(file, png.length, size -> true).orElseThrow().length <= lower.length);
+
+        // 透けた点の在る絵は、圧縮し直さない(色が変わる)
+        BufferedImage clear = new BufferedImage(400, 300, BufferedImage.TYPE_INT_ARGB);
+        clear.createGraphics().drawImage(image, 0, 0, null);
+        Path seeThrough = folder.resolve("b.png");
+        ImageIO.write(clear, "png", seeThrough.toFile());
+        long less = Files.size(seeThrough) - 1;
+        assertEquals(Optional.of(Format.PNG), ScreenshotRules.sniff(ImageFit.fit(seeThrough, less, size -> false).orElse(jpeg)),
+                "透明度の欄が在るだけなら、圧縮し直す");
+        clear.setRGB(5, 5, 0x40FF0000);
+        ImageIO.write(clear, "png", seeThrough.toFile());
+        assertEquals(Optional.of(Format.JPEG),
+                ScreenshotRules.sniff(ImageFit.fit(seeThrough, less, size -> false).orElseThrow()));
+
+        // 読めなくなった PNG でも、上限の内なら元を送る
+        byte[] broken = java.util.Arrays.copyOf(png, 200);
+        Files.write(seeThrough, broken);
+        assertArrayEquals(broken, ImageFit.fit(seeThrough, 1_000, size -> true).orElseThrow());
     }
 }

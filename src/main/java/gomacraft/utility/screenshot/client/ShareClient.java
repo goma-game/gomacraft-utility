@@ -508,16 +508,16 @@ public final class ShareClient {
     /** サーバを通す道で送る。直に送る上限のほうが大きいので、越えていれば作り直してから。 */
     private static void sendRelayed(ShareFlow.Post post, byte[] image) {
         if (image.length > ScreenshotRules.MAX_BYTES) {
-            shrink(post, smaller -> sendRelayed(post, smaller));
+            shrink(post, ScreenshotRules.MAX_BYTES, smaller -> sendRelayed(post, smaller));
             return;
         }
         warnIfCommentLost(post);
         FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
     }
 
-    /** サーバを通せる大きさ({@link ScreenshotRules#MAX_BYTES})に作り直して、続ける。その間も自分の番のまま。 */
-    private static void shrink(ShareFlow.Post post, Consumer<byte[]> then) {
-        CompletableFuture.supplyAsync(() -> ImageFit.fit(post.file(), ScreenshotRules.MAX_BYTES, bytes -> false),
+    /** {@code max} の内に作り直して、続ける。その間も自分の番のまま。 */
+    private static void shrink(ShareFlow.Post post, long max, Consumer<byte[]> then) {
+        CompletableFuture.supplyAsync(() -> ImageFit.fit(post.file(), max, bytes -> false),
                 Util.backgroundExecutor()).whenComplete((data, error) -> Minecraft.getInstance().execute(
                         () -> Features.guard(ScreenshotFeatures.SHARE, () -> {
                             if (!FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
@@ -591,11 +591,12 @@ public final class ShareClient {
             return;
         }
         if (alive && reply.kind() == UploadReply.Kind.STOP && reply.reason().equals("too_large")
-                && image.length > ScreenshotRules.MAX_BYTES) {
+                && image.length > UploadLedger.REFUSED_MAX_BYTES) {
             // 受け口の上限の内なのに、Discord が大きさで断った(流れてはいない): 小さくして 1 回だけ送り直す
             // (次も断られたら、この条件に当たらないので止まる)
-            LEDGER.refusedLarge(Minecraft.getInstance().getConnection());
-            shrink(post, smaller -> retry(post, smaller, reply));
+            ClientPacketListener connection = Minecraft.getInstance().getConnection();
+            LEDGER.refusedLarge(connection);
+            shrink(post, LEDGER.maxBytes(connection), smaller -> retry(post, smaller, reply));
             return;
         }
         if (alive && reply.kind() == UploadReply.Kind.RELAY && post.mayRetry()) {

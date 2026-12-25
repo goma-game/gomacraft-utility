@@ -3,22 +3,23 @@ package gomacraft.utility.screenshot.direct;
 import java.util.function.LongPredicate;
 
 /**
- * 受け口へ直に送る速さ。前の 1 枚から見積もり、待たせすぎる大きさかを答える(遅い回線では、送っている間ゲームの通信も
+ * 受け口へ直に送る速さ。前の送りから見積もり、待たせすぎる大きさかを答える(遅い回線では、送っている間ゲームの通信も
  * 遅れる)。今の接続の間だけ覚える。主スレッドだけが触る。Minecraft に依らない。
+ *
+ * <p>⚠ 迷ったら遅くないほうに倒す(撮ったままの PNG を残す)。送り終えた時刻は手元では分からず(画像は先に OS の送りの溜めに
+ * 入り、そこで「渡した」ことになる)、応答までの時間には受け口と Discord の処理が混ざる。だから「遅い」と決めるのは、
+ * 処理の長さでは説明の付かないほど待った 1 枚だけにする。
  */
 public final class UploadSpeed {
     /** これより長くかかりそうなら、小さくする(ミリ秒)。 */
     private static final long PATIENCE_MILLIS = 30_000;
-    /**
-     * 応答までの時間のうち、送り終えた後にかかる分(受け口と Discord の処理。実測で 1〜2 秒)。⚠ 送り終えた時刻は手元では
-     * 分からない(画像は先に OS の送りの溜めに入り、そこで「渡した」ことになる)ので、応答までの時間から引く。
-     */
+    /** 応答までこれだけかかった 1 枚だけで、遅いと決める(ミリ秒)。 */
+    private static final long LONG_MILLIS = 15_000;
+    /** 応答までの時間のうち、受け口と Discord の処理にかかる分(ミリ秒)。 */
     private static final long AFTER_MILLIS = 2_000;
-    /** 速さの見本にする大きさの下限。小さい送りでは、上の分のほうが大きい。 */
-    private static final long MIN_SAMPLE = 1_000_000;
 
     private Object connection;
-    /** 1 ミリ秒に送れるバイト数。まだ分からなければ 0。 */
+    /** 遅いと決めているときの、1 ミリ秒に送れるバイト数。決めていなければ 0。 */
     private double rate;
 
     /**
@@ -28,13 +29,19 @@ public final class UploadSpeed {
      * @param millis 送り始めから応答まで
      */
     public void sent(Object from, long bytes, long millis) {
-        if (bytes >= MIN_SAMPLE) {
+        if (connection != from) {
             connection = from;
-            rate = (double) bytes / Math.max(1, millis - AFTER_MILLIS);
+            rate = 0;
+        }
+        if (millis >= LONG_MILLIS) {
+            rate = (double) bytes / (millis - AFTER_MILLIS);
+        } else if (rate > 0) {
+            // 処理の分を引かない値は本当の速さより低いので、これを上回っていれば、速くなったと言い切れる
+            rate = Math.max(rate, (double) bytes / Math.max(1, millis));
         }
     }
 
-    /** 今の接続で待たせすぎる大きさかを答える物(ほかの糸で使ってよい)。前の 1 枚が無ければ、いつも偽。 */
+    /** 今の接続で待たせすぎる大きさかを答える物(ほかの糸で使ってよい)。遅いと決めていなければ、いつも偽。 */
     public LongPredicate slow(Object now) {
         double limit = connection == now && rate > 0 ? rate * PATIENCE_MILLIS : Double.MAX_VALUE;
         return bytes -> bytes > limit;

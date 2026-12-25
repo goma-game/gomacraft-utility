@@ -73,6 +73,7 @@ test/java/gomacraft/utility/screenshot/ScreenshotRulesTest.java
 test/java/gomacraft/utility/screenshot/ShareDraftsTest.java
 test/java/gomacraft/utility/screenshot/ShareFlowTest.java
 test/java/gomacraft/utility/screenshot/direct/DirectUploadTest.java
+test/java/gomacraft/utility/screenshot/direct/UploadSpeedTest.java
 test/java/gomacraft/utility/screenshot/server/InboxStateTest.java
 test/java/gomacraft/utility/screenshot/server/SpoolTest.java
 test/java/gomacraft/utility/settings/ClientSettingsTest.java
