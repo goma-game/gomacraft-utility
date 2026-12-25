@@ -102,6 +102,10 @@ public final class EmojiPicker {
         EditBox old = search;
         String query = old == null ? "" : old.getValue();
         this.box = target;
+        if (old != null) {
+            // 検索欄は作り直す。選んでいたなら、焦点を欄へ戻す(戻さないと、どの欄にも字が入らない)
+            focusSearch(false);
+        }
         this.right = right;
         this.seenCursor = -1;
         this.shown = EmojiClient.table();
