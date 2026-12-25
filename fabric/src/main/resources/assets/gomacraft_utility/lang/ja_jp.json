@@ -21,6 +21,8 @@
   "gomacraft_utility.settings.screenshot_share.chooser_modifier.alt": "Alt",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクリーンショット撮影時のチャットに、Discord への投稿ボタンを表示します。投稿した画像は、サーバーか、サーバーが指定する中継サービス（Cloudflare）を通って Discord に届きます。",
+  "gomacraft_utility.feature.screenshot_clipboard": "スクショをクリップボードへ",
+  "gomacraft_utility.feature.screenshot_clipboard.tooltip": "スクリーンショットを撮ると、画像をクリップボードにも入れます（Windows のみ）。",
   "gomacraft_utility.screenshot.button": "[Discord に投稿]",
   "gomacraft_utility.screenshot.button.hover": "このスクリーンショットをあなたの名前で Discord に投稿します。%s キーを押しながらクリックすると、コメントを付けたり投稿先を選んだりできます。",
   "gomacraft_utility.screenshot.confirm.title": "スクリーンショットを Discord に投稿",
