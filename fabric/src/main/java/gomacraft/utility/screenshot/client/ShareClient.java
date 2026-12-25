@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -87,6 +88,8 @@ public final class ShareClient {
      * (実機での実測)。
      */
     private static final int MAX_CHUNKS_PER_TICK = 8;
+    /** 断られた 1 枚を送り直すまでの間(秒)。 */
+    private static final int RETRY_SECONDS = 3;
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Logger LOGGER = LoggerFactory.getLogger(gomacraft.utility.GomacraftUtility.MOD_ID);
@@ -341,10 +344,6 @@ public final class ShareClient {
             confirm(token, taken);
             return;
         }
-        if (!FLOW.readyForAuto(taken, Util.getMillis())) {
-            sayAutoSkipped();
-            return;
-        }
         post(token, settings.defaultTarget(), "", taken, true);
     }
 
@@ -391,26 +390,41 @@ public final class ShareClient {
         if (found.isEmpty()) {
             return;
         }
-        Path file = found.get();
         // 前に片方だけ投稿できた 1 枚は、残りの側だけを送る
         Optional<Target> remaining = LEDGER.remaining(token, target);
         if (remaining.isEmpty()) {
             say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
             return;
         }
-        Optional<ShareFlow.Post> begun = FLOW.begin(clicked, token, remaining.get(), comment);
-        if (begun.isEmpty()) {
-            say("gomacraft_utility.screenshot.busy", "Another screenshot is still being sent. Try again shortly.");
+        if (!FLOW.add(clicked, token, found.get(), remaining.get(), comment)) {
+            if (auto) {
+                sayAutoSkipped();
+            } else {
+                say("gomacraft_utility.screenshot.busy", "Another screenshot is still being sent. Try again shortly.");
+            }
             return;
         }
-        ShareFlow.Post post = begun.get();
-        CompletableFuture.supplyAsync(() -> load(file), Util.backgroundExecutor())
-                .whenComplete((data, error) -> mc.execute(() -> Features.guard(ScreenshotFeatures.SHARE,
-                        () -> onLoaded(token, post, error == null && data != null ? data : Optional.empty(),
-                                auto))));
+        // 順番を待つ間も、押したことが伝わるように、並べたときに知らせる
+        if (auto) {
+            say(Component.translatableWithFallback("gomacraft_utility.screenshot.auto.sending",
+                    "Auto-posting screenshot (Post to: %s)...", Component.translatableWithFallback(
+                            "gomacraft_utility.screenshot.choose." + remaining.get().key(), remaining.get().key())));
+        } else {
+            say("gomacraft_utility.screenshot.sending", "Sending the screenshot...");
+        }
+        startNext(clicked);
     }
 
-    private static void onLoaded(String token, ShareFlow.Post post, Optional<byte[]> data, boolean auto) {
+    /** 順番が来ていれば、待っている次の 1 枚を始める。 */
+    private static void startNext(ClientPacketListener connection) {
+        FLOW.next(connection, Util.getMillis()).ifPresent(post -> CompletableFuture
+                .supplyAsync(() -> load(post.file()), Util.backgroundExecutor())
+                .whenComplete((data, error) -> Minecraft.getInstance().execute(() -> Features.guard(
+                        ScreenshotFeatures.SHARE,
+                        () -> onLoaded(post, error == null && data != null ? data : Optional.empty())))));
+    }
+
+    private static void onLoaded(ShareFlow.Post post, Optional<byte[]> data) {
         // 接続が替わる前・止める(動かし直す)前に始めた読み込みの終わりは、何も出さずに捨てる
         if (!FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
             return;
@@ -422,7 +436,7 @@ public final class ShareClient {
             return;
         }
         Optional<UploadLedger.Pass> pass = pass();
-        if (pass.isEmpty() && LEDGER.unresolved(token, Util.getMillis())) {
+        if (pass.isEmpty() && LEDGER.unresolved(post.token(), Util.getMillis())) {
             // 前の送りが届いていたかもしれない: サーバを通す道へ流すと、同じ 1 枚が 2 度出うる
             FLOW.cancel();
             sayUnknown();
@@ -434,18 +448,11 @@ public final class ShareClient {
             return;
         }
         if (pass.isPresent()) {
-            sendDirect(token, post, pass.get(), data.get());
+            sendDirect(post.token(), post, pass.get(), data.get());
         } else {
             warnIfCommentLost(post);
             FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), data.get());
         }
-        if (auto) {
-            say(Component.translatableWithFallback("gomacraft_utility.screenshot.auto.sending",
-                    "Auto-posting screenshot (Post to: %s)...", Component.translatableWithFallback(
-                            "gomacraft_utility.screenshot.choose." + post.target().key(), post.target().key())));
-            return;
-        }
-        say("gomacraft_utility.screenshot.sending", "Sending the screenshot...");
     }
 
     /** この 1 枚はサーバを通す道で送るのに、サーバがコメントを受けられない。黙って落とさずに知らせる。 */
@@ -500,25 +507,36 @@ public final class ShareClient {
             FLOW.loaded(post, RANDOM.nextInt(Integer.MAX_VALUE), image);
             return;
         }
+        if (alive && reply.kind() == UploadReply.Kind.RELAY && post.mayRetry()) {
+            // サーバを通す道が無い所: Discord へ流れていないと言い切れる断りだけ、少し待って 1 回送り直す
+            CompletableFuture.delayedExecutor(RETRY_SECONDS, TimeUnit.SECONDS).execute(() -> Minecraft.getInstance()
+                    .execute(() -> Features.guard(ScreenshotFeatures.SHARE, () -> retry(post, image, reply))));
+            return;
+        }
         if (alive) {
             FLOW.cancel();
         }
         switch (reply.kind()) {
             case POSTED -> say("gomacraft_utility.screenshot.direct.posted", "Posted the screenshot to Discord.");
             case PARTIAL -> {
-                FLOW.accepted(Util.getMillis());
                 String done = reply.posted().iterator().next().key();
                 say(Component.translatableWithFallback("gomacraft_utility.screenshot.direct.partial",
                         "Posted only to %s. Press the button again to post to the other channel.",
                         Component.translatableWithFallback("gomacraft_utility.screenshot.choose." + done, done)));
             }
-            case UNKNOWN -> {
-                FLOW.accepted(Util.getMillis());
-                sayUnknown();
-            }
+            case UNKNOWN -> sayUnknown();
             case STOP -> sayStopped(reply.reason());
             case RELAY -> say("gomacraft_utility.screenshot.direct.failed",
                     "Could not post the screenshot. Try again shortly.");
+        }
+    }
+
+    private static void retry(ShareFlow.Post post, byte[] image, UploadReply refused) {
+        Optional<UploadLedger.Pass> pass = pass();
+        if (pass.isPresent() && FLOW.alive(Minecraft.getInstance().getConnection(), post)) {
+            sendDirect(post.token(), post, pass.get(), image);
+        } else {
+            onReply(post, image, refused);
         }
     }
 
@@ -591,7 +609,8 @@ public final class ShareClient {
     private static void tick() {
         accepting = canPost();
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        // 接続が替わっていたら、途中の 1 枚と返事の待ちはここで捨てられる
+        // 接続が替わっていたら、待っている分・途中の 1 枚・返事の待ちは、ここで捨てられる
+        startNext(connection);
         ShareFlow.Post current = FLOW.sending(connection).orElse(null);
         if (current == null) {
             return;
@@ -644,7 +663,6 @@ public final class ShareClient {
         }
         POSTED.add(token);
         DRAFTS.posted(token);
-        FLOW.accepted(Util.getMillis());
     }
 
     private static String fallback(Result result) {
