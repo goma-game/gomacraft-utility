@@ -21,9 +21,13 @@ import org.junit.jupiter.api.Test;
 class PayloadWireTest {
     @Test
     void thePaperPluginSendsTheseBytes() {
-        assertBytes("1368747470733a2f2f6578616d706c652f75706c" + "c801" + "61".repeat(200),
-                UploadTicketPayload.CODEC, new UploadTicketPayload("https://example/upl", "a".repeat(200)));
-        assertBytes("0000", UploadTicketPayload.CODEC, new UploadTicketPayload("", ""));
+        assertBytes("1368747470733a2f2f6578616d706c652f75706c" + "c801" + "61".repeat(200) + "8080c009",
+                UploadTicketPayload.CODEC,
+                new UploadTicketPayload("https://example/upl", "a".repeat(200), 19 * 1024 * 1024));
+        assertBytes("000000", UploadTicketPayload.CODEC, new UploadTicketPayload("", "", 0));
+        // 上限の無い、前の形
+        assertEquals(new UploadTicketPayload("a", "b", 8 * 1024 * 1024),
+                UploadTicketPayload.CODEC.decode(Unpooled.wrappedBuffer(new byte[] {1, 'a', 1, 'b'})));
         assertBytes("1068747470733a2f2f6578616d706c652f" + "01" + "136d696e6563726166743a6f766572776f726c64"
                         + "05776f726c64",
                 MapLinksPayload.CODEC,

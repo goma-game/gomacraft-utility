@@ -90,7 +90,7 @@ public final class UploadTickets {
             return;
         }
         if (!config.enabled()) {
-            ServerPlayNetworking.send(player, new UploadTicketPayload("", ""));
+            ServerPlayNetworking.send(player, new UploadTicketPayload("", "", 0));
             return;
         }
         // 名前と誰かは接続から決める(クライアントの値は使わない)
@@ -104,6 +104,6 @@ public final class UploadTickets {
             // その人だけ、サーバを通す道のまま
             return;
         }
-        ServerPlayNetworking.send(player, new UploadTicketPayload(config.url(), ticket));
+        ServerPlayNetworking.send(player, new UploadTicketPayload(config.url(), ticket, config.maxBytes()));
     }
 }

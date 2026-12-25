@@ -62,6 +62,7 @@ final class ConfirmScreen extends Screen {
     private ResourceLocation preview;
     private ResourceLocation full;
     private boolean loadingFull;
+    private boolean loadingPreview;
     private int imageWidth;
     private int imageHeight;
     /** 広げている間だけ在る。 */
@@ -108,7 +109,6 @@ final class ConfirmScreen extends Screen {
                 held.add(key);
             }
         }
-        ScreenshotPreview.load(file, false, this::onPreview);
     }
 
     private static boolean isDown(int key) {
@@ -122,6 +122,12 @@ final class ConfirmScreen extends Screen {
         int bottom = height - 10 - BUTTON_H;
         int middle = bottom - GAP - BUTTON_H;
         commentY = middle - GAP - BUTTON_H;
+        if (!loadingPreview) {
+            loadingPreview = true;
+            double scale = minecraft.getWindow().getGuiScale();
+            ScreenshotPreview.load(file, (int) Math.max(1, areaWidth() * scale), (int) Math.max(1, areaHeight() * scale),
+                    this::onPreview);
+        }
 
         int boxWidth = formWidth - COUNTER_W - (emoji == null ? 0 : BUTTON_H + 2);
         EditBox box = new EditBox(font, formX, commentY, boxWidth, BUTTON_H, text("comment", "Comment"));
@@ -227,7 +233,7 @@ final class ConfirmScreen extends Screen {
         fitZoom();
         if (full == null && !loadingFull) {
             loadingFull = true;
-            ScreenshotPreview.load(file, true, this::onFull);
+            ScreenshotPreview.loadFull(file, this::onFull);
         }
     }
 
@@ -402,9 +408,18 @@ final class ConfirmScreen extends Screen {
         }
     }
 
+    /** 絵を置ける所の大きさ。 */
+    private int areaWidth() {
+        return width - 20;
+    }
+
+    private int areaHeight() {
+        return commentY - 8 - PREVIEW_TOP;
+    }
+
     private void renderPreview(GuiGraphics graphics, int mouseX, int mouseY) {
-        int areaWidth = width - 20;
-        int areaHeight = commentY - 8 - PREVIEW_TOP;
+        int areaWidth = areaWidth();
+        int areaHeight = areaHeight();
         if (areaWidth <= 0 || areaHeight <= 0) {
             return;
         }

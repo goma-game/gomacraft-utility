@@ -10,18 +10,23 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * スクショを受け口へ直に送るための切符(サーバ → クライアント。入ったときと、期限が来る前に何度も)。
+ * スクショを受け口へ直に送るための切符と、受け口が受ける 1 枚の上限(バイト)(サーバ → クライアント。入ったときと、期限が来る前に何度も)。
  * {@code url} が空なら、サーバが使うのをやめた(クライアントは持っている切符を捨てる)。
  *
  * <p>⚠ 切符はそのままで送れてしまうので、ログに出さない({@link #toString} も中身を出さない)。
  */
-public record UploadTicketPayload(String url, String ticket) implements CustomPacketPayload {
+public record UploadTicketPayload(String url, String ticket, int maxBytes) implements CustomPacketPayload {
     public static final Type<UploadTicketPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(GomacraftUtility.MOD_ID, "screenshot_ticket"));
-    public static final StreamCodec<ByteBuf, UploadTicketPayload> CODEC = StreamCodec.composite(
-            ByteBufCodecs.stringUtf8(UploadConfig.MAX_URL), UploadTicketPayload::url,
-            ByteBufCodecs.stringUtf8(UploadTicket.MAX_LENGTH), UploadTicketPayload::ticket,
-            UploadTicketPayload::new);
+    private static final StreamCodec<ByteBuf, String> URL = ByteBufCodecs.stringUtf8(UploadConfig.MAX_URL);
+    private static final StreamCodec<ByteBuf, String> TICKET = ByteBufCodecs.stringUtf8(UploadTicket.MAX_LENGTH);
+    /** 上限の無い形(Paper 版の 0.1.0 が送る)も読む。 */
+    public static final StreamCodec<ByteBuf, UploadTicketPayload> CODEC = StreamCodec.of((buffer, payload) -> {
+        URL.encode(buffer, payload.url());
+        TICKET.encode(buffer, payload.ticket());
+        ByteBufCodecs.VAR_INT.encode(buffer, payload.maxBytes());
+    }, buffer -> new UploadTicketPayload(URL.decode(buffer), TICKET.decode(buffer),
+            buffer.isReadable() ? ByteBufCodecs.VAR_INT.decode(buffer) : UploadConfig.DEFAULT_MAX_BYTES));
 
     @Override
     public Type<UploadTicketPayload> type() {

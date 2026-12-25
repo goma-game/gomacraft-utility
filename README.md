@@ -17,7 +17,7 @@ Ctrl キーを押しながら投稿ボタンを押すと、画像を確かめて
 
 - **サーバー経由（既定）**: 画像はゲームの通信でサーバーへ送られ、サーバー外の Bot が Discord へ投稿します（`screenshot_inbox`）。
 - **中継サービス経由**: 画像はサーバーを通らず、サーバーが指定した中継サービス（Cloudflare 上の受け口）へ HTTPS で直接送られ、そのまま Discord へ投稿されます。このとき、中継サービスには画像とコメント（付けた場合）、送信元の IP アドレス・プレイヤー名・UUID が伝わります。画像は保存しません。中継サービスに接続できないときは、サーバー経由に切り替わります。
-  - サーバー側で `screenshot_upload` 機能を有効にし、`config/gomacraft_utility-screenshot_upload.toml` に `url`・`server`・`key` を設定してください（`url` が空なら使いません）。`key` は公開しないでください。
+  - サーバー側で `screenshot_upload` 機能を有効にし、`config/gomacraft_utility-screenshot_upload.toml` に `url`・`server`・`key` を設定してください（`url` が空なら使いません）。中継サービスが受け取れる 1 枚の上限が 8 MiB と違う場合は、`max_mib = "19"` のように MiB 単位で指定できます。`key` は公開しないでください。
 
 ## Fabric 版（`fabric/`）
 

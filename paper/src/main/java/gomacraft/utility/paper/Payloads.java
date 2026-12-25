@@ -25,11 +25,14 @@ final class Payloads {
     private Payloads() {
     }
 
-    /** 切符。場所も切符も空なら、取りやめ(クライアントは持っている切符を捨てる)。 */
-    static byte[] ticket(String url, String ticket) {
+    /**
+     * 切符と、受け口が受ける 1 枚の上限(バイト)。場所も切符も空なら、取りやめ(クライアントは持っている切符を捨てる)。
+     */
+    static byte[] ticket(String url, String ticket, int maxBytes) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         string(out, url);
         string(out, ticket);
+        varInt(out, maxBytes);
         return out.toByteArray();
     }
 

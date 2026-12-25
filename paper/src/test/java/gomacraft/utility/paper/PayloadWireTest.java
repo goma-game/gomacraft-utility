@@ -18,9 +18,9 @@ class PayloadWireTest {
     @Test
     void theBytesMatchTheClientsCodec() {
         // 長さが 2 バイトの VarInt になる切符(200 文字)を含める
-        assertEquals("1368747470733a2f2f6578616d706c652f75706c" + "c801" + "61".repeat(200),
-                hex(Payloads.ticket("https://example/upl", "a".repeat(200))));
-        assertEquals("0000", hex(Payloads.ticket("", "")));
+        assertEquals("1368747470733a2f2f6578616d706c652f75706c" + "c801" + "61".repeat(200) + "8080c009",
+                hex(Payloads.ticket("https://example/upl", "a".repeat(200), 19 * 1024 * 1024)));
+        assertEquals("000000", hex(Payloads.ticket("", "", 0)));
         assertEquals("1068747470733a2f2f6578616d706c652f" + "01" + "136d696e6563726166743a6f766572776f726c64"
                         + "05776f726c64",
                 hex(Payloads.mapLinks(MapLinks.of("https://example/", Map.of("minecraft:overworld", "world")))));

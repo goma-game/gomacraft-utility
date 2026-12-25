@@ -20,8 +20,12 @@ import java.util.concurrent.TimeUnit;
 /** 1 枚を受け口へ HTTPS で送る(ゲームの通信とは別の糸で)。Minecraft に依らない。 */
 public final class UploadSender {
     private static final Duration CONNECT = Duration.ofSeconds(5);
-    /** 送り始めから応答までの上限。 */
-    private static final Duration TOTAL = Duration.ofSeconds(120);
+    /** 送り始めから応答までの上限(秒)。大きい画像では、{@link #SLOWEST} で送り終える長さまで延ばす。 */
+    private static final long TOTAL = 120;
+    /** ⚠ 受け口は送りの番号を 10 分しか覚えていないので、これより長くは待たない(秒)。 */
+    private static final long TOTAL_MAX = 300;
+    /** 待つ、いちばん遅い速さ(1 秒のバイト数)。 */
+    private static final long SLOWEST = 70_000;
     /** 応答はこれより長く読まない(約束の応答は 1 行の JSON)。 */
     private static final int MAX_REPLY = 4096;
 
@@ -63,6 +67,11 @@ public final class UploadSender {
     private UploadSender() {
     }
 
+    /** この大きさの 1 枚の応答を待つ長さ(秒)。 */
+    public static long timeoutSeconds(long bytes) {
+        return Math.min(TOTAL_MAX, Math.max(TOTAL, bytes / SLOWEST));
+    }
+
     /**
      * 送って、応答を読む。返る未来は失敗で終わらない(失敗も {@link UploadReply} にする)。
      *
@@ -75,7 +84,8 @@ public final class UploadSender {
             byte[] image, String version, Executor worker) {
         return CompletableFuture.supplyAsync(() -> exchange(pass, upload, target, comment, image, version), worker)
                 // 応答の本文が途中で止まったときも、画面の側を待たせ続けない
-                .completeOnTimeout(UploadReply.of(Kind.UNKNOWN, "timeout"), TOTAL.toSeconds() + 5, TimeUnit.SECONDS)
+                .completeOnTimeout(UploadReply.of(Kind.UNKNOWN, "timeout"), timeoutSeconds(image.length) + 5,
+                        TimeUnit.SECONDS)
                 .exceptionally(error -> UploadReply.of(Kind.UNKNOWN, "error"));
     }
 
@@ -84,7 +94,7 @@ public final class UploadSender {
         Body body = new Body(image);
         try {
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(pass.url()))
-                    .timeout(TOTAL)
+                    .timeout(Duration.ofSeconds(timeoutSeconds(image.length)))
                     .header("X-Screenshot-Ticket", pass.ticket())
                     .header("X-Screenshot-Upload", upload)
                     .header("X-Screenshot-Target", target.key())

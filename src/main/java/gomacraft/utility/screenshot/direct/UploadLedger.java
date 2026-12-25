@@ -39,6 +39,10 @@ public final class UploadLedger {
 
     private Object connection;
     private Pass pass;
+    /** サーバから受けた、受け口の 1 枚の上限(バイト)。 */
+    private int maxBytes = UploadConfig.DEFAULT_MAX_BYTES;
+    /** 大きさで断られた接続(その間は、上限を {@link UploadConfig#DEFAULT_MAX_BYTES} とみなす)。 */
+    private Object refusedLarge;
     private long receivedAt;
     /**
      * 札 → 送りの番号。結果がはっきりするまで同じ番号を使う(受け口が、同じ番号を 2 度は流さない)。⚠ 行き先では分けない:
@@ -69,18 +73,30 @@ public final class UploadLedger {
      *
      * @return 使える形だったか(取りやめは真)
      */
-    public boolean receive(Object from, String url, String ticket, long now) {
+    public boolean receive(Object from, String url, String ticket, int max, long now) {
         connection = from;
         receivedAt = now;
         pass = null;
         if (url.isEmpty()) {
             return true;
         }
-        if (from == null || !UploadConfig.usableUrl(url) || !UploadTicket.FORM.matcher(ticket).matches()) {
+        if (from == null || !UploadConfig.usableUrl(url) || !UploadTicket.FORM.matcher(ticket).matches()
+                || !UploadConfig.usableMax(max)) {
             return false;
         }
         pass = new Pass(url, ticket);
+        maxBytes = max;
         return true;
+    }
+
+    /** 今の接続から、直に送ってよい 1 枚の大きさ(バイト)。 */
+    public int maxBytes(Object now) {
+        return connection == now && refusedLarge != now ? maxBytes : UploadConfig.DEFAULT_MAX_BYTES;
+    }
+
+    /** 上限の内のはずの 1 枚を、大きさで断られた。この接続の間は、次から先に小さくする(毎回断られないように)。 */
+    public void refusedLarge(Object now) {
+        refusedLarge = now;
     }
 
     /** 今の接続で使える切符。無い・古い・別の接続のものなら空。 */
