@@ -18,9 +18,8 @@ import java.util.function.Supplier;
  * <p>座標式は AE2 の {@code StackSizeRenderer} と同一に保つ。
  *
  * <p>⚠ 写したもの: 座標の式・倍率(0.85 / 0.666)・z の 200・影と字の色は、AE2 の
- * {@code appeng.client.gui.me.common.StackSizeRenderer#renderSizeLabel} を写した(写した元の版は AE2 19.2.18 ——
- * {@code gradle.properties} の {@code ae2_version}。ライセンスは AE2 のコードの LGPL-3.0)。AE2 を上げて描き方が
- * 変われば、ここも見直す(AE2 とずれても何も赤くならない)。写してよいことは、持ち主の決定
+ * {@code appeng.client.gui.me.common.StackSizeRenderer#renderSizeLabel} を写した(写した元の版は AE2 19.2.18。
+ * LGPL-3.0-or-later)。字を描く部分は {@code emiae.client.BadgeText} に在る。AE2 を上げて描き方が変われば、ここも見直す(AE2 とずれても何も赤くならない)。写してよいことは、持ち主の決定
  * (2026-11-28)。
  */
 public final class BadgeLayout {
