@@ -267,6 +267,23 @@ processResources {
     }
 }
 
+// 許諾の文と、LGPL の部分のソースを jar に入れる(配る先は、このリポジトリを読めるとは限らない)。
+// ソースは、冒頭に SPDX の LGPL の印を持つファイルを拾う(一覧は持たない。入ったことは check-build.sh jar が見る)
+jar {
+    into('META-INF/licenses') {
+        from 'licenses'
+        from('LICENSE') {
+            rename { 'LICENSE_gomacraft_utility' }
+        }
+    }
+    into('META-INF/licenses/lgpl-source') {
+        from('src/main/java') {
+            include { it.directory || it.file.getText('UTF-8').contains('SPDX-License-Identifier: LGPL-') }
+            includeEmptyDirs = false
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }

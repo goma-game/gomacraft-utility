@@ -1,3 +1,11 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-or-later
+ *
+ * 在庫の札の描き方・数の書き方を Applied Energistics 2(neoforge/v19.2.18)から移植し、この Mod のために変えた(2026 年)。
+ * Copyright (c) 2013 - 2015, AlgorithmX2
+ * Copyright (c) 2026 gomagom
+ * 許諾の全文は licenses/(jar の中では META-INF/licenses/)。
+ */
 package gomacraft.utility.emiae;
 
 import java.util.HashMap;

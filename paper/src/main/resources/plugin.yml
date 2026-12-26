@@ -4,4 +4,4 @@ version: '${mod_version}'
 main: gomacraft.utility.paper.GomacraftUtilityPlugin
 api-version: '${paper_api}'
 description: gomacraft utility の Mod を入れたクライアントへ、スクリーンショットの直送りの切符と Web の地図の場所を渡す
-website: https://github.com/goma-game/gomacraft-utility
+website: https://github.com/goma-game/gomacraft-utility-releases

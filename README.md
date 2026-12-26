@@ -46,6 +46,6 @@ Mod を導入できない Paper サーバー向けの小さなプラグインで
 
 ## ライセンス
 
-MIT ライセンス（[LICENSE](LICENSE)）の下で公開しています。一部に他 Mod から移植した処理を含んでおり、該当箇所のソースコードに出典・バージョン・ライセンスを明記しています(たとえば AE2 から移植した描画の処理は、元の LGPL-3.0 のままです)。
+MIT ライセンス（[LICENSE](LICENSE)）の下で公開しています。一部に他 Mod から移植した処理を含んでおり、該当箇所のソースコードに出典・バージョン・ライセンスを明記しています。AE2 から移植した、在庫数の表示の描画を含むファイルは LGPL-3.0-or-later です。NeoForge 版の jar には、著作権の表示と許諾の全文、LGPL の部分のソースコードを `META-INF/licenses/` に入れています（[licenses/](licenses)）。
 
 NeoForge 版と Fabric 版の jar には、絵文字の名前の表として [emoji-data](https://github.com/iamcal/emoji-data)（MIT）を、日本語の名前として [Unicode CLDR](https://github.com/unicode-org/cldr)（Unicode License v3）を加工したものを含んでいます。Fabric 版の jar には、絵文字の画像として [Twemoji](https://github.com/jdecked/twemoji)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を分類ごとにまとめて減色したものも含んでいます。版と著作権の表示は [NOTICE.txt](fabric/src/main/resources/gomacraft_utility/unicode_emoji/NOTICE.txt) にあります。

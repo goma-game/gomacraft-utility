@@ -6,7 +6,7 @@
   "description": "gomacraft utility (Fabric port of a subset of the NeoForge mod).",
   "authors": ["gomagom"],
   "contact": {
-    "sources": "https://github.com/goma-game/gomacraft-utility"
+    "homepage": "https://github.com/goma-game/gomacraft-utility-releases"
   },
   "license": ["MIT", "CC-BY-4.0", "Unicode-3.0"],
   "environment": "*",
