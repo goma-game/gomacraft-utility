@@ -341,7 +341,7 @@ public final class EmojiPicker {
             }
         }
         if (content.isEmpty()) {
-            graphics.text(font, text("none", "No emoji found"), gridLeft + 2, gridTop + 4, DIM);
+            graphics.text(font, text("none", "No results"), gridLeft + 2, gridTop + 4, DIM);
         }
         int lastRow = lastFirstRow();
         if (lastRow > 0) {
