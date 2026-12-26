@@ -6,7 +6,6 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
-issueTrackerURL="https://github.com/goma-game/gomacraft-utility-releases"
 
 [[mods]]
 modId="${mod_id}"

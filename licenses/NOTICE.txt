@@ -10,10 +10,11 @@ Applied Energistics 2 - stock count labels
   https://github.com/AppliedEnergistics/Applied-Energistics-2
   Copyright (c) 2013 - 2015, AlgorithmX2
 
-  The files in lgpl-source/ are derived from Applied Energistics 2 (StackSizeRenderer, ReadableNumberConverter) and were
+  The Java files in lgpl-source/ are derived from Applied Energistics 2 (StackSizeRenderer, ReadableNumberConverter) and were
   modified for gomacraft_utility in 2026. They are licensed under the GNU Lesser General Public License, version 3 or
   (at your option) any later version. The full texts are LGPL-3.0.txt and GPL-3.0.txt. The complete source code of these
-  files is in lgpl-source/, and you may replace the compiled classes in this jar with your own modified version.
+  files is in lgpl-source/, and you may replace the compiled classes in this jar with your own modified version
+  (lgpl-source/BUILD.txt explains how).
 
   They are distributed in the hope that they will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
   of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.

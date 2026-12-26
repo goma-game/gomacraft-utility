@@ -15,10 +15,10 @@ import java.text.DecimalFormatSymbols;
 /**
  * 品の枠に収まる短い数の書き方(AE2 の札と同じ。AE2 のクラスには依らない —— Refined Storage の札が使う、#89)。
  *
- * <p>⚠ 写したもの: {@code appeng.util.ReadableNumberConverter#format(long, int)}・{@code #format(double, int)} と、
- * {@code appeng.api.stacks.AEKeyType#formatShortAmount}(単位あたりの量で割ってから書く)を写した(写した元の版は AE2 19.2.18
- * —— {@code gradle.properties} の {@code ae2_version}。ライセンスは AE2 のコードの LGPL-3.0)。幅は AE2 と同じで、普通の字は
- * {@link #SLOT}、大きな字と上の帯の札は {@link #SLOT_LARGE_FONT}。AE2 を上げて書き方が変われば、ここも見直す。
+ * <p>⚠ 写したもの(元の版は AE2 19.2.18 —— {@code gradle.properties} の {@code ae2_version}):
+ * {@code appeng.util.ReadableNumberConverter#format(long, int)}・{@code #format(double, int)}(LGPL-3.0-or-later)と、
+ * {@code appeng.api.stacks.AEKeyType#formatShortAmount}(単位あたりの量で割ってから書く。AE2 の API なので MIT。
+ * Copyright (c) 2013 AlgorithmX2)。幅は AE2 と同じで、普通の字は {@link #SLOT}、大きな字と上の帯の札は {@link #SLOT_LARGE_FONT}。AE2 を上げて書き方が変われば、ここも見直す。
  */
 public final class SlotAmounts {
     /** 普通の字の幅(AE2 の {@code AmountFormat.SLOT})。 */

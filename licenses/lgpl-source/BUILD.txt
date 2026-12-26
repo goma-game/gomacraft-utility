@@ -1,0 +1,25 @@
+How to rebuild the LGPL parts of gomacraft_utility
+
+This directory holds the complete source code of the LGPL parts (gomacraft/...) and the build files that were used to
+compile them (build.gradle, settings.gradle, gradle.properties, gradle-wrapper.properties). The versions of Minecraft,
+NeoForge and the other mods are in gradle.properties, the version of Gradle is in gradle-wrapper.properties.
+
+You need a JDK 21 and Gradle. The rest of the mod is not needed as source code: the original jar is used in its place.
+
+  1. Make an empty directory. Copy build.gradle, settings.gradle and gradle.properties into it, and copy the gomacraft
+     directory to src/main/java/gomacraft. Put the original gomacraft_utility jar next to them as original.jar.
+
+  2. Add this line to the end of build.gradle:
+
+       dependencies { compileOnly files('original.jar') }
+
+  3. Change the source code as you like, then compile it:
+
+       gradle compileJava
+
+  4. Replace the classes in a copy of the original jar:
+
+       cp original.jar modified.jar
+       jar --update --file modified.jar -C build/classes/java/main gomacraft
+
+  5. Use modified.jar in place of the original jar in the mods directory.

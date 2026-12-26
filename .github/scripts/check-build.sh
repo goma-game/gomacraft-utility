@@ -30,10 +30,13 @@ case "${1:-}" in
       echo "NG: $jar に自己検査のコードかワールドのデータが入っている(上の行)" >&2
       exit 1
     fi
-    for f in NOTICE.txt LGPL-3.0.txt GPL-3.0.txt LICENSE_gomacraft_utility; do
+    for f in NOTICE.txt LGPL-3.0.txt GPL-3.0.txt LICENSE_gomacraft_utility \
+      lgpl-source/BUILD.txt lgpl-source/build.gradle lgpl-source/settings.gradle lgpl-source/gradle.properties \
+      lgpl-source/gradle-wrapper.properties; do
       printf '%s\n' "$listing" | grep -qxF "META-INF/licenses/$f" || { echo "NG: $jar に META-INF/licenses/$f が無い" >&2; exit 1; }
     done
-    # AE2 から移植した札の部品(BadgeLayout・SlotAmounts)を使うファイルは、描き方の写しも持つので、LGPL の印が要る
+    # AE2 から移植した札の部品(BadgeLayout・SlotAmounts)を使うファイルは、描き方の写しも持つので、LGPL の印が要る。
+    # ⚠ 限界: この 2 つの名前も印も使わない新しい写しは拾えない(写すときに印を付ける —— AGENTS.md「作りの原則」)
     want=$(grep -rlE 'SPDX-License-Identifier: LGPL-|\b(BadgeLayout|SlotAmounts)\b' src/main/java | sed 's|^src/main/java/||' | LC_ALL=C sort)
     got=$(printf '%s\n' "$listing" | sed -n 's|^META-INF/licenses/lgpl-source/\(.*\.java\)$|\1|p' | LC_ALL=C sort)
     if [ -z "$want" ] || [ "$want" != "$got" ]; then

@@ -281,6 +281,8 @@ jar {
             include { it.directory || it.file.getText('UTF-8').contains('SPDX-License-Identifier: LGPL-') }
             includeEmptyDirs = false
         }
+        // 組み立て方(手順は licenses/lgpl-source/BUILD.txt。上の `from 'licenses'` が同じ場所へ入れる)
+        from('build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties')
     }
 }
 
