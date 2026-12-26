@@ -1,12 +1,6 @@
-/*
- * SPDX-License-Identifier: LGPL-3.0-or-later
- *
- * 在庫の札の描き方・数の書き方を Applied Energistics 2(neoforge/v19.2.18)から移植し、この Mod のために変えた(2026 年)。
- * Copyright (c) 2013 - 2015, AlgorithmX2
- * Copyright (c) 2026 gomagom
- * 許諾の全文は licenses/(jar の中では META-INF/licenses/)。
- */
 package gomacraft.utility.emiars.client;
+
+import static gomacraft.utility.emiae.client.BadgeText.drawText;
 
 import com.hollingsworth.arsnouveau.client.container.CraftingTerminalMenu;
 import com.hollingsworth.arsnouveau.client.container.NumberFormatUtil;
@@ -285,14 +279,4 @@ public final class ArsStockBadges {
                     BadgeLayout.cornerX(BadgeLayout.cornerRight(x, beforeFavoriteMark), width, scale),
                     BadgeLayout.cornerY(y, scale));
         }
-    }
-
-    /** 札を影と字の 2 回でまとめて描く口へ描く(描き方の出典は {@link BadgeLayout})。 */
-    private static void drawText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix, String text,
-            int drawX, int drawY) {
-        font.drawInBatch(text, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-        font.drawInBatch(text, drawX, drawY, BadgeLayout.COLOR_TEXT, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-    }
-}
+    }}

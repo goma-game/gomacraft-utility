@@ -1,12 +1,6 @@
-/*
- * SPDX-License-Identifier: LGPL-3.0-or-later
- *
- * 在庫の札の描き方・数の書き方を Applied Energistics 2(neoforge/v19.2.18)から移植し、この Mod のために変えた(2026 年)。
- * Copyright (c) 2013 - 2015, AlgorithmX2
- * Copyright (c) 2026 gomagom
- * 許諾の全文は licenses/(jar の中では META-INF/licenses/)。
- */
 package gomacraft.utility.emiae.client;
+
+import static gomacraft.utility.emiae.client.BadgeText.drawText;
 
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -341,35 +335,20 @@ public final class StockBadges {
         }
         cornerMatrix.set(base).scale(scale, scale, scale);
         if (place.bottomLeft()) {
-            drawCornerText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, scale),
+            drawText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, scale),
                     BadgeLayout.bottomLeftY(y, scale));
         } else {
-            drawCornerText(font, buffer, cornerMatrix, label,
+            drawText(font, buffer, cornerMatrix, label,
                     BadgeLayout.cornerX(BadgeLayout.cornerRight(x, beforeFavoriteMark), width, scale),
                     BadgeLayout.cornerY(y, scale));
         }
     }
 
-    private static void drawCornerText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
-            String label, int drawX, int drawY) {
-        font.drawInBatch(label, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-        font.drawInBatch(label, drawX, drawY, BadgeLayout.COLOR_TEXT, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-    }
-
-    /**
-     * 数の札を、AE2 と同じ形(影と字の 2 回)で、まとめて描く口へ描く。⚠ 描き方は AE2 の
-     * {@code StackSizeRenderer#renderSizeLabel}(AE2 19.2.18。LGPL-3.0)を写した —— 出典と版は {@link BadgeLayout}。
-     */
+    /** 数の札を、AE2 と同じ位置(品の右下)で描く。 */
     private static void drawBatchText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
             float x, float y, String text, boolean largeFonts) {
-        int drawX = BadgeLayout.labelX(x, font.width(text), largeFonts);
-        int drawY = BadgeLayout.labelY(y, largeFonts);
-        font.drawInBatch(text, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-        font.drawInBatch(text, drawX, drawY, BadgeLayout.COLOR_TEXT, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+        drawText(font, buffer, matrix, text, BadgeLayout.labelX(x, font.width(text), largeFonts),
+                BadgeLayout.labelY(y, largeFonts));
     }
 
     /** 開いている端末の写しで索引を新しくする。端末が開いていなければ索引を空にして false。 */
