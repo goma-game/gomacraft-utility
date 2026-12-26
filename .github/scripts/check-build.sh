@@ -35,9 +35,13 @@ case "${1:-}" in
       lgpl-source/gradle-wrapper.properties; do
       printf '%s\n' "$listing" | grep -qxF "META-INF/licenses/$f" || { echo "NG: $jar に META-INF/licenses/$f が無い" >&2; exit 1; }
     done
-    # AE2 から移植した札の部品(BadgeLayout・SlotAmounts)を使うファイルは、描き方の写しも持つので、LGPL の印が要る。
-    # ⚠ 限界: この 2 つの名前も印も使わない新しい写しは拾えない(写すときに印を付ける —— AGENTS.md「作りの原則」)
-    want=$(grep -rlE 'SPDX-License-Identifier: LGPL-|\b(BadgeLayout|SlotAmounts)\b' src/main/java | sed 's|^src/main/java/||' | LC_ALL=C sort)
+    # AE2 から移植した部分は、下の 3 ファイルに置く(名前で持つ: 印だけで数えると、印を消したファイルが要るものからも
+    # jar からも一緒に消えて、緑のまま抜ける)。札を描く部品(影の色・高さ)を使うほかのファイルにも、LGPL の印が要る。
+    # ⚠ 限界: どちらの部品も印も使わない新しい写しは拾えない(写すときに印を付ける —— AGENTS.md「作りの原則」)
+    want=$({
+      printf 'gomacraft/utility/emiae/%s.java\n' BadgeLayout SlotAmounts client/BadgeText
+      grep -rlE 'SPDX-License-Identifier: LGPL-|\b(COLOR_SHADOW|Z_OFFSET)\b' src/main/java | sed 's|^src/main/java/||'
+    } | LC_ALL=C sort -u)
     got=$(printf '%s\n' "$listing" | sed -n 's|^META-INF/licenses/lgpl-source/\(.*\.java\)$|\1|p' | LC_ALL=C sort)
     if [ -z "$want" ] || [ "$want" != "$got" ]; then
       echo "NG: $jar の lgpl-source が、LGPL の部分のソースと合わない(印の付け忘れか、組み立ての漏れ)" >&2

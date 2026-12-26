@@ -1,14 +1,5 @@
-/*
- * SPDX-License-Identifier: LGPL-3.0-or-later
- *
- * 在庫の札の描き方・数の書き方を Applied Energistics 2(neoforge/v19.2.18)から移植し、この Mod のために変えた(2026 年)。
- * Copyright (c) 2013 - 2015, AlgorithmX2
- * Copyright (c) 2026 gomagom
- * 許諾の全文は licenses/(jar の中では META-INF/licenses/)。
- */
 package gomacraft.utility.emiit.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
@@ -21,6 +12,7 @@ import gomacraft.utility.Features;
 import gomacraft.utility.emiae.BadgeLayout;
 import gomacraft.utility.emiae.SlotAmounts;
 import gomacraft.utility.emiae.StockIndex;
+import gomacraft.utility.emiae.client.BadgeText;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emiit.EmiItFeatures;
 import java.util.Collection;
@@ -29,9 +21,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +36,6 @@ import org.cyclops.integratedterminals.api.terminalstorage.ITerminalStorageTabCl
 import org.cyclops.integratedterminals.core.terminalstorage.TerminalStorageTabIngredientComponentClient;
 import org.cyclops.integratedterminals.core.terminalstorage.crafting.HandlerWrappedTerminalCraftingOption;
 import org.cyclops.integratedterminals.inventory.container.ContainerTerminalStorageBase;
-import org.joml.Matrix4f;
 
 /**
  * EMI の一覧の品に、Integrated Terminals の端末が見せているネットワークの在庫数と「クラフト可」の印を描く(#94)。置き場・
@@ -120,17 +109,11 @@ public final class ItStockBadges {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        Font font = mc.font;
         GuiGraphics graphics = context.raw();
         PoseStack pose = graphics.pose();
         List<? extends EmiIngredient> stacks = space.getStacks();
         int i = startIndex;
-        MultiBufferSource.BufferSource buffer = null;
-        Matrix4f mainMatrix = null;
-        Matrix4f smallMatrix = null;
-        Matrix4f base = null;
-        Matrix4f cornerMatrix = null;
-        boolean blendDisabled = false;
+        BadgeText text = null;
         pose.pushPose();
         try {
             outer:
@@ -148,37 +131,29 @@ public final class ItStockBadges {
                     if (stock == null || (stock.stored() <= 0 && !stock.craftable())) {
                         continue;
                     }
-                    if (buffer == null) {
-                        base = new Matrix4f(pose.last().pose()).translate(0.0f, 0.0f, BadgeLayout.Z_OFFSET);
-                        float mainScale = BadgeLayout.scale(false);
-                        mainMatrix = new Matrix4f(base).scale(mainScale, mainScale, mainScale);
-                        smallMatrix = mainMatrix;
-                        cornerMatrix = new Matrix4f();
-                        buffer = mc.renderBuffers().bufferSource();
-                        RenderSystem.disableBlend();
-                        blendDisabled = true;
+                    if (text == null) {
+                        text = BadgeText.begin(mc, pose, false);
                     }
                     // EMI は品を (cx + 1, cy + 1) に 16 × 16 で描く
                     int x = space.getX(xo, yo) + 1;
                     int y = space.getY(xo, yo) + 1;
                     int band = topBand(ingredient);
                     if (band != NO_BAND) {
-                        drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, stack, x, y, stock,
-                                (EmiFavorite) ingredient, band == BEFORE_FAVORITE_MARK);
+                        drawCornerBadge(text, stack, x, y, stock, (EmiFavorite) ingredient,
+                                band == BEFORE_FAVORITE_MARK);
                     } else {
-                        drawBadge(font, buffer, mainMatrix, smallMatrix, stack, x, y, stock);
+                        text.drawSlot(x, y, stock.stored() > 0, stock.craftable(),
+                                () -> AMOUNT_LABELS.getOrFormat(stack, stock.stored(), false,
+                                        () -> format(stack, stock.stored(), SlotAmounts.SLOT)));
                     }
                 }
             }
         } finally {
             try {
-                if (buffer != null) {
-                    buffer.endBatch();
+                if (text != null) {
+                    text.end();
                 }
             } finally {
-                if (blendDisabled) {
-                    RenderSystem.enableBlend();
-                }
                 pose.popPose();
             }
         }
@@ -383,23 +358,6 @@ public final class ItStockBadges {
     /** 液体の 1 バケツの量(mB)。 */
     private static final long BUCKET = 1000;
 
-    /** 右下の数と左上の「+」(AE2 の側の {@code drawBadge} と同じ並び)。 */
-    private static void drawBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f mainMatrix,
-            Matrix4f smallMatrix, EmiStack key, int x, int y, StockIndex.Stock stock) {
-        if (stock.stored() <= 0) {
-            if (stock.craftable()) {
-                drawBatchText(font, buffer, mainMatrix, x, y, "+");
-            }
-            return;
-        }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), false,
-                () -> format(key, stock.stored(), SlotAmounts.SLOT));
-        drawBatchText(font, buffer, mainMatrix, x, y, label);
-        if (stock.craftable()) {
-            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+");
-        }
-    }
-
     private static final int NO_BAND = 0;
     private static final int TOP_RIGHT = 1;
     private static final int BEFORE_FAVORITE_MARK = 2;
@@ -417,49 +375,17 @@ public final class ItStockBadges {
     }
 
     /** できる数が右下に出る欄: 在庫の数は左下(幅が無ければ右上)、作れる印は左上の小さな「+」(AE2 の側と同じ)。 */
-    private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
-            Matrix4f cornerMatrix, Matrix4f smallMatrix, EmiStack key, int x, int y, StockIndex.Stock stock,
+    private static void drawCornerBadge(BadgeText text, EmiStack key, int x, int y, StockIndex.Stock stock,
             EmiFavorite favorite, boolean beforeFavoriteMark) {
         if (stock.craftable()) {
-            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+");
+            text.drawCraftable(x, y);
         }
         if (stock.stored() <= 0) {
             return;
         }
         String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> format(key, stock.stored(), SlotAmounts.SLOT_LARGE_FONT));
-        int width = font.width(label);
-        long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
-        int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
-        BadgeLayout.StockPlacement place = BadgeLayout.placeStock(x, countWidth, stock.craftable(),
-                font.width("+"), beforeFavoriteMark, width);
-        float scale = place.scale();
-        if (scale <= 0.0f) {
-            return;
-        }
-        cornerMatrix.set(base).scale(scale, scale, scale);
-        if (place.bottomLeft()) {
-            drawText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, scale),
-                    BadgeLayout.bottomLeftY(y, scale));
-        } else {
-            drawText(font, buffer, cornerMatrix, label,
-                    BadgeLayout.cornerX(BadgeLayout.cornerRight(x, beforeFavoriteMark), width, scale),
-                    BadgeLayout.cornerY(y, scale));
-        }
-    }
-
-    /** 札を、影と字の 2 回でまとめて描く口へ描く(描き方の出典は {@link BadgeLayout})。 */
-    private static void drawBatchText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
-            float x, float y, String text) {
-        drawText(font, buffer, matrix, text, BadgeLayout.labelX(x, font.width(text), false),
-                BadgeLayout.labelY(y, false));
-    }
-
-    private static void drawText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix, String text,
-            int drawX, int drawY) {
-        font.drawInBatch(text, drawX + 1, drawY + 1, BadgeLayout.COLOR_SHADOW, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
-        font.drawInBatch(text, drawX, drawY, BadgeLayout.COLOR_TEXT, false, matrix, buffer,
-                Font.DisplayMode.NORMAL, 0, BadgeLayout.FULL_BRIGHT);
+        text.drawCorner(x, y, label, ((ItemEmiStack) favorite.getStack()).getAmount(), stock.craftable(),
+                beforeFavoriteMark);
     }
 }
