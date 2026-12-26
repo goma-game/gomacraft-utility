@@ -93,7 +93,7 @@ final class ConfirmScreen extends Screen {
     ConfirmScreen(Path file, Target target, Optional<ChannelNames> names, String comment, boolean commentable,
             BiConsumer<Target, String> draft, BiConsumer<Target, String> post) {
         super(Component.translatableWithFallback("gomacraft_utility.screenshot.confirm.title",
-                "Post this screenshot to Discord"));
+                "Post Screenshot to Discord"));
         this.file = file;
         this.names = names;
         this.hasChat = names.map(n -> !n.chat().isEmpty()).orElse(true);
@@ -136,8 +136,8 @@ final class ConfirmScreen extends Screen {
             box.setValue(comment);
             box.setResponder(value -> comment = value);
         }
-        box.setHint((commentable ? text("comment.hint", "Comment (optional)")
-                : text("comment.unsupported", "Comments are not available on this server")).copy()
+        box.setHint((commentable ? text("comment.hint", "Comment (optional, 1 line, max 300)")
+                : text("comment.unsupported", "Comments are not supported on this server")).copy()
                 .withStyle(ChatFormatting.DARK_GRAY));
         box.setEditable(commentable);
         box.active = commentable;
@@ -147,7 +147,7 @@ final class ConfirmScreen extends Screen {
             emoji.attach(box, emojiX);
             Button open = addRenderableWidget(Button.builder(Component.empty(), button -> emoji.toggle())
                     .bounds(emojiX, commentY, BUTTON_H, BUTTON_H).build());
-            open.setTooltip(Tooltip.create(text("emoji", "Emoji")));
+            open.setTooltip(Tooltip.create(text("emoji", "Open emoji picker")));
         }
 
         int each = (formWidth - LABEL_W - GAP) / (hasChat ? 2 : 1);
@@ -390,7 +390,7 @@ final class ConfirmScreen extends Screen {
         if (zoom != null) {
             graphics.fill(0, 0, width, height, 0xFF101010);
             draw(graphics, full != null ? full : preview, zoom.left(), zoom.top(), zoom.width(), zoom.height());
-            label(graphics, text("zoom.hint", "Scroll to zoom, drag to move, click or Esc to go back"), width / 2,
+            label(graphics, text("zoom.hint", "Scroll: zoom  Drag: pan  Click / Esc: back"), width / 2,
                     height - 14);
             return;
         }
@@ -424,7 +424,7 @@ final class ConfirmScreen extends Screen {
             return;
         }
         if (preview == null) {
-            graphics.drawCenteredString(font, unreadable ? text("no_preview", "The preview is not available")
+            graphics.drawCenteredString(font, unreadable ? text("no_preview", "Preview unavailable (you can still post)")
                     : text("loading", "Loading..."), width / 2, PREVIEW_TOP + areaHeight / 2 - 4, 0xFFA0A0A0);
             return;
         }
@@ -438,7 +438,7 @@ final class ConfirmScreen extends Screen {
         graphics.fill(previewX - 1, previewY - 1, previewX + previewWidth + 1, previewY + previewHeight + 1,
                 overPreview(mouseX, mouseY) ? 0xFFFFFFFF : 0xFF808080);
         draw(graphics, preview, previewX, previewY, previewWidth, previewHeight);
-        label(graphics, text("zoom", "Click to enlarge"), width / 2, previewY + previewHeight - 12);
+        label(graphics, text("zoom", "Click to view full screen"), width / 2, previewY + previewHeight - 12);
     }
 
     private void label(GuiGraphics graphics, Component line, int center, int y) {

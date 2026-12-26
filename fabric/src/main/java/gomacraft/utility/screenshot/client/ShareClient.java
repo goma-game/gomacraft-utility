@@ -262,7 +262,7 @@ public final class ShareClient {
     private static Component button(String token) {
         // 説明の修飾キーは、各自の設定のもの(固定の「Ctrl」にしない)
         Component hover = Component.translatableWithFallback("gomacraft_utility.screenshot.button.hover",
-                "Post this screenshot to Discord under your name. Hold %s to choose the channel.",
+                "Post to Discord as yourself (%s + click for confirmation)",
                 settings.chooserModifier().label);
         return Component.translatableWithFallback("gomacraft_utility.screenshot.button", "[Post to Discord]")
                 .withStyle(s -> s.withColor(ChatFormatting.AQUA)
@@ -346,7 +346,7 @@ public final class ShareClient {
             if (mc.gui.screen() != null) {
                 // ほかの画面の上に開くと、その画面(持ち物など)を閉じてしまう
                 say("gomacraft_utility.screenshot.auto.screen_open",
-                        "Another screen was open, so the confirmation did not appear. Use the button to post.");
+                        "Another screen was open, so the confirmation screen was not shown. Use the chat button to post.");
                 return;
             }
             confirm(token, taken);
@@ -368,7 +368,7 @@ public final class ShareClient {
             file = TOKENS.get(token);
         }
         if (file == null && POSTED.contains(token)) {
-            say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
+            say("gomacraft_utility.screenshot.already_posted", "Already posted to the selected destination.");
             return Optional.empty();
         }
         if (file == null) {
@@ -401,7 +401,7 @@ public final class ShareClient {
         // 前に片方だけ投稿できた 1 枚は、残りの側だけを送る
         Optional<Target> remaining = LEDGER.remaining(token, target);
         if (remaining.isEmpty()) {
-            say("gomacraft_utility.screenshot.already_posted", "This screenshot has already been posted.");
+            say("gomacraft_utility.screenshot.already_posted", "Already posted to the selected destination.");
             return;
         }
         if (!FLOW.add(clicked, token, found.get(), remaining.get(), comment, auto)) {
@@ -456,7 +456,7 @@ public final class ShareClient {
         if (data.isEmpty()) {
             FLOW.cancel();
             say("gomacraft_utility.screenshot.unreadable",
-                    "Could not read the screenshot, or it is too large to send.");
+                    "Could not read the image, or the file is too large.");
             return;
         }
         Optional<UploadLedger.Pass> pass = pass();
@@ -499,7 +499,7 @@ public final class ShareClient {
                             if (error != null || data.isEmpty()) {
                                 FLOW.cancel();
                                 say("gomacraft_utility.screenshot.unreadable",
-                                        "Could not read the screenshot, or it is too large to send.");
+                                        "Could not read the image, or the file is too large.");
                                 return;
                             }
                             then.accept(data.get());
@@ -510,7 +510,7 @@ public final class ShareClient {
     private static void warnIfCommentLost(ShareFlow.Post post) {
         if (!post.comment().isEmpty() && !serverTakesComments()) {
             say("gomacraft_utility.screenshot.comment_lost",
-                    "This server cannot receive comments, so the screenshot is posted without yours.");
+                    "This server does not support comments; posting the image only.");
         }
     }
 
@@ -581,17 +581,17 @@ public final class ShareClient {
             FLOW.cancel();
         }
         switch (reply.kind()) {
-            case POSTED -> say("gomacraft_utility.screenshot.direct.posted", "Posted the screenshot to Discord.");
+            case POSTED -> say("gomacraft_utility.screenshot.direct.posted", "Posted to Discord.");
             case PARTIAL -> {
                 String done = reply.posted().iterator().next().key();
                 say(Component.translatableWithFallback("gomacraft_utility.screenshot.direct.partial",
-                        "Posted only to %s. Press the button again to post to the other channel.",
+                        "Posted to %s only. Click again to post to the remaining channel.",
                         Component.translatableWithFallback("gomacraft_utility.screenshot.choose." + done, done)));
             }
             case UNKNOWN -> sayUnknown();
             case STOP -> sayStopped(reply.reason());
             case RELAY -> say("gomacraft_utility.screenshot.direct.failed",
-                    "Could not post the screenshot. Try again shortly.");
+                    "Failed to post. Try again in a moment.");
         }
     }
 
@@ -612,21 +612,21 @@ public final class ShareClient {
 
     private static void sayUnknown() {
         say("gomacraft_utility.screenshot.direct.unknown",
-                "Could not confirm the post. Check Discord. If it is not there, wait about 10 minutes and press "
-                        + "the button again.");
+                "Could not confirm whether the screenshot was posted. Check Discord, and try again in about 10 "
+                        + "minutes if it did not appear.");
     }
 
     private static void sayStopped(String reason) {
         switch (reason) {
             case "cooldown" -> say(Result.COOLDOWN.key(), fallback(Result.COOLDOWN));
             case "player_daily", "total_daily" -> say("gomacraft_utility.screenshot.direct.daily",
-                    "The daily limit for posting screenshots has been reached. Try again tomorrow.");
+                    "Daily upload limit reached. Resets at midnight.");
             case "too_large" -> say(Result.TOO_LARGE.key(), fallback(Result.TOO_LARGE));
             // 待っても直らないので、「少し待って」とは言わない
             case "bad_image" -> say("gomacraft_utility.screenshot.unreadable",
-                    "Could not read the screenshot, or it is too large to send.");
+                    "Could not read the image, or the file is too large.");
             default -> say("gomacraft_utility.screenshot.direct.failed",
-                    "Could not post the screenshot. Try again shortly.");
+                    "Failed to post. Try again in a moment.");
         }
     }
 
@@ -719,10 +719,10 @@ public final class ShareClient {
     private static String fallback(Result result) {
         return switch (result) {
             case ACCEPTED -> "The server received the screenshot. Waiting to post to Discord.";
-            case OFF -> "This server does not accept screenshots.";
+            case OFF -> "Posting screenshots is disabled on this server.";
             case BUSY -> "The server is receiving other screenshots. Try again shortly.";
-            case COOLDOWN -> "Wait a little before posting the next screenshot.";
-            case TOO_LARGE -> "The screenshot is too large to post.";
+            case COOLDOWN -> "Slow down or Discord is busy. Try again in a moment.";
+            case TOO_LARGE -> "Image exceeds the size limit.";
             case BAD_IMAGE -> "The server could not read the screenshot.";
             case SPOOL_FULL -> "Too many screenshots are waiting to be posted. Try again later.";
             case BROKEN -> "The screenshot was not received completely. Wait a moment and try again.";
