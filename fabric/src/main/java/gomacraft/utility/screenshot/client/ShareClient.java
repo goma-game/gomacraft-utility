@@ -499,7 +499,7 @@ public final class ShareClient {
                             if (error != null || data.isEmpty()) {
                                 FLOW.cancel();
                                 say("gomacraft_utility.screenshot.unreadable",
-                                        "Could not read the screenshot, or it is too large to post.");
+                                        "Could not read the image, or the file is too large.");
                                 return;
                             }
                             then.accept(data.get());
@@ -719,7 +719,7 @@ public final class ShareClient {
     private static String fallback(Result result) {
         return switch (result) {
             case ACCEPTED -> "The server received the screenshot. Waiting to post to Discord.";
-            case OFF -> "This server does not accept screenshots.";
+            case OFF -> "Posting screenshots is disabled on this server.";
             case BUSY -> "The server is receiving other screenshots. Try again shortly.";
             case COOLDOWN -> "Slow down or Discord is busy. Try again in a moment.";
             case TOO_LARGE -> "Image exceeds the size limit.";

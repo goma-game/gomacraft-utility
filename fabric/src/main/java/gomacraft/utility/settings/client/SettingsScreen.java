@@ -98,7 +98,8 @@ public final class SettingsScreen extends Screen {
                         "gomacraft_utility.settings.failed", "Broken and stopped.")));
             } else if (!usable) {
                 button.setTooltip(Tooltip.create(Component.translatableWithFallback(
-                        "gomacraft_utility.settings.unavailable", "Unavailable.")));
+                        "gomacraft_utility.settings.unavailable",
+                        "Unavailable: a required mod is missing or its version does not match.")));
             } else {
                 button.setTooltip(Tooltip.create(Component.translatableWithFallback(
                         "gomacraft_utility.feature." + id + ".tooltip", "")));

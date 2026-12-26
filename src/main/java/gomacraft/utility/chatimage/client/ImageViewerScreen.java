@@ -25,7 +25,7 @@ final class ImageViewerScreen extends Screen {
     private final DiscordImageUrl url;
 
     ImageViewerScreen(Screen previous, DiscordImageUrl url) {
-        super(Component.translatableWithFallback("gomacraft_utility.chat_image.title", "Image"));
+        super(Component.translatableWithFallback("gomacraft_utility.chat_image.title", "Image viewer"));
         this.previous = previous;
         this.url = url;
     }
