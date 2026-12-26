@@ -102,7 +102,7 @@ final class ConfirmScreen extends Screen {
     ConfirmScreen(Path file, Target target, Optional<ChannelNames> names, String comment, boolean commentable,
             BiConsumer<Target, String> draft, BiConsumer<Target, String> post) {
         super(Component.translatableWithFallback("gomacraft_utility.screenshot.confirm.title",
-                "Post this screenshot to Discord"));
+                "Post Screenshot to Discord"));
         this.file = file;
         this.names = names;
         this.hasChat = names.map(n -> !n.chat().isEmpty()).orElse(true);
@@ -145,8 +145,8 @@ final class ConfirmScreen extends Screen {
             box.setValue(comment);
             box.setResponder(value -> comment = value);
         }
-        box.setHint((commentable ? text("comment.hint", "Comment (optional)")
-                : text("comment.unsupported", "Comments are not available on this server")).copy()
+        box.setHint((commentable ? text("comment.hint", "Add a comment (optional)")
+                : text("comment.unsupported", "This server does not support comments")).copy()
                 .withStyle(ChatFormatting.DARK_GRAY));
         box.setEditable(commentable);
         box.active = commentable;
@@ -156,15 +156,15 @@ final class ConfirmScreen extends Screen {
             emoji.attach(box, emojiX + BUTTON_H);
             Button open = addRenderableWidget(Button.builder(Component.empty(), button -> emoji.toggle())
                     .bounds(emojiX, commentY, BUTTON_H, BUTTON_H).build());
-            open.setTooltip(Tooltip.create(text("emoji", "Emoji")));
+            open.setTooltip(Tooltip.create(text("emoji", "Pick emoji")));
         }
 
         int each = (formWidth - LABEL_W - GAP) / (hasChat ? 2 : 1);
         if (hasChat) {
-            addTarget(formX + LABEL_W, middle, each, Target.CHAT, "Chat channel",
+            addTarget(formX + LABEL_W, middle, each, Target.CHAT, "Chat",
                     names.map(ChannelNames::chat).orElse(""), toChat, on -> toChat = on);
         }
-        addTarget(formX + formWidth - each, middle, each, Target.SCREENSHOT, "Screenshot channel",
+        addTarget(formX + formWidth - each, middle, each, Target.SCREENSHOT, "Screenshots",
                 names.map(ChannelNames::screenshot).orElse(""), toScreenshot, on -> toScreenshot = on);
 
         int half = (formWidth - GAP) / 2;
@@ -408,7 +408,7 @@ final class ConfirmScreen extends Screen {
         if (zoom != null) {
             graphics.fill(0, 0, width, height, 0xFF101010);
             draw(graphics, full != null ? full : preview, zoom.left(), zoom.top(), zoom.width(), zoom.height());
-            label(graphics, text("zoom.hint", "Scroll to zoom, drag to move, click or Esc to go back"), width / 2,
+            label(graphics, text("zoom.hint", "Scroll to zoom · Drag to pan · Click or Esc to close"), width / 2,
                     height - 14);
             return;
         }
@@ -442,8 +442,8 @@ final class ConfirmScreen extends Screen {
             return;
         }
         if (preview == null) {
-            graphics.centeredText(font, unreadable ? text("no_preview", "The preview is not available")
-                    : text("loading", "Loading..."), width / 2, PREVIEW_TOP + areaHeight / 2 - 4, 0xFFA0A0A0);
+            graphics.centeredText(font, unreadable ? text("no_preview", "Preview unavailable (you can still post)")
+                    : text("loading", "Loading preview..."), width / 2, PREVIEW_TOP + areaHeight / 2 - 4, 0xFFA0A0A0);
             return;
         }
         // 縦横の比を保って、空いている所に収める
@@ -456,7 +456,7 @@ final class ConfirmScreen extends Screen {
         graphics.fill(previewX - 1, previewY - 1, previewX + previewWidth + 1, previewY + previewHeight + 1,
                 overPreview(mouseX, mouseY) ? 0xFFFFFFFF : 0xFF808080);
         draw(graphics, preview, previewX, previewY, previewWidth, previewHeight);
-        label(graphics, text("zoom", "Click to enlarge"), width / 2, previewY + previewHeight - 12);
+        label(graphics, text("zoom", "Click to zoom"), width / 2, previewY + previewHeight - 12);
     }
 
     private void label(GuiGraphicsExtractor graphics, Component line, int center, int y) {

@@ -83,7 +83,7 @@ final class ChatBar {
                 hovered || picker.isOpen() ? 0xFFFFFFFF : 0xFFA0A0A0);
         if (hovered && !picker.isOpen()) {
             graphics.setTooltipForNextFrame(
-                    Component.translatableWithFallback("gomacraft_utility.emoji.open", "Emoji"), mouseX, mouseY);
+                    Component.translatableWithFallback("gomacraft_utility.emoji.open", "Pick emoji"), mouseX, mouseY);
         }
     }
 }
