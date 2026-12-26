@@ -1,7 +1,5 @@
 package gomacraft.utility.emiae.client;
 
-import static gomacraft.utility.emiae.client.BadgeText.drawText;
-
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
@@ -10,7 +8,6 @@ import appeng.core.AEConfig;
 import appeng.menu.me.common.GridInventoryEntry;
 import appeng.menu.me.common.IClientRepo;
 import appeng.menu.me.common.MEStorageMenu;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
@@ -31,9 +28,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.material.Fluid;
@@ -41,7 +36,6 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.fluids.FluidStack;
-import org.joml.Matrix4f;
 
 /**
  * EMI の一覧の品に、AE のネットワークの在庫数(右下。EMI ができる数を右下に出す欄では左下)と「クラフト可」の印
@@ -154,21 +148,14 @@ public final class StockBadges {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        Font font = mc.font;
         boolean largeFonts = AEConfig.instance().isUseLargeFonts();
         AmountFormat format = largeFonts ? AmountFormat.SLOT_LARGE_FONT : AmountFormat.SLOT;
         GuiGraphics graphics = context.raw();
         PoseStack pose = graphics.pose();
         List<? extends EmiIngredient> stacks = space.getStacks();
         int i = startIndex;
-        MultiBufferSource.BufferSource buffer = null;
-        Matrix4f mainMatrix = null;
-        Matrix4f smallMatrix = null;
-        // 右上の札の行列の土台(z + 200 まで)と、札ごとに倍率を掛け直す作業用の行列
-        Matrix4f base = null;
-        Matrix4f cornerMatrix = null;
-        boolean blendDisabled = false;
-        // 品の絵より上に描く高さ(z + 200)を行列に乗せ、テキスト描画を 1 バッチにまとめる
+        // 描く品が 1 つでも在れば始める(区画の全部の札を 1 回にまとめて描く)
+        BadgeText text = null;
         pose.pushPose();
         try {
             outer:
@@ -183,40 +170,30 @@ public final class StockBadges {
                     if (stock == null || (stock.stored() <= 0 && !stock.craftable())) {
                         continue;
                     }
-                    if (buffer == null) {
-                        base = new Matrix4f(pose.last().pose()).translate(0.0f, 0.0f, BadgeLayout.Z_OFFSET);
-                        float mainScale = BadgeLayout.scale(largeFonts);
-                        mainMatrix = new Matrix4f(base).scale(mainScale, mainScale, mainScale);
-                        smallMatrix = largeFonts
-                                ? new Matrix4f(base)
-                                        .scale(BadgeLayout.SCALE_SMALL, BadgeLayout.SCALE_SMALL, BadgeLayout.SCALE_SMALL)
-                                : mainMatrix;
-                        cornerMatrix = new Matrix4f();
-                        buffer = mc.renderBuffers().bufferSource();
-                        RenderSystem.disableBlend();
-                        blendDisabled = true;
+                    if (text == null) {
+                        text = BadgeText.begin(mc, pose, largeFonts);
                     }
                     // EMI は品を (cx + 1, cy + 1) に 16 × 16 で描く
                     int x = space.getX(xo, yo) + 1;
                     int y = space.getY(xo, yo) + 1;
                     TopBand band = topBand(ingredient);
                     if (band != TopBand.NONE) {
-                        drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock,
-                                (EmiFavorite) ingredient, band == TopBand.BEFORE_FAVORITE_MARK);
+                        drawCornerBadge(text, key, x, y, stock, (EmiFavorite) ingredient,
+                                band == TopBand.BEFORE_FAVORITE_MARK);
                     } else {
-                        drawBadge(font, buffer, mainMatrix, smallMatrix, largeFonts, format, key, x, y, stock);
+                        // 数の書き方は AE2 自身の formatAmount。字の大きさは AE2 の設定「大きな字」に従う
+                        text.drawSlot(x, y, stock.stored() > 0, stock.craftable(),
+                                () -> AMOUNT_LABELS.getOrFormat(key, stock.stored(), largeFonts,
+                                        () -> key.formatAmount(stock.stored(), format)));
                     }
                 }
             }
         } finally {
             try {
-                if (buffer != null) {
-                    buffer.endBatch();
+                if (text != null) {
+                    text.end();
                 }
             } finally {
-                if (blendDisabled) {
-                    RenderSystem.enableBlend();
-                }
                 pose.popPose();
             }
         }
@@ -238,32 +215,6 @@ public final class StockBadges {
         }
         for (int j = r[2]; j < r[3]; j++) {
             RemoteStock.prefetch(keyOf(stacks.get(j)), now);
-        }
-    }
-
-    /**
-     * AE2 の端末の品の欄と同じ描き方にする({@code MEStorageScreen#renderSlot} と同じ並び。字の大きさ・位置・数の書き方は
-     * AE2 自身の {@code StackSizeRenderer} と {@code formatAmount} 準拠で、AE2 の設定「大きな字」にも従う)。
-     *
-     * <ul>
-     *   <li>在庫が無くて作れる: 右下に「+」だけ。</li>
-     *   <li>在庫が在る: 右下に数。作れるなら、左上に小さな「+」も。</li>
-     * </ul>
-     */
-    private static void drawBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f mainMatrix,
-            Matrix4f smallMatrix, boolean largeFonts, AmountFormat format, AEKey key, int x, int y,
-            StockIndex.Stock stock) {
-        if (stock.stored() <= 0) {
-            if (stock.craftable()) {
-                drawBatchText(font, buffer, mainMatrix, x, y, "+", largeFonts);
-            }
-            return;
-        }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), largeFonts,
-                () -> key.formatAmount(stock.stored(), format));
-        drawBatchText(font, buffer, mainMatrix, x, y, label, largeFonts);
-        if (stock.craftable()) {
-            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
         }
     }
 
@@ -313,42 +264,18 @@ public final class StockBadges {
      * ({@link BadgeLayout#MIN_READABLE_SCALE})で収まる幅が無いときだけ、上の帯(右上)へ逃がす。上の帯でも、左上の
      * 「+」と、お気に入りのレシピでは EMI の印を避け、それでも読める大きさに満たなければ、大きいほうに描く。
      */
-    private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
-            Matrix4f cornerMatrix, Matrix4f smallMatrix, AEKey key, int x, int y, StockIndex.Stock stock,
+    private static void drawCornerBadge(BadgeText text, AEKey key, int x, int y, StockIndex.Stock stock,
             EmiFavorite favorite, boolean beforeFavoriteMark) {
         if (stock.craftable()) {
-            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+", false);
+            text.drawCraftable(x, y);
         }
         if (stock.stored() <= 0) {
             return;
         }
         String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> key.formatAmount(stock.stored(), AmountFormat.SLOT_LARGE_FONT));
-        int width = font.width(label);
-        long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
-        int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
-        BadgeLayout.StockPlacement place = BadgeLayout.placeStock(x, countWidth, stock.craftable(),
-                font.width("+"), beforeFavoriteMark, width);
-        float scale = place.scale();
-        if (scale <= 0.0f) {
-            return;
-        }
-        cornerMatrix.set(base).scale(scale, scale, scale);
-        if (place.bottomLeft()) {
-            drawText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, scale),
-                    BadgeLayout.bottomLeftY(y, scale));
-        } else {
-            drawText(font, buffer, cornerMatrix, label,
-                    BadgeLayout.cornerX(BadgeLayout.cornerRight(x, beforeFavoriteMark), width, scale),
-                    BadgeLayout.cornerY(y, scale));
-        }
-    }
-
-    /** 数の札を、AE2 と同じ位置(品の右下)で描く。 */
-    private static void drawBatchText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
-            float x, float y, String text, boolean largeFonts) {
-        drawText(font, buffer, matrix, text, BadgeLayout.labelX(x, font.width(text), largeFonts),
-                BadgeLayout.labelY(y, largeFonts));
+        text.drawCorner(x, y, label, ((ItemEmiStack) favorite.getStack()).getAmount(), stock.craftable(),
+                beforeFavoriteMark);
     }
 
     /** 開いている端末の写しで索引を新しくする。端末が開いていなければ索引を空にして false。 */

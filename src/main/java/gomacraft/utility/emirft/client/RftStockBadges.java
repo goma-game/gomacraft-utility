@@ -1,8 +1,5 @@
 package gomacraft.utility.emirft.client;
 
-import static gomacraft.utility.emiae.client.BadgeText.drawText;
-
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
@@ -16,6 +13,7 @@ import gomacraft.utility.emiae.BadgeLayout;
 import gomacraft.utility.emiae.NeighbourPages;
 import gomacraft.utility.emiae.SlotAmounts;
 import gomacraft.utility.emiae.StockIndex;
+import gomacraft.utility.emiae.client.BadgeText;
 import gomacraft.utility.emiae.client.StockClaims;
 import gomacraft.utility.emirft.EmiRftFeatures;
 import gomacraft.utility.emirft.net.RftStockPayloads;
@@ -26,14 +24,11 @@ import java.util.Optional;
 import mcjty.rftoolsstorage.modules.scanner.blocks.StorageScannerContainer;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import org.joml.Matrix4f;
 
 /**
  * EMI の一覧の品に、開いている RFTools Storage のストレージ スキャナーの在庫数と「クラフト可」の印を描く(#132)。置き場・
@@ -123,17 +118,11 @@ public final class RftStockBadges {
         boolean askedAny = !closed;
         long now = Util.getMillis();
         Minecraft mc = Minecraft.getInstance();
-        Font font = mc.font;
         GuiGraphics graphics = context.raw();
         PoseStack pose = graphics.pose();
         List<? extends EmiIngredient> stacks = space.getStacks();
         int i = startIndex;
-        MultiBufferSource.BufferSource buffer = null;
-        Matrix4f mainMatrix = null;
-        Matrix4f smallMatrix = null;
-        Matrix4f base = null;
-        Matrix4f cornerMatrix = null;
-        boolean blendDisabled = false;
+        BadgeText text = null;
         pose.pushPose();
         try {
             outer:
@@ -162,37 +151,29 @@ public final class RftStockBadges {
                             || (stock.stored() <= 0 && !stock.craftable())) {
                         continue;
                     }
-                    if (buffer == null) {
-                        base = new Matrix4f(pose.last().pose()).translate(0.0f, 0.0f, BadgeLayout.Z_OFFSET);
-                        float mainScale = BadgeLayout.scale(false);
-                        mainMatrix = new Matrix4f(base).scale(mainScale, mainScale, mainScale);
-                        smallMatrix = mainMatrix;
-                        cornerMatrix = new Matrix4f();
-                        buffer = mc.renderBuffers().bufferSource();
-                        RenderSystem.disableBlend();
-                        blendDisabled = true;
+                    if (text == null) {
+                        text = BadgeText.begin(mc, pose, false);
                     }
                     // EMI は品を (cx + 1, cy + 1) に 16 × 16 で描く
                     int x = space.getX(xo, yo) + 1;
                     int y = space.getY(xo, yo) + 1;
                     int band = topBand(ingredient);
                     if (band != NONE) {
-                        drawCornerBadge(font, buffer, base, cornerMatrix, smallMatrix, key, x, y, stock,
-                                (EmiFavorite) ingredient, band == BEFORE_FAVORITE_MARK);
+                        drawCornerBadge(text, key, x, y, stock, (EmiFavorite) ingredient,
+                                band == BEFORE_FAVORITE_MARK);
                     } else {
-                        drawBadge(font, buffer, mainMatrix, smallMatrix, key, x, y, stock);
+                        text.drawSlot(x, y, stock.stored() > 0, stock.craftable(),
+                                () -> AMOUNT_LABELS.getOrFormat(key, stock.stored(), false,
+                                        () -> SlotAmounts.format(stock.stored(), SlotAmounts.SLOT)));
                     }
                 }
             }
         } finally {
             try {
-                if (buffer != null) {
-                    buffer.endBatch();
+                if (text != null) {
+                    text.end();
                 }
             } finally {
-                if (blendDisabled) {
-                    RenderSystem.enableBlend();
-                }
                 pose.popPose();
             }
         }
@@ -246,23 +227,6 @@ public final class RftStockBadges {
         return menu;
     }
 
-    /** 右下の数と左上の「+」(ほかの側の {@code drawBadge} と同じ並び)。 */
-    private static void drawBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f mainMatrix,
-            Matrix4f smallMatrix, RftStockPayloads.Key key, int x, int y, StockIndex.Stock stock) {
-        if (stock.stored() <= 0) {
-            if (stock.craftable()) {
-                drawBatchText(font, buffer, mainMatrix, x, y, "+");
-            }
-            return;
-        }
-        String label = AMOUNT_LABELS.getOrFormat(key, stock.stored(), false,
-                () -> SlotAmounts.format(stock.stored(), SlotAmounts.SLOT));
-        drawBatchText(font, buffer, mainMatrix, x, y, label);
-        if (stock.craftable()) {
-            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+");
-        }
-    }
-
     private static final int NONE = 0;
     private static final int TOP_RIGHT = 1;
     private static final int BEFORE_FAVORITE_MARK = 2;
@@ -280,42 +244,20 @@ public final class RftStockBadges {
     }
 
     /** できる数が右下に出る欄: 在庫の数は左下(幅が無ければ右上)、作れる印は左上の小さな「+」(ほかの側と同じ)。 */
-    private static void drawCornerBadge(Font font, MultiBufferSource.BufferSource buffer, Matrix4f base,
-            Matrix4f cornerMatrix, Matrix4f smallMatrix, RftStockPayloads.Key key, int x, int y,
+    private static void drawCornerBadge(BadgeText text, RftStockPayloads.Key key, int x, int y,
             StockIndex.Stock stock, EmiFavorite favorite, boolean beforeFavoriteMark) {
         if (stock.craftable()) {
-            drawBatchText(font, buffer, smallMatrix, x - 11, y - 11, "+");
+            text.drawCraftable(x, y);
         }
         if (stock.stored() <= 0) {
             return;
         }
         String label = CORNER_LABELS.getOrFormat(key, stock.stored(), true,
                 () -> SlotAmounts.format(stock.stored(), SlotAmounts.SLOT_LARGE_FONT));
-        int width = font.width(label);
-        long amount = ((ItemEmiStack) favorite.getStack()).getAmount();
-        int countWidth = BadgeLayout.emiCountWidth(font.width(Long.toString(amount)));
-        BadgeLayout.StockPlacement place = BadgeLayout.placeStock(x, countWidth, stock.craftable(),
-                font.width("+"), beforeFavoriteMark, width);
-        float scale = place.scale();
-        if (scale <= 0.0f) {
-            return;
-        }
-        cornerMatrix.set(base).scale(scale, scale, scale);
-        if (place.bottomLeft()) {
-            drawText(font, buffer, cornerMatrix, label, BadgeLayout.bottomLeftX(x, scale),
-                    BadgeLayout.bottomLeftY(y, scale));
-        } else {
-            drawText(font, buffer, cornerMatrix, label,
-                    BadgeLayout.cornerX(BadgeLayout.cornerRight(x, beforeFavoriteMark), width, scale),
-                    BadgeLayout.cornerY(y, scale));
-        }
+        text.drawCorner(x, y, label, ((ItemEmiStack) favorite.getStack()).getAmount(), stock.craftable(),
+                beforeFavoriteMark);
     }
 
-    private static void drawBatchText(Font font, MultiBufferSource.BufferSource buffer, Matrix4f matrix,
-            float x, float y, String text) {
-        drawText(font, buffer, matrix, text, BadgeLayout.labelX(x, font.width(text), false),
-                BadgeLayout.labelY(y, false));
-    }
     /** 一覧の 1 枠の品(1 つだけの品の枠。タグなど複数の品の枠・液体は null)。 */
     static EmiStack singleStack(EmiIngredient ingredient) {
         if (ingredient instanceof EmiFavorite favorite) {
