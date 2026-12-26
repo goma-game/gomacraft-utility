@@ -1,0 +1,59 @@
+gomacraft_utility (NeoForge) - licenses and notices
+
+gomacraft_utility is licensed under the MIT License (LICENSE_gomacraft_utility), except for the parts listed below.
+
+----------------------------------------------------------------------------------------------------------------------
+Applied Energistics 2 - stock count labels
+----------------------------------------------------------------------------------------------------------------------
+
+  Applied Energistics 2 (neoforge/v19.2.18)
+  https://github.com/AppliedEnergistics/Applied-Energistics-2
+  Copyright (c) 2013 - 2015, AlgorithmX2
+
+  The Java files in lgpl-source/ are derived from Applied Energistics 2 (StackSizeRenderer, ReadableNumberConverter) and were
+  modified for gomacraft_utility in 2026. They are licensed under the GNU Lesser General Public License, version 3 or
+  (at your option) any later version. The full texts are LGPL-3.0.txt and GPL-3.0.txt. The complete source code of these
+  files is in lgpl-source/, and you may replace the compiled classes in this jar with your own modified version
+  (lgpl-source/BUILD.txt explains how).
+
+  They are distributed in the hope that they will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+  of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+
+----------------------------------------------------------------------------------------------------------------------
+Parts under the MIT License
+----------------------------------------------------------------------------------------------------------------------
+
+  Applied Energistics 2 API (AEKeyType)
+  https://github.com/AppliedEnergistics/Applied-Energistics-2
+  Copyright (c) 2013 AlgorithmX2
+
+  Create (mc1.21.1-6.0.10; CreateQuickOrder)
+  https://github.com/Creators-of-Create/Create
+  Copyright (c) The Create Team / The Creators of Create
+
+  Refined Storage - EMI Integration 1.0.0 (HoverIngredient)
+  https://github.com/refinedmods/refinedstorage-emi-integration
+  Copyright (c) 2024 - 2025 Refined Mods
+
+  Refined Storage - JEI Integration 1.0.0 (JeiIngredient)
+  https://github.com/refinedmods/refinedstorage-jei-integration
+  Copyright (c) 2024 - 2026 Refined Mods
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+  persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+  COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+  OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------------------------------------------------------
+Emoji names
+----------------------------------------------------------------------------------------------------------------------
+
+  See gomacraft_utility/unicode_emoji/NOTICE.txt in this jar.
