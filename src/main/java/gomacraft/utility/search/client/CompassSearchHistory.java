@@ -51,7 +51,20 @@ public final class CompassSearchHistory {
         SearchHistoryOverlay.loadStore();
         // 前の 1 つの帳は、両方の帳へ写して分ける(今の記録を失わない。分けた後は写さない)
         SearchHistoryOverlay.splitScope(OLD_SCOPE, List.of(NATURES_SCOPE, EXPLORERS_SCOPE));
-        SearchHistoryOverlay.Host natures = new SearchHistoryOverlay.Host() {
+        // コンパスごとに別のウィンドウと帳(同じ機能 compass_search_history の中)。⚠ 入っているコンパスの分だけ作る:
+        // 下の無名クラスは、作るだけでそのコンパスのクラスを読む(検証のため)。無いと、機能ごと FAILED になる
+        if (Features.registry().isLoaded(SearchFeatures.NATURESCOMPASS_SEARCH)) {
+            new SearchHistoryOverlay(SearchFeatures.COMPASS_SEARCH_HISTORY, NATURES_SCOPE,
+                    List.of(natures())).register();
+        }
+        if (Features.registry().isLoaded(SearchFeatures.EXPLORERSCOMPASS_SEARCH)) {
+            new SearchHistoryOverlay(SearchFeatures.COMPASS_SEARCH_HISTORY, EXPLORERS_SCOPE,
+                    List.of(explorers())).register();
+        }
+    }
+
+    private static SearchHistoryOverlay.Host natures() {
+        return new SearchHistoryOverlay.Host() {
             @Override
             public EditBox field(Screen screen) {
                 // accessor が当たっているかを問う(isLoaded)。⚠ isOn にしない: 英語名の検索を設定の画面で止めると、
@@ -77,7 +90,10 @@ public final class CompassSearchHistory {
                 return compassSideRight(screen);
             }
         };
-        SearchHistoryOverlay.Host explorers = new SearchHistoryOverlay.Host() {
+    }
+
+    private static SearchHistoryOverlay.Host explorers() {
+        return new SearchHistoryOverlay.Host() {
             @Override
             public EditBox field(Screen screen) {
                 return Features.registry().isLoaded(SearchFeatures.EXPLORERSCOMPASS_SEARCH)
@@ -101,8 +117,5 @@ public final class CompassSearchHistory {
                 return compassSideRight(screen);
             }
         };
-        // コンパスごとに別のウィンドウと帳(同じ機能 compass_search_history の中)
-        new SearchHistoryOverlay(SearchFeatures.COMPASS_SEARCH_HISTORY, NATURES_SCOPE, List.of(natures)).register();
-        new SearchHistoryOverlay(SearchFeatures.COMPASS_SEARCH_HISTORY, EXPLORERS_SCOPE, List.of(explorers)).register();
     }
 }

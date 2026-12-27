@@ -72,6 +72,25 @@ class FeatureRegistryTest {
     }
 
     @Test
+    void anyOfModsNeedsOnlyOne() {
+        Feature either = new Feature() {
+            @Override
+            public String id() {
+                return "either";
+            }
+
+            @Override
+            public List<String> anyOfMods() {
+                return List.of("one", "two");
+            }
+        };
+        assertEquals("gomacraft_utility: features either=off(mod missing: one / two)", FeatureRegistry.evaluate(
+                List.of(either), mods(Map.of()), FeatureConfig.empty(), line -> { }).line());
+        assertTrue(FeatureRegistry.evaluate(
+                List.of(either), mods(Map.of("two", "1.0")), FeatureConfig.empty(), line -> { }).isOn("either"));
+    }
+
+    @Test
     void badVersionRangeIsFailedNotSilentlyOff() {
         FeatureRegistry registry = FeatureRegistry.evaluate(
                 List.of(feature("typo", true, Requirement.of("ae2", "19.0,20"))),

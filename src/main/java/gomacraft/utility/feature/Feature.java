@@ -22,6 +22,11 @@ public interface Feature {
         return List.of();
     }
 
+    /** どれか 1 つが入っていればよい Mod の id(空なら問わない)。1 つも無ければ {@code off(mod missing: …)} になる。 */
+    default List<String> anyOfMods() {
+        return List.of();
+    }
+
     /**
      * 画面にだけ効く機能か。true なら専用サーバでは {@code off(client only)} にする(mixin を client の欄に
      * 置いても、サーバの 1 行に {@code on} と出て、効いていないのに効いて見えるのを避ける)。
