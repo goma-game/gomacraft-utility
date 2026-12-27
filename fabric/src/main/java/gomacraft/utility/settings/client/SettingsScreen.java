@@ -7,12 +7,14 @@ import gomacraft.utility.feature.FeatureConfig;
 import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.settings.ClientSettings;
 import gomacraft.utility.settings.Settings;
+import gomacraft.utility.settings.TextWrap;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.IntUnaryOperator;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -46,6 +48,8 @@ public final class SettingsScreen extends Screen {
     private static final int HEIGHT = 20;
     private static final int GAP = 4;
     private static final int TOP = 40;
+    /** ツールチップの 1 行の幅。バニラの {@code Tooltip} が折る幅と同じにする({@link #tooltip})。 */
+    private static final int TOOLTIP_WIDTH = 170;
 
     private final Screen parent;
     private final FeatureRegistry registry = Features.registry();
@@ -94,14 +98,14 @@ public final class SettingsScreen extends Screen {
                     .create(0, 0, columnWidth, HEIGHT, label, (b, value) -> features.put(id, value));
             button.active = usable;
             if (registry.isFailed(id)) {
-                button.setTooltip(Tooltip.create(Component.translatableWithFallback(
+                button.setTooltip(tooltip(Component.translatableWithFallback(
                         "gomacraft_utility.settings.failed", "Broken and stopped.")));
             } else if (!usable) {
-                button.setTooltip(Tooltip.create(Component.translatableWithFallback(
+                button.setTooltip(tooltip(Component.translatableWithFallback(
                         "gomacraft_utility.settings.unavailable",
                         "Unavailable: a required mod is missing or its version does not match.")));
             } else {
-                button.setTooltip(Tooltip.create(Component.translatableWithFallback(
+                button.setTooltip(tooltip(Component.translatableWithFallback(
                         "gomacraft_utility.feature." + id + ".tooltip", "")));
             }
             place(button);
@@ -112,7 +116,7 @@ public final class SettingsScreen extends Screen {
             } else if (setting instanceof ClientSettings.Bool bool) {
                 CycleButton<Boolean> button = CycleButton.onOffBuilder((Boolean) values.get(bool))
                         .create(0, 0, columnWidth, HEIGHT, label(bool), (b, value) -> values.put(bool, value));
-                button.setTooltip(Tooltip.create(
+                button.setTooltip(tooltip(
                         Component.translatableWithFallback(bool.translationKey() + ".tooltip", "")));
                 place(button);
             }
@@ -137,8 +141,26 @@ public final class SettingsScreen extends Screen {
                         (String) values.get(choice))
                 .withValues(choice.choices())
                 .create(0, 0, columnWidth, HEIGHT, label(choice), (b, value) -> values.put(choice, value));
-        button.setTooltip(Tooltip.create(Component.translatableWithFallback(choice.translationKey() + ".tooltip", "")));
+        button.setTooltip(tooltip(Component.translatableWithFallback(choice.translationKey() + ".tooltip", "")));
         return button;
+    }
+
+    /**
+     * 説明のツールチップ。バニラは空白で語を区切るので、日本語の文がおかしな所で折れる。先に {@link TextWrap} で折った行を
+     * 渡す。
+     *
+     * <p>⚠ バニラは渡した行も {@link #TOOLTIP_WIDTH} で折り直す。{@link TextWrap} は行の終わりへ寄せた句読点の分だけ幅を
+     * 越えるので、全部の行が収まるまで折る幅を縮める。読み上げには、折る前の文を渡す。
+     */
+    private Tooltip tooltip(Component text) {
+        IntUnaryOperator width = c -> font.width(Character.toString(c));
+        int max = TOOLTIP_WIDTH;
+        List<String> lines = TextWrap.wrap(text.getString(), width, max);
+        while (max > TOOLTIP_WIDTH / 2
+                && lines.stream().anyMatch(line -> line.codePoints().map(width).sum() > TOOLTIP_WIDTH)) {
+            lines = TextWrap.wrap(text.getString(), width, --max);
+        }
+        return Tooltip.create(Component.literal(String.join("\n", lines)), text);
     }
 
     private static Component label(ClientSettings.Setting<?> setting) {

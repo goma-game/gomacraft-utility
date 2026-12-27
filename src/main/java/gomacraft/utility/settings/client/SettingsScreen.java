@@ -905,7 +905,9 @@ public final class SettingsScreen extends Screen {
             }
             int y = top + (height - 8) / 2;
             graphics.drawString(font, text, x, y, tab ? COLOR_TEXT : COLOR_HEADER);
-            int textEnd = x + font.width(text);
+            // ⚠ 字の並び(FormattedCharSequence)で測る。Component のままだと、Emojiful が書式を落として測り(太字は 1 字に
+            // つき 1 広い)、件数と線が名前に重なる
+            int textEnd = x + font.width(text.getVisualOrderText());
             if (isCollapsed) {
                 String suffix = " (" + itemCount + ")";
                 graphics.drawString(font, suffix, textEnd, y, COLOR_DIM);
