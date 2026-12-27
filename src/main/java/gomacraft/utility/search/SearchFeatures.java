@@ -210,8 +210,8 @@ public final class SearchFeatures {
                             gomacraft.utility.search.client.EnglishNames.install(context, EXPLORERSCOMPASS_SEARCH);
                             Settings.client().register(CompassFilterSettings.EXPLORERS);
                         }),
-                // 要る Mod は書かない(どちらかのコンパスがあれば出す —— 中で、有効なコンパスの検索の機能だけを使う)
-                feature(COMPASS_SEARCH_HISTORY, List.of(),
+                // どちらかのコンパスがあれば出す(中で、有効なコンパスの検索の機能だけを使う)
+                feature(COMPASS_SEARCH_HISTORY, List.of(), List.of("naturescompass", "explorerscompass"),
                         context -> gomacraft.utility.search.client.CompassSearchHistory.init(context)),
                 feature(MCJTYLIB_TEXT, List.of(Requirement.of("mcjtylib")), context -> {
                 }));
@@ -223,6 +223,10 @@ public final class SearchFeatures {
     }
 
     private static Feature feature(String id, List<Requirement> requirements, Init init) {
+        return feature(id, requirements, List.of(), init);
+    }
+
+    private static Feature feature(String id, List<Requirement> requirements, List<String> anyOfMods, Init init) {
         return new Feature() {
             @Override
             public String id() {
@@ -232,6 +236,11 @@ public final class SearchFeatures {
             @Override
             public List<Requirement> requirements() {
                 return requirements;
+            }
+
+            @Override
+            public List<String> anyOfMods() {
+                return anyOfMods;
             }
 
             @Override

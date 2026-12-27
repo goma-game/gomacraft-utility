@@ -147,6 +147,9 @@ public final class FeatureRegistry {
                 }
             }
         }
+        if (!f.anyOfMods().isEmpty() && f.anyOfMods().stream().allMatch(id -> mods.version(id).isEmpty())) {
+            return new FeatureStatus(f.id(), FeatureState.OFF, "mod missing: " + String.join(" / ", f.anyOfMods()));
+        }
         return new FeatureStatus(f.id(), FeatureState.ON, null);
     }
 
