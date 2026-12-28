@@ -241,6 +241,8 @@
   "gomacraft_utility.feature.emi_tag_ingredient_index.tooltip": "EMI 読み込み時のタグ材料の処理を速くします。",
   "gomacraft_utility.feature.emi_crafting_remainders": "EMI の残アイテム処理を速くする",
   "gomacraft_utility.feature.emi_crafting_remainders.tooltip": "EMI 読み込み時に、クラフト後に残るアイテムの処理を速くします。",
+  "gomacraft_utility.feature.emi_recipe_table_size": "【仮】EMI のレシピ表を速く作る",
+  "gomacraft_utility.feature.emi_recipe_table_size.tooltip": "【仮】EMI 読み込み時の、レシピの表を作る処理を速くします。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクショを撮るとチャットに投稿ボタンが出ます。サーバー経由か中継サービス（Cloudflare）経由かは、サーバー側の設定で決まります。",
   "key.gomacraft_utility.ae2_fill_search": "ホバー中のアイテムをターミナルの検索欄に入力",
