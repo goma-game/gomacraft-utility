@@ -62,6 +62,21 @@ public final class InboxState {
     }
 
     /**
+     * 今は新しい送りを始められないか(1 人 1 本・間隔・全体の本数)。始められれば null。{@link #accept} も同じ判定で断る。
+     * 呼び手は、断ると決まっている送りのために置き場を読まないよう、先にこれを問う(#241)。
+     */
+    public Result refusal(UUID player, long now) {
+        if (uploads.containsKey(player)) {
+            return Result.BUSY;
+        }
+        Long last = lastStart.get(player);
+        if (last != null && now - last < ScreenshotRules.COOLDOWN_MILLIS) {
+            return Result.COOLDOWN;
+        }
+        return uploads.size() + writing >= ScreenshotRules.MAX_IN_FLIGHT ? Result.BUSY : null;
+    }
+
+    /**
      * 1 個の切れ端を受ける。
      *
      * @param spoolFull 置き場が上限に達しているか(最初の切れ端でだけ見る)
@@ -72,15 +87,9 @@ public final class InboxState {
         if (index == 0) {
             Pending pending = comments.remove(player);
             String comment = pending != null && pending.upload == upload ? pending.text : "";
-            if (current != null) {
-                return Step.reply(Result.BUSY);
-            }
-            Long last = lastStart.get(player);
-            if (last != null && now - last < ScreenshotRules.COOLDOWN_MILLIS) {
-                return Step.reply(Result.COOLDOWN);
-            }
-            if (uploads.size() + writing >= ScreenshotRules.MAX_IN_FLIGHT) {
-                return Step.reply(Result.BUSY);
+            Result refusal = refusal(player, now);
+            if (refusal != null) {
+                return Step.reply(refusal);
             }
             if (ScreenshotRules.Target.of(target).isEmpty()) {
                 // 知らない行き先は受けない(チャンネルを選ぶのはサーバの外の Bot の宣言だけ)

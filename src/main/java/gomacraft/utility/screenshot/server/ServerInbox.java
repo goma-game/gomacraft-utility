@@ -87,8 +87,10 @@ public final class ServerInbox {
     }
 
     private static void accept(ServerPlayer player, ScreenshotPayloads.Chunk chunk) {
+        long now = Util.getMillis();
         boolean spoolFull = false;
-        if (chunk.index() == 0) {
+        // 間隔などで断る送りのためには置き場を読まない(断るのは下の STATE.accept)
+        if (chunk.index() == 0 && STATE.refusal(player.getUUID(), now) == null) {
             try {
                 spoolFull = Spool.full(spool(), chunk.total());
             } catch (Exception e) {
@@ -98,7 +100,7 @@ public final class ServerInbox {
             }
         }
         InboxState.Step step = STATE.accept(player.getUUID(), chunk.upload(), chunk.total(), chunk.index(),
-                chunk.target(), chunk.data(), Util.getMillis(), spoolFull);
+                chunk.target(), chunk.data(), now, spoolFull);
         if (step.result() != null) {
             reply(player, chunk.upload(), step.result());
         }
