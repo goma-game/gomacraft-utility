@@ -30,6 +30,7 @@ ALLOWED_REPOS = {
     SELF,
     "omeranha/mekaweapons",  # Meka-Gun の専用サーバの直しの出典
     "gradle/gradle",  # Gradle の wrapper(gradlew)の中のコメント
+    "renovatebot/renovate",  # Renovate が、自分の PR の本文に自分のお知らせへのリンクを載せる
     "refinedmods/refinedstorage-emi-integration",  # rs_emi_hover_fix が回り道をする上流の不具合と、写した変換の出典
 }
 

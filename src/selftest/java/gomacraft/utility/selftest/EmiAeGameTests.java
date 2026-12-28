@@ -1,6 +1,10 @@
 package gomacraft.utility.selftest;
 
+import appeng.api.networking.IGrid;
+import appeng.api.networking.crafting.ICraftingService;
+import appeng.api.networking.storage.IStorageService;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
@@ -13,9 +17,12 @@ import gomacraft.utility.netlist.ListParts;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListState;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -70,6 +77,60 @@ public final class EmiAeGameTests {
         helper.assertFalse(reply.reachable(), "端末を持たない人に届くと答えた: " + reply);
         helper.assertTrue(reply.entries().isEmpty(), "届かないのに数を答えた: " + reply);
         helper.succeed();
+    }
+
+    /**
+     * 在庫の読みが例外を投げても(倉庫のアドオンの不具合など)、その問いだけが「届かない」になり、次の問いには答えること
+     * (#240)。仮の倉庫は AE2 と同じく、集める前に「更新済み」にする: 印を戻さないと、次の問いが集めかけの数(2)になる。
+     * 本番の受け手と同じく {@code Features.guard} の中で呼ぶ: 例外が guard まで届くと機能が FAILED になり、
+     * 次の問いの中身は走らない。
+     */
+    @GameTest(template = "empty")
+    public static void aThrowingStorageFailsOnlyThatStockQuery(GameTestHelper helper) {
+        AEKey diamond = AEItemKey.of(Items.DIAMOND);
+        KeyCounter counter = new KeyCounter();
+        boolean[] stale = {true};
+        boolean[] threw = {false};
+        IStorageService storage = fake(IStorageService.class, Map.of("invalidateCache", () -> {
+            stale[0] = true;
+            return null;
+        }, "getCachedInventory", () -> {
+            if (stale[0]) {
+                stale[0] = false;
+                counter.clear();
+                counter.add(diamond, 2);
+                if (!threw[0]) {
+                    threw[0] = true;
+                    throw new IllegalStateException("selftest: 倉庫の例外");
+                }
+                counter.add(diamond, 3);
+            }
+            return counter;
+        }));
+        ICraftingService crafting = fake(ICraftingService.class, Map.of("isCraftable", () -> true));
+        IGrid grid = fake(IGrid.class, Map.of("getStorageService", () -> storage, "getCraftingService", () -> crafting));
+        List<StockPayloads.Reply> replies = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            Features.guard(EmiAeFeatures.STOCK_QUERY,
+                    () -> replies.add(ServerStock.answer(() -> grid, List.of(diamond))));
+        }
+        helper.assertTrue(replies.size() == 2, "例外の後の問いに答えていない(機能ごと止まった): " + replies);
+        helper.assertFalse(replies.get(0).reachable(), "例外を投げた問いに「届く」と答えた: " + replies.get(0));
+        helper.assertTrue(replies.get(1).reachable()
+                && replies.get(1).entries().equals(List.of(new StockPayloads.Entry(diamond, 5, true))),
+                "次の問いの答えが違う: " + replies.get(1));
+        helper.succeed();
+    }
+
+    /** 名前で決めた答えだけを返す仮の部品。答えを決めていないメソッドは例外を投げる。 */
+    private static <T> T fake(Class<T> type, Map<String, Supplier<Object>> answers) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (self, method, args) -> {
+            Supplier<Object> answer = answers.get(method.getName());
+            if (answer == null) {
+                throw new IllegalStateException("selftest: " + method.getName());
+            }
+            return answer.get();
+        }));
     }
 
     @GameTest(template = "empty")

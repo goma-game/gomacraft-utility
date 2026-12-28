@@ -191,6 +191,8 @@ dependencies {
     // sophisticated_replaced_recipe_index: 型(RecipeViewerDisplayCatalog・CraftingDisplaySpec)を使い、当て先の試験が jar を読む。
     // 表の試験は、本物の catalog と spec を使い、元の処理を jar を読んだとおりに書き直したものと答えを比べる
     // (元の処理そのものは呼べない。版が上がって元の処理が変わっても、この試験は赤にならない)
+    // sophisticated_slot_index: コントローラの当て先の試験と、自己検査のサーバで本物に当たることの確かめ(localRuntime)
+    localRuntime "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
     compileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
     testCompileOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
     testRuntimeOnly "curse.maven:sophisticated-core-618298:${sophisticatedcore_file}"
