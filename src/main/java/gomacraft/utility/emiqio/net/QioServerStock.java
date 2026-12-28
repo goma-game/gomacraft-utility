@@ -10,6 +10,7 @@ import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import gomacraft.utility.netlist.StockAnswers;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -70,6 +71,8 @@ public final class QioServerStock {
             new QueryGate<>(MIN_INTERVAL_MS, QioStockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93 の形)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("qio");
+    /** 答えの組み立ての守り(1 つの問いの例外で、全員の数を止めない —— #240)。 */
+    private static final StockAnswers ANSWERS = new StockAnswers("QIO");
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
     private static volatile boolean loggedFailure;
 
@@ -123,6 +126,10 @@ public final class QioServerStock {
 
     /** 答えを作る(品ごとに、届く周波数のうち一番多い数)。 */
     static QioStockPayloads.Reply answer(ServerPlayer player, List<NetworkListChannel.ItemKey> keys) {
+        return ANSWERS.orUnreachable(() -> read(player, keys), QioStockPayloads.Reply::unreachable);
+    }
+
+    private static QioStockPayloads.Reply read(ServerPlayer player, List<NetworkListChannel.ItemKey> keys) {
         List<QIOFrequency> frequencies = frequencies(player);
         if (frequencies.isEmpty()) {
             return QioStockPayloads.Reply.unreachable();

@@ -87,23 +87,23 @@ public final class ServerInbox {
     }
 
     private static void accept(ServerPlayer player, ScreenshotPayloads.Chunk chunk) {
-        boolean spoolFull = false;
-        if (chunk.index() == 0) {
-            try {
-                spoolFull = Spool.full(spool(), chunk.total());
-            } catch (Exception e) {
-                LOGGER.warn("gomacraft_utility: スクショの置き場を読めない: {}", FeatureRegistry.describe(e));
-                reply(player, chunk.upload(), Result.ERROR);
-                return;
-            }
-        }
         InboxState.Step step = STATE.accept(player.getUUID(), chunk.upload(), chunk.total(), chunk.index(),
-                chunk.target(), chunk.data(), Util.getMillis(), spoolFull);
+                chunk.target(), chunk.data(), Util.getMillis(), () -> spoolRefusal(chunk.total()));
         if (step.result() != null) {
             reply(player, chunk.upload(), step.result());
         }
         if (step.done() != null) {
             store(player, chunk.upload(), step);
+        }
+    }
+
+    /** 置き場が受けられない理由(受けられれば null)。 */
+    private static Result spoolRefusal(int total) {
+        try {
+            return Spool.full(spool(), total) ? Result.SPOOL_FULL : null;
+        } catch (Exception e) {
+            LOGGER.warn("gomacraft_utility: スクショの置き場を読めない: {}", FeatureRegistry.describe(e));
+            return Result.ERROR;
         }
     }
 
