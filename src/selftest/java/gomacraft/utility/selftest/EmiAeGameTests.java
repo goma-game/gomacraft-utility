@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -80,21 +81,36 @@ public final class EmiAeGameTests {
 
     /**
      * 在庫の読みが例外を投げても(倉庫のアドオンの不具合など)、その問いだけが「届かない」になり、次の問いには答えること
-     * (#240)。本番の受け手と同じく {@code Features.guard} の中で呼ぶ: 例外が guard まで届くと機能が FAILED になり、
+     * (#240)。仮の倉庫は AE2 と同じく、集める前に「更新済み」にする: 印を戻さないと、次の問いが集めかけの数(2)になる。
+     * 本番の受け手と同じく {@code Features.guard} の中で呼ぶ: 例外が guard まで届くと機能が FAILED になり、
      * 次の問いの中身は走らない。
      */
     @GameTest(template = "empty")
     public static void aThrowingStorageFailsOnlyThatStockQuery(GameTestHelper helper) {
         AEKey diamond = AEItemKey.of(Items.DIAMOND);
         KeyCounter counter = new KeyCounter();
-        counter.add(diamond, 5);
-        ICraftingService crafting = fake(ICraftingService.class, Map.of("isCraftable", true));
-        IGrid broken = fake(IGrid.class, Map.of("getStorageService", fake(IStorageService.class, Map.of()),
-                "getCraftingService", crafting));
-        IGrid working = fake(IGrid.class, Map.of("getStorageService",
-                fake(IStorageService.class, Map.of("getCachedInventory", counter)), "getCraftingService", crafting));
+        boolean[] stale = {true};
+        boolean[] threw = {false};
+        IStorageService storage = fake(IStorageService.class, Map.of("invalidateCache", () -> {
+            stale[0] = true;
+            return null;
+        }, "getCachedInventory", () -> {
+            if (stale[0]) {
+                stale[0] = false;
+                counter.clear();
+                counter.add(diamond, 2);
+                if (!threw[0]) {
+                    threw[0] = true;
+                    throw new IllegalStateException("selftest: 倉庫の例外");
+                }
+                counter.add(diamond, 3);
+            }
+            return counter;
+        }));
+        ICraftingService crafting = fake(ICraftingService.class, Map.of("isCraftable", () -> true));
+        IGrid grid = fake(IGrid.class, Map.of("getStorageService", () -> storage, "getCraftingService", () -> crafting));
         List<StockPayloads.Reply> replies = new ArrayList<>();
-        for (IGrid grid : List.of(broken, working)) {
+        for (int i = 0; i < 2; i++) {
             Features.guard(EmiAeFeatures.STOCK_QUERY,
                     () -> replies.add(ServerStock.answer(() -> grid, List.of(diamond))));
         }
@@ -107,13 +123,13 @@ public final class EmiAeGameTests {
     }
 
     /** 名前で決めた答えだけを返す仮の部品。答えを決めていないメソッドは例外を投げる。 */
-    private static <T> T fake(Class<T> type, Map<String, Object> answers) {
+    private static <T> T fake(Class<T> type, Map<String, Supplier<Object>> answers) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (self, method, args) -> {
-            Object answer = answers.get(method.getName());
+            Supplier<Object> answer = answers.get(method.getName());
             if (answer == null) {
                 throw new IllegalStateException("selftest: " + method.getName());
             }
-            return answer;
+            return answer.get();
         }));
     }
 

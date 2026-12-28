@@ -2,6 +2,7 @@ package gomacraft.utility.emiae.net;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.storage.IStorageService;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
@@ -142,7 +143,7 @@ public final class ServerStock {
         if (grid == null) {
             return StockPayloads.Reply.unreachable();
         }
-        KeyCounter inventory = grid.getStorageService().getCachedInventory();
+        KeyCounter inventory = inventory(grid);
         var crafting = grid.getCraftingService();
         List<StockPayloads.Entry> entries = new ArrayList<>(Math.min(keys.size(), StockPayloads.MAX_KEYS));
         for (AEKey key : keys) {
@@ -152,6 +153,21 @@ public final class ServerStock {
             entries.add(new StockPayloads.Entry(key, inventory.get(key), crafting.isCraftable(key)));
         }
         return new StockPayloads.Reply(true, entries);
+    }
+
+    /**
+     * 網の在庫の集計。⚠ AE2 は集める前に「更新済み」の印を付ける({@code StorageService#updateCachedStacks})ので、途中で
+     * 例外が出ると、同じ tick の次の問いに集めかけの少ない数を返す。印を戻してから投げ直す({@code invalidateCache} は
+     * AE2 の公開の API で、印を戻すだけ。集め直すのは次に引いたとき)。
+     */
+    private static KeyCounter inventory(IGrid grid) {
+        IStorageService storage = grid.getStorageService();
+        try {
+            return storage.getCachedInventory();
+        } catch (RuntimeException e) {
+            storage.invalidateCache();
+            throw e;
+        }
     }
 
     /** その人が今、ワイヤレスの端末で開けるネットワーク(無ければ null。在庫の数は、最初に見つかった 1 つで答える)。 */
@@ -201,7 +217,7 @@ public final class ServerStock {
 
     /** 網の中身(在庫が 1 以上のアイテム)。「作れるもの」の一覧に使う。主の糸で呼ぶ(AE2 の数え表は糸に安全でない)。 */
     static List<NetworkListChannel.Entry> contents(IGrid grid) {
-        return entries(grid.getStorageService().getCachedInventory());
+        return entries(inventory(grid));
     }
 
     /**
