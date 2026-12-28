@@ -20,7 +20,7 @@ class OreSurveyTest {
 
     @Test
     void theSameChunkIsCountedOnce() {
-        OreTally tally = new OreTally();
+        OreTally tally = new OreTally("w");
         tally.add(DIM, 1, Map.of(ORE, Map.of(-1, 4)));
         tally.add(DIM, 1, Map.of(ORE, Map.of(-1, 4)));
         // 鉱石の無いチャンクも平均の分母に入る
@@ -31,7 +31,7 @@ class OreSurveyTest {
 
     @Test
     void reachingTheCapKeepsTheAverage() {
-        OreTally tally = new OreTally();
+        OreTally tally = new OreTally("w");
         for (long i = 0; i < OreTally.MAX_CHUNKS; i++) {
             tally.add(DIM, i, Map.of(ORE, Map.of(2, 3)));
         }
@@ -43,15 +43,41 @@ class OreSurveyTest {
 
     @Test
     void theRecordSurvivesARestart() {
-        OreTally tally = new OreTally();
+        OreTally tally = new OreTally("w");
         tally.add(DIM, -5, Map.of(ORE, Map.of(-8, 1, 3, 2)));
         OreTally back = OreTally.fromJson(tally.toJson());
         assertFalse(back.dirty());
         assertFalse(back.wants(DIM, -5));
         assertEquals(tally.dimensions().get(DIM).ores(), back.dimensions().get(DIM).ores());
         assertEquals(1, back.dimensions().get(DIM).chunks());
+        assertEquals("w", back.world());
+        // 写しは、元を続けて数えても変わらない
+        OreTally copy = tally.copy();
+        tally.add(DIM, 9, Map.of(ORE, Map.of(3, 1)));
+        assertEquals(back.toJson(), copy.toJson());
         assertThrows(RuntimeException.class, () -> OreTally.fromJson("{\"format\":99,\"dimensions\":{}}"));
         assertThrows(RuntimeException.class, () -> OreTally.fromJson("[]"));
+    }
+
+    @Test
+    void aDimensionWithoutOresGivesUpItsPlace() {
+        OreTally tally = new OreTally("w");
+        for (int i = 0; i < OreTally.MAX_DIMENSIONS; i++) {
+            tally.add("example:d" + i, 1, i == 7 ? Map.of() : Map.of(ORE, Map.of(0, 1)));
+        }
+        assertTrue(tally.wants(DIM, 1));
+        tally.add(DIM, 1, Map.of(ORE, Map.of(0, 1)));
+        assertEquals(OreTally.MAX_DIMENSIONS, tally.dimensions().size());
+        assertFalse(tally.dimensions().containsKey("example:d7"));
+        // 外せるものが無ければ、新しいほうを断る
+        assertFalse(tally.wants("example:late", 1));
+    }
+
+    @Test
+    void dimensionsNamedAfterAPlayerAreLeftOut() {
+        assertTrue(OreSurveyServer.personal("example:island/01234567-89ab-cdef-0123-456789abcdef"));
+        assertTrue(OreSurveyServer.personal("example:p_0123456789abcdef0123456789abcdef"));
+        assertFalse(OreSurveyServer.personal("minecraft:the_nether"));
     }
 
     @Test

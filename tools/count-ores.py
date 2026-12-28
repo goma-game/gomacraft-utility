@@ -136,7 +136,10 @@ def tally(chunk, match, counts):
 def compare(region, record, dimension):
     """記録が数えたチャンクだけを数え、8 段ごとの数が全部同じかを見る。"""
     with open(record, encoding='utf-8') as f:
-        dims = json.load(f)['dimensions']
+        data = json.load(f)
+    if data.get('format') != 2:
+        sys.exit('知らない形の記録: format=%s' % data.get('format'))
+    dims = data['dimensions']
     if dimension not in dims:
         sys.exit('記録に無いディメンション: %s(在るもの: %s)' % (dimension, ', '.join(dims)))
     d = dims[dimension]
@@ -147,14 +150,17 @@ def compare(region, record, dimension):
     # 記録に在るブロックと、鉱石らしい名前のブロック(記録から漏れたものを見つける)
     names = re.compile('^(?:%s)$|_ore$' % '|'.join(map(re.escape, d['ores'])))
     counts = collections.defaultdict(collections.Counter)
-    found = 0
+    found = full = 0
     for n in sorted(os.listdir(region)):
         if n.endswith('.mca'):
             for c in chunks(os.path.join(region, n)):
+                if c.get('Status') != 'minecraft:full':
+                    continue
+                full += 1
                 if (c.get('xPos'), c.get('zPos')) in seen:
                     found += 1
                     tally(c, names, counts)
-    print('記録のチャンク %d・保存に在ったもの %d' % (len(seen), found))
+    print('記録のチャンク %d・保存に在ったもの %d(保存の生成済みは全部で %d)' % (len(seen), found, full))
     bad = found != len(seen)
     for name in sorted(set(counts) | set(d['ores'])):
         saved = collections.Counter()

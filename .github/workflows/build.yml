@@ -30,9 +30,12 @@ jobs:
         run: ./gradlew --no-daemon build
       - name: 配る jar を確かめる
         run: sh .github/scripts/check-build.sh jar
+      # 試験が赤でも、組み立てられていれば自己検査の結果も出す(job は赤のまま)
       - name: 起動の自己検査(gametest のサーバ)
+        if: ${{ !cancelled() }}
         run: ./gradlew --no-daemon runGameTestServer
       - name: 自己検査のログを確かめる
+        if: ${{ !cancelled() }}
         run: sh .github/scripts/check-build.sh selftest run-selftest/logs/latest.log
       - name: ログを残す
         if: always()

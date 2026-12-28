@@ -6,8 +6,10 @@ import gomacraft.utility.oresurvey.OreSurvey;
 import gomacraft.utility.oresurvey.OreSurveyPayload;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -29,6 +31,14 @@ public final class OreSurveyClient {
                 event -> Features.registry().guardLoaded(OreSurvey.ID, () -> received = null));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class,
                 event -> Features.registry().guardLoaded(OreSurvey.ID, () -> received = null));
+        // 設定の入り切りは、EMI を読み直して効かせる(出すページが無ければ、重い読み直しをしない)
+        Features.registry().onActiveChange(OreSurvey.ID, active -> {
+            OreSurveyPayload payload = received;
+            if (payload != null && !payload.dimensions().isEmpty() && Minecraft.getInstance().level != null
+                    && ModList.get().isLoaded("emi")) {
+                OreSurveyEmi.reload();
+            }
+        });
     }
 
     public static void receive(OreSurveyPayload payload) {

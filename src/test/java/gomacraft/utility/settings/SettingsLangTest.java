@@ -54,6 +54,26 @@ class SettingsLangTest {
         assertTrue(missing.isEmpty(), "設定の画面に出す機能の名前の訳が無い: " + missing);
     }
 
+    /**
+     * 仮の文が残っていないこと。仮の文は印({@code 【仮】}・{@code [Draft]})を付けて置き、main へ入れる前に本番の文へ
+     * 替える。release も同じ試験を通るので、印の付いた文は配られない。
+     */
+    @Test
+    void noPlaceholderTextIsLeft() throws Exception {
+        List<String> left = new ArrayList<>();
+        for (String name : List.of("en_us", "ja_jp")) {
+            JsonObject json = lang(name);
+            for (String key : json.keySet()) {
+                String text = json.get(key).getAsString();
+                if (text.contains("【仮】") || text.contains("[Draft]")) {
+                    left.add(name + ": " + key);
+                }
+            }
+        }
+        assertTrue(left.isEmpty(), "仮の文が残っている(main へ入れる前に本番の文へ替え、印を消す。"
+                + "替えるまで、この試験は赤のままが正しい):\n" + String.join("\n", left));
+    }
+
     @Test
     void enUsAndJaJpHaveMatchingKeysAndPlaceholders() throws Exception {
         JsonObject en = lang("en_us");

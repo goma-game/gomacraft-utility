@@ -4,9 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.util.HashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -14,6 +13,8 @@ import java.util.TreeMap;
  *
  * <p>チャンクが {@link #MAX_CHUNKS} に届いたら、数とチャンクの数をどちらも半分にして、数えた場所の記録を捨てる。
  * 1 チャンクあたりの値は変わらず、後から作られた地形(パックが鉱石の出方を変えた後)が少しずつ効くようになる。
+ * 呼び手は新しく作られたチャンクだけを渡すので、場所の記録を捨てても同じチャンクは戻ってこない(記録は、保存した
+ * 世界と比べるため)。
  *
  * <p>⚠ サーバの thread だけから触る(lock を持たない)。
  */
@@ -25,12 +26,12 @@ public final class OreTally {
     /** 覚えるディメンションの上限(人ごとに作られるディメンションで際限なく増えないように)。 */
     public static final int MAX_DIMENSIONS = 64;
 
-    private static final int FORMAT = 1;
+    private static final int FORMAT = 2;
 
     /** 1 つのディメンション。 */
     public static final class Dimension {
         private double chunks;
-        private final Set<Long> seen = new HashSet<>();
+        private LongOpenHashSet seen = new LongOpenHashSet();
         private final Map<String, TreeMap<Integer, Double>> ores = new TreeMap<>();
 
         public double chunks() {
@@ -44,7 +45,17 @@ public final class OreTally {
     }
 
     private final Map<String, Dimension> dimensions = new TreeMap<>();
+    /** どのワールドの記録か(種のハッシュ)。 */
+    private final String world;
     private boolean dirty;
+
+    public OreTally(String world) {
+        this.world = world;
+    }
+
+    public String world() {
+        return world;
+    }
 
     public Map<String, Dimension> dimensions() {
         return dimensions;
@@ -62,13 +73,29 @@ public final class OreTally {
     /** このチャンクを数えるか(まだ数えておらず、ディメンションの上限に収まる)。 */
     public boolean wants(String dimension, long chunk) {
         Dimension d = dimensions.get(dimension);
-        return d == null ? dimensions.size() < MAX_DIMENSIONS : !d.seen.contains(chunk);
+        return d == null ? dimensions.size() < MAX_DIMENSIONS || leastUseful() != null : !d.seen.contains(chunk);
+    }
+
+    /** 枠が足りないときに外すディメンション: 鉱石の無いもののうち、チャンクの一番少ないもの。無ければ null。 */
+    private String leastUseful() {
+        String out = null;
+        double chunks = Double.MAX_VALUE;
+        for (Map.Entry<String, Dimension> e : dimensions.entrySet()) {
+            if (e.getValue().ores.isEmpty() && e.getValue().chunks < chunks) {
+                out = e.getKey();
+                chunks = e.getValue().chunks;
+            }
+        }
+        return out;
     }
 
     /** 1 チャンク分を足す。{@code counts} はブロックの id → 段 → 数(鉱石が無ければ空。空のチャンクも 1 と数える)。 */
     public void add(String dimension, long chunk, Map<String, ? extends Map<Integer, Integer>> counts) {
         if (!wants(dimension, chunk)) {
             return;
+        }
+        if (!dimensions.containsKey(dimension) && dimensions.size() >= MAX_DIMENSIONS) {
+            dimensions.remove(leastUseful());
         }
         Dimension d = dimensions.computeIfAbsent(dimension, k -> new Dimension());
         d.seen.add(chunk);
@@ -85,15 +112,29 @@ public final class OreTally {
         dirty = true;
     }
 
+    /** 今の中身の写し(書き出しを別の thread に渡すため)。 */
+    public OreTally copy() {
+        OreTally out = new OreTally(world);
+        dimensions.forEach((id, d) -> {
+            Dimension c = new Dimension();
+            c.chunks = d.chunks;
+            c.seen = d.seen.clone();
+            d.ores.forEach((block, bins) -> c.ores.put(block, new TreeMap<>(bins)));
+            out.dimensions.put(id, c);
+        });
+        return out;
+    }
+
     public String toJson() {
         JsonObject root = new JsonObject();
         root.addProperty("format", FORMAT);
+        root.addProperty("world", world);
         JsonObject dims = new JsonObject();
         dimensions.forEach((id, d) -> {
             JsonObject o = new JsonObject();
             o.addProperty("chunks", d.chunks);
             JsonArray seen = new JsonArray();
-            d.seen.forEach(seen::add);
+            d.seen.forEach((long at) -> seen.add(at));
             o.add("seen", seen);
             JsonObject ores = new JsonObject();
             d.ores.forEach((block, bins) -> {
@@ -115,7 +156,7 @@ public final class OreTally {
         if (format != FORMAT) {
             throw new IllegalArgumentException("知らない形: format=" + format);
         }
-        OreTally out = new OreTally();
+        OreTally out = new OreTally(root.get("world").getAsString());
         for (Map.Entry<String, JsonElement> e : root.getAsJsonObject("dimensions").entrySet()) {
             JsonObject o = e.getValue().getAsJsonObject();
             Dimension d = new Dimension();

@@ -6,6 +6,8 @@ import dev.emi.emi.api.recipe.EmiRecipeCategory;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
+import dev.emi.emi.runtime.EmiHidden;
+import dev.emi.emi.runtime.EmiReloadManager;
 import gomacraft.utility.Features;
 import gomacraft.utility.GomacraftUtility;
 import gomacraft.utility.oresurvey.OreCharts;
@@ -29,13 +31,17 @@ import net.minecraft.world.level.block.Block;
 /** 数えた鉱石の EMI の分類。1 ページ = ディメンション 1 つと鉱石 1 種類。 */
 public final class OreSurveyEmi {
     private static final int WIDTH = 160;
-    private static final int HEIGHT = 100;
+    private static final int HEIGHT = 111;
     private static final int SLOT = 18;
     /** 上の行に並べる鉱石の数(右端はツルハシの場所)。 */
     private static final int MAX_SLOTS = 7;
-    private static final int CHART_TOP = 44;
-    private static final int CHART_BOTTOM = 88;
+    private static final int CHART_TOP = 55;
+    private static final int CHART_BOTTOM = 99;
     private static final int TEXT = 0xFF404040;
+    /** 標本が少ない間の、チャンクの数の色。 */
+    private static final int FEW_TEXT = 0xFFB04A00;
+    /** これより少ない間は、標本が少ないと見せる。 */
+    private static final int FEW_CHUNKS = 256;
     private static final int AXIS = 0xFF8B8B8B;
     private static final int BAR = 0xFF6F9A6F;
     private static final int BEST_BAR = 0xFF2F6F3F;
@@ -54,11 +60,19 @@ public final class OreSurveyEmi {
     /** EMI の読み直しのたびに呼ばれる。 */
     public static void register(EmiRegistry registry) {
         registry.addCategory(CATEGORY);
-        Features.guard(OreSurvey.ID, () -> {
+        // 全部の plugin の後に組む: EMI は、無効にされた品を 1 つでも持つページを丸ごと消すので、先に外す
+        registry.addDeferredRecipes(add -> Features.guard(OreSurvey.ID, () -> {
             for (OreCharts.Chart chart : OreSurveyClient.charts()) {
-                registry.addRecipe(new Page(chart));
+                Page page = new Page(chart);
+                if (!page.blocks.isEmpty()) {
+                    add.accept(page);
+                }
             }
-        });
+        }));
+    }
+
+    static void reload() {
+        EmiReloadManager.reload();
     }
 
     private static final class Page implements EmiRecipe {
@@ -74,14 +88,14 @@ public final class OreSurveyEmi {
                     "/" + OreSurvey.ID + "/" + path(chart.dimension()) + "/" + path(chart.kind()));
             for (String block : chart.blocks()) {
                 EmiStack stack = EmiStack.of(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(block)));
-                if (!stack.isEmpty()) {
+                if (!stack.isEmpty() && !EmiHidden.isDisabled(stack)) {
                     blocks.add(stack);
                 }
             }
             outputs.addAll(blocks);
             for (String drop : chart.drops()) {
                 EmiStack stack = EmiStack.of(BuiltInRegistries.ITEM.get(ResourceLocation.parse(drop)));
-                if (!stack.isEmpty() && !outputs.contains(stack)) {
+                if (!stack.isEmpty() && !EmiHidden.isDisabled(stack) && !outputs.contains(stack)) {
                     outputs.add(stack);
                 }
             }
@@ -122,6 +136,12 @@ public final class OreSurveyEmi {
             return false;
         }
 
+        /** 作るものではないので、「作れるもの」の一覧に出さない。 */
+        @Override
+        public boolean hideCraftable() {
+            return true;
+        }
+
         @Override
         public int getDisplayWidth() {
             return WIDTH;
@@ -148,14 +168,17 @@ public final class OreSurveyEmi {
             Component amount = Component.translatable("gomacraft_utility.ore_survey.per_chunk", number(chart.total()));
             Component best = Component.translatable("gomacraft_utility.ore_survey.best",
                     bottom(chart.bestBin()), top(chart.bestBin()));
+            Component sampled = Component.translatable("gomacraft_utility.ore_survey.sampled", chart.chunks());
             Font font = Minecraft.getInstance().font;
             // 個数は右に寄せ、ディメンションの名前は残りの幅に切り詰める(全部は、当てると出る)
             int amountWidth = font.width(amount);
             widgets.addText(amount, WIDTH - amountWidth, 21, TEXT, false);
             widgets.addText(Component.literal(fit(font, dimension, WIDTH - amountWidth - 6)), 0, 21, TEXT, false);
             widgets.addText(Component.literal(fit(font, best, WIDTH)), 0, 32, TEXT, false);
-            widgets.addTooltipText(List.of(dimension, amount, best,
-                    Component.translatable("gomacraft_utility.ore_survey.sampled", chart.chunks())), 0, 20, WIDTH, 22);
+            // 何チャンクの平均かは、いつも出す(新しい地形しか数えないので、少ないままのワールドがある)
+            widgets.addText(Component.literal(fit(font, sampled, WIDTH)), 0, 43,
+                    chart.chunks() < FEW_CHUNKS ? FEW_TEXT : TEXT, false);
+            widgets.addTooltipText(List.of(dimension, amount, best, sampled), 0, 20, WIDTH, 33);
             widgets.addDrawable(0, CHART_TOP, WIDTH, HEIGHT - CHART_TOP, this::drawChart).tooltip(this::barTooltip);
         }
 
