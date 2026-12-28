@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import gomacraft.utility.emiae.QueryGate;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import net.minecraft.Util;
@@ -125,7 +126,15 @@ public final class ServerStock {
 
     /** 答えを作る(自己検査からも呼ぶ)。 */
     public static StockPayloads.Reply answer(ServerPlayer player, List<AEKey> keys) {
-        IGrid grid = reachableGrid(player);
+        return answer(() -> reachableGrid(player), keys);
+    }
+
+    /** 網の見つけ方を受け取る形(自己検査が、例外を投げる網を渡す)。 */
+    public static StockPayloads.Reply answer(Supplier<IGrid> network, List<AEKey> keys) {
+        return read(network.get(), keys);
+    }
+
+    private static StockPayloads.Reply read(IGrid grid, List<AEKey> keys) {
         if (grid == null) {
             return StockPayloads.Reply.unreachable();
         }
