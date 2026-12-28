@@ -130,6 +130,9 @@
     "mekagun_server.ItemMekaGunMixin",
     "enderdrives_primary_cache.DuplicateCellGuardMixin",
     "enderdrives_primary_cache.GridMixin",
-    "enderdrives_primary_cache.DriveBlockEntityMixin"
+    "enderdrives_primary_cache.DriveBlockEntityMixin",
+    "chunk_save_pacing.ChunkMapMixin",
+    "chunk_save_pacing.LevelChunkMixin",
+    "chunk_save_pacing.MinecraftServerMixin"
   ]
 }
