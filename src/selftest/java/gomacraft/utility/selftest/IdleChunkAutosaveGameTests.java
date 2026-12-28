@@ -96,6 +96,7 @@ public final class IdleChunkAutosaveGameTests {
         probe.dirty();
         server.saveEverything(true, false, false);
         helper.assertTrue(!probe.chunk().isUnsaved(), "自動の保存は書く");
+        helper.assertTrue(IdleSaveHooks.lastSave() == server.getTickCount(), "ワールドの保存が走った tick を覚える");
         probe.dirty();
         server.saveEverything(true, false, true);
         helper.assertTrue(!probe.chunk().isUnsaved(), "save-all は書く");
