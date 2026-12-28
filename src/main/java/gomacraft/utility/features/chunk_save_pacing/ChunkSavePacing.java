@@ -1,11 +1,6 @@
 package gomacraft.utility.features.chunk_save_pacing;
 
-import gomacraft.utility.Features;
 import gomacraft.utility.feature.Feature;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ImposterProtoChunk;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * 誰も居ない間だけ、中身(ブロックエンティティのデータ)しか変わっていないチャンクの保存を、10 秒ごとから 300 秒ごとにする。
@@ -32,13 +27,12 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
  *
  * <p>専用サーバだけ({@link #serverOnly}。mixin は設定の {@code server} の一覧)。保存の経路を作り替える Mod と並べて
  * 当て先が消えたら FAILED になり、その Mod の保存のまま動く。
+ *
+ * <p>⚠ このクラスは mixin を当てる前(機能の一覧を作る時点)に読まれるので、当て先の型を使う中身は置かない
+ * ({@link ChunkSaveHooks} に置く)。置くと、JVM の検証が {@code LevelChunk} を先に読み込み、mixin が当たらなくなる。
  */
 public final class ChunkSavePacing implements Feature {
     public static final String ID = "chunk_save_pacing";
-
-    /** 自己検査では、人が抜けた後の待ちを無くす(時計を待たずに確かめる)。 */
-    private static final SavePacing PACING =
-            new SavePacing(Boolean.getBoolean(Features.SELFTEST_PROPERTY) ? 0 : SavePacing.QUIET_MILLIS);
 
     @Override
     public String id() {
@@ -48,37 +42,5 @@ public final class ChunkSavePacing implements Feature {
     @Override
     public boolean serverOnly() {
         return true;
-    }
-
-    /** mixin から(保存してよいかを決める所): 次に保存してよい時刻。 */
-    public static long readyAt(long stored, ChunkAccess chunk) {
-        return Features.guard(ID, () -> {
-            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-            BlockChangeMark mark = mark(chunk);
-            if (server == null || mark == null) {
-                return stored;
-            }
-            return PACING.readyAt(stored, mark.gomacraftUtility$blockChanged(), server.getPlayerCount(),
-                    System.nanoTime() / 1_000_000L);
-        }, stored);
-    }
-
-    /** mixin から(保存した所): 印を消す。 */
-    public static void saved(ChunkAccess chunk) {
-        BlockChangeMark mark = mark(chunk);
-        if (mark != null) {
-            mark.gomacraftUtility$setBlockChanged(false);
-        }
-    }
-
-    /** mixin から({@code saveEverything} の頭と終わり)。 */
-    public static void forced(boolean value) {
-        PACING.forced(value);
-    }
-
-    /** 遊べるチャンクだけ(生成の途中のチャンクは null = バニラのまま)。 */
-    private static BlockChangeMark mark(ChunkAccess chunk) {
-        ChunkAccess real = chunk instanceof ImposterProtoChunk imposter ? imposter.getWrapped() : chunk;
-        return real instanceof BlockChangeMark mark ? mark : null;
     }
 }

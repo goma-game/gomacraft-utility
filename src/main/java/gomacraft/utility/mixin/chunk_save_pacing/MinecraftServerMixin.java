@@ -1,6 +1,6 @@
 package gomacraft.utility.mixin.chunk_save_pacing;
 
-import gomacraft.utility.features.chunk_save_pacing.ChunkSavePacing;
+import gomacraft.utility.features.chunk_save_pacing.ChunkSaveHooks;
 import net.minecraft.server.MinecraftServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,13 +22,13 @@ public abstract class MinecraftServerMixin {
     @Inject(method = "saveEverything", at = @At("HEAD"), require = 0)
     private void gomacraftUtility$beforeSaveEverything(boolean suppressLog, boolean flush, boolean forced,
             CallbackInfoReturnable<Boolean> cir) {
-        ChunkSavePacing.forced(forced);
+        ChunkSaveHooks.forced(forced);
     }
 
     @Group(name = "gomacraft_utility$chunk_save_pacing$save_everything_return", min = 1)
     @Inject(method = "saveEverything", at = @At("RETURN"), require = 0)
     private void gomacraftUtility$afterSaveEverything(boolean suppressLog, boolean flush, boolean forced,
             CallbackInfoReturnable<Boolean> cir) {
-        ChunkSavePacing.forced(false);
+        ChunkSaveHooks.forced(false);
     }
 }
