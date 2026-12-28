@@ -26,6 +26,11 @@ jobs:
           java-version: '21'
       # wrapper の jar の検証(validate-wrappers)は既定で効く
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
+        env:
+          # Gradle のキャッシュ(1 世代で約 1 GB)を書くのは、この job だけ(#242)。鍵の終わりは既定だと commit の SHA で、
+          # main へ入るたびに 1 世代増える。組み立ての宣言のハッシュに替え、宣言が変わったときだけ書かせる(同じ鍵が
+          # 在れば書かない)。⚠ この変数は setup-gradle の資料に無い。効かなくなったら、鍵が SHA に戻って増えるだけ
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: deps-${{ hashFiles('build.gradle', 'settings.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
       - name: 組み立てと試験
         run: ./gradlew --no-daemon build
       - name: 配る jar を確かめる
