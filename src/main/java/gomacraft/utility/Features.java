@@ -73,6 +73,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.mekagun_server.MekaGunServerFix());
         // サーバの重さ: EnderDrives の代表のセルの答えを同じ tick の中で使い回す。専用サーバだけ
         features.add(new gomacraft.utility.features.enderdrives_primary_cache.EnderDrivesPrimaryCache());
+        // サーバの重さ: Sophisticated 系のコントローラの、スロットの番号から倉庫を探す処理を軽くする。専用サーバだけ
+        features.add(new gomacraft.utility.features.sophisticated_slot_index.SophisticatedSlotIndex());
         // 段 3(重さと見た目)。TTF のグリフの読み込みを FreeType の lock で並べる
         features.add(new gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock());
         // 接続(#76)。NeoForge でないサーバ(バニラの物だけのサーバ)へ、パックのクライアントのまま入る

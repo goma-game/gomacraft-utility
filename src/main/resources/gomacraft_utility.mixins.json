@@ -130,6 +130,7 @@
     "mekagun_server.ItemMekaGunMixin",
     "enderdrives_primary_cache.DuplicateCellGuardMixin",
     "enderdrives_primary_cache.GridMixin",
-    "enderdrives_primary_cache.DriveBlockEntityMixin"
+    "enderdrives_primary_cache.DriveBlockEntityMixin",
+    "sophisticated_slot_index.ControllerBlockEntityBaseMixin"
   ]
 }
