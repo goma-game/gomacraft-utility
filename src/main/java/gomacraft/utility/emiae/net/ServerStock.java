@@ -2,6 +2,7 @@ package gomacraft.utility.emiae.net;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.storage.IStorageService;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.KeyCounter;
@@ -15,6 +16,7 @@ import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import gomacraft.utility.netlist.StockAnswers;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import gomacraft.utility.emiae.QueryGate;
 import gomacraft.utility.emiae.RemoteStockTiming;
 import net.minecraft.Util;
@@ -51,7 +54,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * いる間、接続の確かめ({@code consumeIdlePower(SIMULATE)})の中で端末の充電を進める処理が走り、ネットワークの
  * 電力を引く(ae2wtlib の仕組み。問いの間隔の下限 1 秒に 1 回まで)。
  * ⚠ 1 つの端末の判定で例外が出ても(アドオンの端末の作りの違いなど)、その端末だけを飛ばす。機能ごと止めると、
- * 全員の在庫数が再起動まで消えるため。
+ * 全員の在庫数が再起動まで消えるため。在庫の数を読む所の例外も同じ理由で、その問いだけを「届かない」で返す
+ * ({@link StockAnswers} —— #240)。
  *
  * <p>同じ機能が、端末を開いていないときの「作れるもの」のための網の在庫の一覧も答える(#93。channel {@link #LIST_CHANNEL}。
  * こちらは持っている端末がつながる網を全部探す —— {@link #reachableGrids}。重さと大きさの扱いは
@@ -73,6 +77,8 @@ public final class ServerStock {
     private static final QueryGate<ServerPlayer, AEKey> GATE = new QueryGate<>(MIN_INTERVAL_MS, StockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("ae");
+    /** 答えの組み立ての守り(1 つの問いの例外で、全員の数を止めない —— #240)。 */
+    private static final StockAnswers ANSWERS = new StockAnswers("AE2");
 
     private ServerStock() {
     }
@@ -125,11 +131,19 @@ public final class ServerStock {
 
     /** 答えを作る(自己検査からも呼ぶ)。 */
     public static StockPayloads.Reply answer(ServerPlayer player, List<AEKey> keys) {
-        IGrid grid = reachableGrid(player);
+        return answer(() -> reachableGrid(player), keys);
+    }
+
+    /** 網の見つけ方を受け取る形(自己検査が、例外を投げる網を渡す)。 */
+    public static StockPayloads.Reply answer(Supplier<IGrid> network, List<AEKey> keys) {
+        return ANSWERS.orUnreachable(() -> read(network.get(), keys), StockPayloads.Reply::unreachable);
+    }
+
+    private static StockPayloads.Reply read(IGrid grid, List<AEKey> keys) {
         if (grid == null) {
             return StockPayloads.Reply.unreachable();
         }
-        KeyCounter inventory = grid.getStorageService().getCachedInventory();
+        KeyCounter inventory = inventory(grid);
         var crafting = grid.getCraftingService();
         List<StockPayloads.Entry> entries = new ArrayList<>(Math.min(keys.size(), StockPayloads.MAX_KEYS));
         for (AEKey key : keys) {
@@ -139,6 +153,21 @@ public final class ServerStock {
             entries.add(new StockPayloads.Entry(key, inventory.get(key), crafting.isCraftable(key)));
         }
         return new StockPayloads.Reply(true, entries);
+    }
+
+    /**
+     * 網の在庫の集計。⚠ AE2 は集める前に「更新済み」の印を付ける({@code StorageService#updateCachedStacks})ので、途中で
+     * 例外が出ると、同じ tick の次の問いに集めかけの少ない数を返す。印を戻してから投げ直す({@code invalidateCache} は
+     * AE2 の公開の API で、印を戻すだけ。集め直すのは次に引いたとき)。
+     */
+    private static KeyCounter inventory(IGrid grid) {
+        IStorageService storage = grid.getStorageService();
+        try {
+            return storage.getCachedInventory();
+        } catch (RuntimeException e) {
+            storage.invalidateCache();
+            throw e;
+        }
     }
 
     /** その人が今、ワイヤレスの端末で開けるネットワーク(無ければ null。在庫の数は、最初に見つかった 1 つで答える)。 */
@@ -188,7 +217,7 @@ public final class ServerStock {
 
     /** 網の中身(在庫が 1 以上のアイテム)。「作れるもの」の一覧に使う。主の糸で呼ぶ(AE2 の数え表は糸に安全でない)。 */
     static List<NetworkListChannel.Entry> contents(IGrid grid) {
-        return entries(grid.getStorageService().getCachedInventory());
+        return entries(inventory(grid));
     }
 
     /**

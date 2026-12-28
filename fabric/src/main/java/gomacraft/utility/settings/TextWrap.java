@@ -14,12 +14,15 @@ import java.util.function.IntUnaryOperator;
  *       1 語として分けない(1 行に入らない長さなら字で分ける)。</li>
  *   <li>それ以外の字(かな・漢字など)は、どの字の間でも折る。</li>
  *   <li>行の頭に句読点と閉じ括弧(、。,.)」』など)を置かない(前の行の終わりへ寄せる。幅を少し越えてよい)。</li>
+ *   <li>行の終わりに開き括弧((「『 など)を残さない(次の行の頭へ送る —— #236)。</li>
  *   <li>{@code \n} は改行。行の頭と終わりの空白は落とす。</li>
  * </ul>
  */
 public final class TextWrap {
     /** 行の頭に置かない字。 */
     private static final String NO_LINE_START = "、。，．,.!?！？)）]］」』】〉》ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ:：;；";
+    /** 行の終わりに置かない字。 */
+    private static final String NO_LINE_END = "（([［「『【〈《｛{";
 
     private TextWrap() {
     }
@@ -77,13 +80,22 @@ public final class TextWrap {
                 continue;
             }
             if (lineWidth > 0) {
+                String openers = openersAtEnd(line);
+                int openersWidth = measure(openers, width);
+                if (unitWidth <= max && openersWidth + unitWidth > max) {
+                    // 一緒に送ると語が 1 行に入らなくなる: 括弧は残す(語を字で分けるより読める)
+                    openers = "";
+                    openersWidth = 0;
+                }
+                line.setLength(line.length() - openers.length());
                 lines.add(strip(line));
                 line.setLength(0);
-                lineWidth = 0;
+                line.append(openers);
+                lineWidth = openersWidth;
             }
             if (unitWidth <= max) {
                 line.append(unit);
-                lineWidth = unitWidth;
+                lineWidth += unitWidth;
                 continue;
             }
             // 1 行に入らない長い語: 字で分ける
@@ -104,6 +116,15 @@ public final class TextWrap {
         if (!last.isEmpty() || lines.size() == start) {
             lines.add(last);
         }
+    }
+
+    /** 行の終わりに続く開き括弧(無ければ空)。行が開き括弧だけなら空(送っても、空の行が残るだけ)。 */
+    private static String openersAtEnd(StringBuilder line) {
+        int cut = line.length();
+        while (cut > 0 && NO_LINE_END.indexOf(line.charAt(cut - 1)) >= 0) {
+            cut--;
+        }
+        return cut == 0 ? "" : line.substring(cut);
     }
 
     private static boolean isWordChar(int c) {

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":timezone(Asia/Tokyo)", ":semanticCommits"],
+  "description": [
+    "見るのは GitHub Actions と Gradle の wrapper(根・fabric/・paper/)だけ(#239)。Mod・Minecraft・ローダ・組み立ての依存の版は、パックとサーバが積む版に合わせて手で上げるので、ほかの manager は動かさない。",
+    "リリースノートを PR に載せない(fetchChangeLogs: off)。リリースノートはほかのリポジトリの Issue・PR を大量に指すので、PR の本文を見る public-scan が必ず赤になる。中身は PR の中のリンクから読む。",
+    "出たばかりの版は 3 日待つ(release の job は書き込みの権限を持つ)。major は Dependency Dashboard で選んだものだけ PR にする。"
+  ],
+  "enabledManagers": ["github-actions", "gradle-wrapper"],
+  "fetchChangeLogs": "off",
+  "minimumReleaseAge": "3 days",
+  "schedule": ["* 10-16 * * 1-5"],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

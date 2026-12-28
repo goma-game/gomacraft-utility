@@ -13,6 +13,7 @@ import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import gomacraft.utility.netlist.StockAnswers;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -70,6 +71,8 @@ public final class OccServerStock {
             new QueryGate<>(MIN_INTERVAL_MS, OccStockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93 の形)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("occultism");
+    /** 答えの組み立ての守り(1 つの問いの例外で、全員の数を止めない —— #240)。 */
+    private static final StockAnswers ANSWERS = new StockAnswers("Occultism");
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
     private static volatile boolean loggedFailure;
 
@@ -123,6 +126,10 @@ public final class OccServerStock {
 
     /** 答えを作る(品ごとに、届く倉庫のうち一番多い数)。 */
     static OccStockPayloads.Reply answer(ServerPlayer player, List<NetworkListChannel.ItemKey> keys) {
+        return ANSWERS.orUnreachable(() -> read(player, keys), OccStockPayloads.Reply::unreachable);
+    }
+
+    private static OccStockPayloads.Reply read(ServerPlayer player, List<NetworkListChannel.ItemKey> keys) {
         List<IStorageController> controllers = controllers(player);
         if (controllers.isEmpty()) {
             return OccStockPayloads.Reply.unreachable();

@@ -34,6 +34,13 @@ class TextWrapTest {
     }
 
     @Test
+    void anOpeningBracketMovesToTheNextLineWithTheWordAfterIt() {
+        // 幅 48: 「あいう（」(36)の後に「Cloud」(30)が入らない。括弧だけを前の行に残さない(#236)
+        List<String> lines = TextWrap.wrap("あいう（Cloud）かき", TextWrapTest::width, 48);
+        assertEquals(List.of("あいう", "（Cloud）", "かき"), lines);
+    }
+
+    @Test
     void keepsAsciiWordsAndHonoursNewlines() {
         List<String> lines = TextWrap.wrap("Explorer's Compass の検索\n次の行", TextWrapTest::width, 60);
         assertTrue(lines.contains("次の行"), lines.toString());
