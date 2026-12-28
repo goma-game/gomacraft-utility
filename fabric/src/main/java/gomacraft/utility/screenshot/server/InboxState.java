@@ -6,6 +6,7 @@ import gomacraft.utility.screenshot.ScreenshotRules.Result;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * 受けている途中の送りの帳簿(サーバの主スレッドだけが触る)。Minecraft に依らないので JUnit で確かめる。
@@ -61,35 +62,32 @@ public final class InboxState {
         comments.put(player, new Pending(upload, text));
     }
 
-    /**
-     * 今は新しい送りを始められないか(1 人 1 本・間隔・全体の本数)。始められれば null。{@link #accept} も同じ判定で断る。
-     * 呼び手は、断ると決まっている送りのために置き場を読まないよう、先にこれを問う(#241)。
-     */
-    public Result refusal(UUID player, long now) {
-        if (uploads.containsKey(player)) {
-            return Result.BUSY;
-        }
-        Long last = lastStart.get(player);
-        if (last != null && now - last < ScreenshotRules.COOLDOWN_MILLIS) {
-            return Result.COOLDOWN;
-        }
-        return uploads.size() + writing >= ScreenshotRules.MAX_IN_FLIGHT ? Result.BUSY : null;
+    /** 置き場の答えが決まっている形(試験が使う)。 */
+    Step accept(UUID player, int upload, int total, int index, int target, byte[] data, long now, boolean spoolFull) {
+        return accept(player, upload, total, index, target, data, now, () -> spoolFull ? Result.SPOOL_FULL : null);
     }
 
     /**
      * 1 個の切れ端を受ける。
      *
-     * @param spoolFull 置き場が上限に達しているか(最初の切れ端でだけ見る)
+     * @param spool 置き場が受けられない理由(受けられれば null)。最初の切れ端で、間隔・本数・大きさ・画像の印の確かめを
+     *              全部通ったときにだけ問う(断ると決まっている送りのために、置き場のフォルダを読まない —— #241)
      */
     public Step accept(UUID player, int upload, int total, int index, int target, byte[] data, long now,
-            boolean spoolFull) {
+            Supplier<Result> spool) {
         Upload current = uploads.get(player);
         if (index == 0) {
             Pending pending = comments.remove(player);
             String comment = pending != null && pending.upload == upload ? pending.text : "";
-            Result refusal = refusal(player, now);
-            if (refusal != null) {
-                return Step.reply(refusal);
+            if (current != null) {
+                return Step.reply(Result.BUSY);
+            }
+            Long last = lastStart.get(player);
+            if (last != null && now - last < ScreenshotRules.COOLDOWN_MILLIS) {
+                return Step.reply(Result.COOLDOWN);
+            }
+            if (uploads.size() + writing >= ScreenshotRules.MAX_IN_FLIGHT) {
+                return Step.reply(Result.BUSY);
             }
             if (ScreenshotRules.Target.of(target).isEmpty()) {
                 // 知らない行き先は受けない(チャンネルを選ぶのはサーバの外の Bot の宣言だけ)
@@ -105,8 +103,9 @@ public final class InboxState {
             if (ScreenshotRules.sniff(data).isEmpty()) {
                 return Step.reply(Result.BAD_IMAGE);
             }
-            if (spoolFull) {
-                return Step.reply(Result.SPOOL_FULL);
+            Result blocked = spool.get();
+            if (blocked != null) {
+                return Step.reply(blocked);
             }
             current = new Upload(upload, total, target, comment, now);
             uploads.put(player, current);
