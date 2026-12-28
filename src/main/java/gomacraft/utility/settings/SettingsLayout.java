@@ -273,6 +273,8 @@ public final class SettingsLayout {
                                 feature(ChatImageFeatures.LINK)),
                         group("location", List.of(),
                                 feature(gomacraft.utility.location.LocationFeatures.SHARE)),
+                        group("recipe_view", List.of(),
+                                feature(gomacraft.utility.oresurvey.OreSurvey.ID)),
                         group("text", List.of(),
                                 feature(SearchFeatures.MCJTYLIB_TEXT)))),
                 // 遊ぶ人が触らなくてよいもの: 重さと不具合の直し(困ったときに切るためのもの)

@@ -404,5 +404,13 @@
   "gomacraft_utility.location.overworld": "オーバーワールド",
   "gomacraft_utility.location.the_nether": "ネザー",
   "gomacraft_utility.location.the_end": "エンド",
-  "gomacraft_utility.settings.group.location": "座標"
+  "gomacraft_utility.settings.group.location": "座標",
+  "emi.category.gomacraft_utility.ore_survey": "【仮】鉱石の実測",
+  "gomacraft_utility.settings.group.recipe_view": "【仮】レシピ画面",
+  "gomacraft_utility.feature.ore_survey": "【仮】鉱石の実測",
+  "gomacraft_utility.feature.ore_survey.tooltip": "【仮】サーバーが数えた鉱石の量と高さを、EMI の「鉱石の実測」に表示します。",
+  "gomacraft_utility.ore_survey.per_chunk": "【仮】%s 個/チャンク",
+  "gomacraft_utility.ore_survey.best": "【仮】最多 Y %s～%s",
+  "gomacraft_utility.ore_survey.sampled": "【仮】%s チャンクを数えた平均",
+  "gomacraft_utility.ore_survey.bar": "【仮】Y %s～%s: %s 個/チャンク"
 }

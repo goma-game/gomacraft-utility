@@ -404,5 +404,13 @@
   "gomacraft_utility.location.overworld": "Overworld",
   "gomacraft_utility.location.the_nether": "Nether",
   "gomacraft_utility.location.the_end": "End",
-  "gomacraft_utility.settings.group.location": "Location"
+  "gomacraft_utility.settings.group.location": "Location",
+  "emi.category.gomacraft_utility.ore_survey": "[Draft] Ore Survey",
+  "gomacraft_utility.settings.group.recipe_view": "[Draft] Recipe screen",
+  "gomacraft_utility.feature.ore_survey": "[Draft] Ore survey",
+  "gomacraft_utility.feature.ore_survey.tooltip": "[Draft] Shows how many ores the server counted, and at which height, in the Ore Survey category of EMI.",
+  "gomacraft_utility.ore_survey.per_chunk": "[Draft] %s/chunk",
+  "gomacraft_utility.ore_survey.best": "[Draft] Most at Y %s to %s",
+  "gomacraft_utility.ore_survey.sampled": "[Draft] Average of %s counted chunks",
+  "gomacraft_utility.ore_survey.bar": "[Draft] Y %s to %s: %s/chunk"
 }
