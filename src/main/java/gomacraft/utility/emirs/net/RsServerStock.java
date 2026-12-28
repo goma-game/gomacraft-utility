@@ -23,6 +23,7 @@ import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import gomacraft.utility.netlist.StockAnswers;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
 import java.util.ArrayList;
@@ -69,6 +70,8 @@ public final class RsServerStock {
             new QueryGate<>(MIN_INTERVAL_MS, RsStockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("rs");
+    /** 答えの組み立ての守り(1 つの問いの例外で、全員の数を止めない —— #240)。 */
+    private static final StockAnswers ANSWERS = new StockAnswers("Refined Storage");
     private static final Logger LOGGER = LoggerFactory.getLogger(GomacraftUtility.MOD_ID);
     private static final Set<String> LOGGED_TERMINALS = ConcurrentHashMap.newKeySet();
 
@@ -123,6 +126,10 @@ public final class RsServerStock {
 
     /** 答えを作る。 */
     public static RsStockPayloads.Reply answer(ServerPlayer player, List<PlatformResourceKey> keys) {
+        return ANSWERS.orUnreachable(() -> read(player, keys), RsStockPayloads.Reply::unreachable);
+    }
+
+    private static RsStockPayloads.Reply read(ServerPlayer player, List<PlatformResourceKey> keys) {
         Network network = reachableNetwork(player);
         if (network == null) {
             return RsStockPayloads.Reply.unreachable();

@@ -12,6 +12,7 @@ import gomacraft.utility.emiae.net.CuriosStacks;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import gomacraft.utility.netlist.StockAnswers;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -92,6 +93,8 @@ public final class RftServerStock {
     private static volatile boolean loggedFailure;
     /** 網の在庫の一覧の channel(#93 の形)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("rftools");
+    /** 答えの組み立ての守り(1 つの問いの例外で、全員の数を止めない —— #240)。 */
+    private static final StockAnswers ANSWERS = new StockAnswers("RFTools Storage");
     /** スキャナー → 合計の表(弱い参照。壊したスキャナーを残さない)。 */
     private static final Map<StorageScannerTileEntity, Table> TABLES = new WeakHashMap<>();
 
@@ -152,6 +155,10 @@ public final class RftServerStock {
      * 一覧の決まり {@code NetworkLists} と同じ)。
      */
     static RftStockPayloads.Reply answer(ServerPlayer player, List<RftStockPayloads.Key> keys) {
+        return ANSWERS.orUnreachable(() -> read(player, keys), RftStockPayloads.Reply::unreachable);
+    }
+
+    private static RftStockPayloads.Reply read(ServerPlayer player, List<RftStockPayloads.Key> keys) {
         List<StorageScannerTileEntity> scanners = scanners(player);
         if (scanners.isEmpty()) {
             return RftStockPayloads.Reply.unreachable();

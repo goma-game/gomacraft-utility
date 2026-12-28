@@ -15,6 +15,7 @@ import gomacraft.utility.feature.FeatureRegistry;
 import gomacraft.utility.netlist.NetworkListChannel;
 import gomacraft.utility.netlist.NetworkListServer;
 import gomacraft.utility.netlist.NetworkListSources;
+import gomacraft.utility.netlist.StockAnswers;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Item;
@@ -52,7 +53,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
  * いる間、接続の確かめ({@code consumeIdlePower(SIMULATE)})の中で端末の充電を進める処理が走り、ネットワークの
  * 電力を引く(ae2wtlib の仕組み。問いの間隔の下限 1 秒に 1 回まで)。
  * ⚠ 1 つの端末の判定で例外が出ても(アドオンの端末の作りの違いなど)、その端末だけを飛ばす。機能ごと止めると、
- * 全員の在庫数が再起動まで消えるため。
+ * 全員の在庫数が再起動まで消えるため。在庫の数を読む所の例外も同じ理由で、その問いだけを「届かない」で返す
+ * ({@link StockAnswers} —— #240)。
  *
  * <p>同じ機能が、端末を開いていないときの「作れるもの」のための網の在庫の一覧も答える(#93。channel {@link #LIST_CHANNEL}。
  * こちらは持っている端末がつながる網を全部探す —— {@link #reachableGrids}。重さと大きさの扱いは
@@ -74,6 +76,8 @@ public final class ServerStock {
     private static final QueryGate<ServerPlayer, AEKey> GATE = new QueryGate<>(MIN_INTERVAL_MS, StockPayloads.MAX_KEYS);
     /** 網の在庫の一覧の channel(#93)。 */
     static final NetworkListChannel LIST_CHANNEL = new NetworkListChannel("ae");
+    /** 答えの組み立ての守り(1 つの問いの例外で、全員の数を止めない —— #240)。 */
+    private static final StockAnswers ANSWERS = new StockAnswers("AE2");
 
     private ServerStock() {
     }
@@ -131,7 +135,7 @@ public final class ServerStock {
 
     /** 網の見つけ方を受け取る形(自己検査が、例外を投げる網を渡す)。 */
     public static StockPayloads.Reply answer(Supplier<IGrid> network, List<AEKey> keys) {
-        return read(network.get(), keys);
+        return ANSWERS.orUnreachable(() -> read(network.get(), keys), StockPayloads.Reply::unreachable);
     }
 
     private static StockPayloads.Reply read(IGrid grid, List<AEKey> keys) {
