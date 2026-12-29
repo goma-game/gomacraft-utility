@@ -132,6 +132,7 @@
     "enderdrives_primary_cache.DuplicateCellGuardMixin",
     "enderdrives_primary_cache.GridMixin",
     "enderdrives_primary_cache.DriveBlockEntityMixin",
-    "sophisticated_slot_index.ControllerBlockEntityBaseMixin"
+    "sophisticated_slot_index.ControllerBlockEntityBaseMixin",
+    "idle_chunk_autosave.ChunkMapMixin"
   ]
 }
