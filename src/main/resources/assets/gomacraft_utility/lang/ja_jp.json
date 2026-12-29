@@ -408,7 +408,7 @@
   "emi.category.gomacraft_utility.ore_survey": "鉱石の実測",
   "gomacraft_utility.settings.group.recipe_view": "レシピ閲覧",
   "gomacraft_utility.feature.ore_survey": "鉱石の実測",
-  "gomacraft_utility.feature.ore_survey.tooltip": "サーバが実際に数えた鉱石の量と高さをEMIに表示します。鉱石や落とし物のレシピから閲覧できます。サーバ側にも必要で、最初は空ですが、新しい地形が生成されるとデータが増えます。",
+  "gomacraft_utility.feature.ore_survey.tooltip": "サーバーが実際に数えた鉱石の量と高さを EMI に表示します。鉱石やドロップ品のレシピから見られます。サーバー側にも必要で、最初は空ですが、新しい地形が生成されるとデータが増えます。",
   "gomacraft_utility.ore_survey.per_chunk": "%s/チャンク",
   "gomacraft_utility.ore_survey.best": "最多: Y %s〜%s",
   "gomacraft_utility.ore_survey.sampled": "実測: %s チャンク",
