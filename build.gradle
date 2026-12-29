@@ -224,8 +224,8 @@ dependencies {
     compileOnly "curse.maven:cyclops-core-232758:${cyclopscore_file}"
     compileOnly "curse.maven:common-capabilities-247007:${commoncapabilities_file}"
 
-    // transparent_block_entities: Brandon's Core の半透明の描き手の型と、描く段の当て先(プロジェクト 231382。
-    // sha1 は追加時にパックの jar と照らす)。依存の CodeChickenLib などの型は使わないので引かない
+    // transparent_block_entities: Brandon's Core の半透明の描き手の型と、描く段の当て先(プロジェクト 231382)。
+    // 依存の CodeChickenLib などの型は使わないので引かない
     compileOnly("curse.maven:brandons-core-231382:${brandonscore_file}") { transitive = false }
     testRuntimeOnly("curse.maven:brandons-core-231382:${brandonscore_file}") { transitive = false }
 

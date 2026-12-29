@@ -18,13 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** ブロックの描画の振り分けで、半透明の部分を持つものを控える(理由は {@link TransparentBlockEntities})。 */
 @Mixin(BlockEntityRenderDispatcher.class)
 public abstract class BlockEntityRenderDispatcherMixin {
-    @Group(name = "gomacraft_utility$transparent_block_entities$seen", min = 1)
+    @Group(name = "gomacraft_utility$transparent_block_entities$passed", min = 1)
     @Inject(method = "setupAndRender", at = @At("HEAD"), require = 0)
-    private static void gomacraftUtility$seen(BlockEntityRenderer<?> renderer, BlockEntity block, float partialTick,
+    private static void gomacraftUtility$passed(BlockEntityRenderer<?> renderer, BlockEntity block, float partialTick,
             PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
         // どのブロックでも通るので、型だけを先に見る
-        if (renderer instanceof BlockEntityRendererTransparent) {
-            Features.guard(TransparentBlockEntities.ID, () -> MissedRenders.seen(block));
+        if (renderer instanceof BlockEntityRendererTransparent<?> transparent) {
+            Features.guard(TransparentBlockEntities.ID, () -> MissedRenders.passed(block, transparent));
         }
     }
 }
