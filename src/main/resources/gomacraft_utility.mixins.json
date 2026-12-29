@@ -11,6 +11,7 @@
     "merrymaking_shape_cache.MMHShapesCombineMixin"
   ],
   "client": [
+    "emi_recipe_table_size.EmiRecipesManagerMixin",
     "botanypots_recipe_cache.RecipeCacheMixin",
     "emi_ae_stock.EmiScreenSpaceMixin",
     "emi_ars_stock.EmiScreenSpaceArsMixin",
