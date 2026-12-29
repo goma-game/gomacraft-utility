@@ -121,6 +121,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.emi_tag_ingredient_index.EmiTagIngredientIndex());
         // 段 3(重さ)。EMI が作業台のレシピの残る品を調べる処理を、既定の形のレシピでは格子を組まずに行う(#75)
         features.add(new gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders());
+        // 重さ: EMI のレシピの準備の終わりの表の写しで、写し先の大きさを先に合わせる(#245)
+        features.add(new gomacraft.utility.features.emi_recipe_table_size.EmiRecipeTableSize());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
