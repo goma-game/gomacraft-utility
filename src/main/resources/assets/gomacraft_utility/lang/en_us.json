@@ -241,6 +241,8 @@
   "gomacraft_utility.feature.emi_tag_ingredient_index.tooltip": "Speeds up processing tagged recipe ingredients while EMI loads.",
   "gomacraft_utility.feature.emi_crafting_remainders": "Faster EMI remainder check",
   "gomacraft_utility.feature.emi_crafting_remainders.tooltip": "Speeds up checking items left behind after crafting while EMI loads.",
+  "gomacraft_utility.feature.emi_recipe_table_size": "Faster EMI Recipe Table Setup",
+  "gomacraft_utility.feature.emi_recipe_table_size.tooltip": "Prevents EMI's end-of-load recipe table build from slowing down sharply with many items. Displayed recipes are unchanged.",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
   "gomacraft_utility.feature.screenshot_share.tooltip": "Shows a post button in chat when you take a screenshot. Whether images go through the server or a relay service (Cloudflare) depends on server settings.",
   "key.gomacraft_utility.ae2_fill_search": "Send hovered item to terminal search",
@@ -404,5 +406,13 @@
   "gomacraft_utility.location.overworld": "Overworld",
   "gomacraft_utility.location.the_nether": "Nether",
   "gomacraft_utility.location.the_end": "End",
-  "gomacraft_utility.settings.group.location": "Location"
+  "gomacraft_utility.settings.group.location": "Location",
+  "emi.category.gomacraft_utility.ore_survey": "Measured Ores",
+  "gomacraft_utility.settings.group.recipe_view": "Recipe Viewer",
+  "gomacraft_utility.feature.ore_survey": "Measured Ores",
+  "gomacraft_utility.feature.ore_survey.tooltip": "Shows server-measured ore averages per chunk and height distribution in EMI. Open a recipe for an ore or its drop to view. Requires this mod on the server; starts empty and grows as new terrain generates.",
+  "gomacraft_utility.ore_survey.per_chunk": "%s/chunk",
+  "gomacraft_utility.ore_survey.best": "Peak: Y %s to %s",
+  "gomacraft_utility.ore_survey.sampled": "Measured: %s chunks",
+  "gomacraft_utility.ore_survey.bar": "Y %s to %s: %s/chunk"
 }

@@ -5,6 +5,8 @@ import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
 import gomacraft.utility.Features;
 import gomacraft.utility.emiae.EmiAeFeatures;
+import gomacraft.utility.oresurvey.OreSurvey;
+import gomacraft.utility.oresurvey.client.OreSurveyEmi;
 
 /**
  * EMI の公開の差し込み口(EMI が注釈を探して呼ぶ)。
@@ -19,5 +21,6 @@ public final class GomacraftEmiPlugin implements EmiPlugin {
         // EMI の読み直しのたびに呼ばれる。止めている間に呼ばれても、動かし直したら効くように、止めているかは見ない
         // (中身は CraftConfirmBounds が毎回 guard で分ける)
         Features.registry().guardLoaded(EmiAeFeatures.CRAFT_CONFIRM, () -> CraftConfirmBounds.register(registry));
+        Features.registry().guardLoaded(OreSurvey.ID, () -> OreSurveyEmi.register(registry));
     }
 }

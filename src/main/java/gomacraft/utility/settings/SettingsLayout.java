@@ -13,6 +13,7 @@ import gomacraft.utility.features.ae2_repo_update_batch.Ae2RepoUpdateBatch;
 import gomacraft.utility.features.emi_search_tooltip_cache.EmiSearchTooltipCache;
 import gomacraft.utility.features.ars_emi_enchantable_cache.ArsEmiEnchantableCache;
 import gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders;
+import gomacraft.utility.features.emi_recipe_table_size.EmiRecipeTableSize;
 import gomacraft.utility.features.emi_tag_ingredient_index.EmiTagIngredientIndex;
 import gomacraft.utility.features.merrymaking_shape_cache.MerrymakingShapeCache;
 import gomacraft.utility.features.dh_server_switch.DhServerSwitch;
@@ -273,6 +274,8 @@ public final class SettingsLayout {
                                 feature(ChatImageFeatures.LINK)),
                         group("location", List.of(),
                                 feature(gomacraft.utility.location.LocationFeatures.SHARE)),
+                        group("recipe_view", List.of(),
+                                feature(gomacraft.utility.oresurvey.OreSurvey.ID)),
                         group("text", List.of(),
                                 feature(SearchFeatures.MCJTYLIB_TEXT)))),
                 // 遊ぶ人が触らなくてよいもの: 重さと不具合の直し(困ったときに切るためのもの)
@@ -289,6 +292,7 @@ public final class SettingsLayout {
                                 feature(BotanyPotsRecipeCache.ID),
                                 feature(EmiTagIngredientIndex.ID),
                                 feature(EmiCraftingRemainders.ID),
+                                feature(EmiRecipeTableSize.ID),
                                 feature(TtfGlyphLock.ID)),
                         group("connection", List.of(),
                                 feature(VanillaServerJoin.ID),
