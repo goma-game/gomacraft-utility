@@ -243,6 +243,8 @@
   "gomacraft_utility.feature.emi_crafting_remainders.tooltip": "EMI 読み込み時に、クラフト後に残るアイテムの処理を速くします。",
   "gomacraft_utility.feature.emi_recipe_table_size": "EMI レシピ表の準備を高速化",
   "gomacraft_utility.feature.emi_recipe_table_size.tooltip": "読み込みの終わりに EMI がレシピの表を作る処理で、アイテムの種類が多いときに急激に重くなる問題を防ぎます。表示内容は変わりません。",
+  "gomacraft_utility.feature.transparent_block_entities": "【仮】Draconic のリアクターコアを表示",
+  "gomacraft_utility.feature.transparent_block_entities.tooltip": "【仮】Sodium があると見えない、Draconic Evolution のリアクターコアを描きます。",
   "gomacraft_utility.feature.screenshot_share": "Discord に投稿",
   "gomacraft_utility.feature.screenshot_share.tooltip": "スクショを撮るとチャットに投稿ボタンが出ます。サーバー経由か中継サービス（Cloudflare）経由かは、サーバー側の設定で決まります。",
   "key.gomacraft_utility.ae2_fill_search": "ホバー中のアイテムをターミナルの検索欄に入力",

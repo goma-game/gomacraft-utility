@@ -243,6 +243,8 @@
   "gomacraft_utility.feature.emi_crafting_remainders.tooltip": "Speeds up checking items left behind after crafting while EMI loads.",
   "gomacraft_utility.feature.emi_recipe_table_size": "Faster EMI Recipe Table Setup",
   "gomacraft_utility.feature.emi_recipe_table_size.tooltip": "Prevents EMI's end-of-load recipe table build from slowing down sharply with many items. Displayed recipes are unchanged.",
+  "gomacraft_utility.feature.transparent_block_entities": "[Draft] Show Draconic reactor cores",
+  "gomacraft_utility.feature.transparent_block_entities.tooltip": "[Draft] Draws the Draconic Evolution reactor core, which is invisible when Sodium is installed.",
   "gomacraft_utility.feature.screenshot_share": "Post to Discord",
   "gomacraft_utility.feature.screenshot_share.tooltip": "Shows a post button in chat when you take a screenshot. Whether images go through the server or a relay service (Cloudflare) depends on server settings.",
   "key.gomacraft_utility.ae2_fill_search": "Send hovered item to terminal search",

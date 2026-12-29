@@ -125,6 +125,8 @@ public final class Features {
         features.add(new gomacraft.utility.features.emi_crafting_remainders.EmiCraftingRemainders());
         // 重さ: EMI のレシピの準備の終わりの表の写しで、写し先の大きさを先に合わせる(#245)
         features.add(new gomacraft.utility.features.emi_recipe_table_size.EmiRecipeTableSize());
+        // 不具合: Sodium が在ると見えない、Draconic Evolution のリアクターのコアなどを描く(#254)
+        features.add(new gomacraft.utility.features.transparent_block_entities.TransparentBlockEntities());
         // 段 4(スクショの Discord への投稿)
         features.addAll(ScreenshotFeatures.all());
         // チャットの Discord の画像をゲームの中で見る・チャットの URL をリンクにする(#47)
