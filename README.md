@@ -7,7 +7,7 @@ gomacraft サーバー向けのユーティリティ Mod です。NeoForge 版�
 - **ストレージ・EMI 連携と検索（NeoForge 版）**: Applied Energistics 2・Refined Storage・Integrated Terminals・Ars Nouveau・Mekanism QIO・Occultism・Create Stock Keeper・RFTools Storage に対応した英語名検索、共有検索履歴、F キー検索・検索同期切替、EMI 上での在庫数表示や取り出し・クラフト・注文連携など。Nature's Compass / Explorer's Compass の検索拡張にも対応しています
 - **Discord 連携・チャット機能（NeoForge / Fabric 共通）**: スクリーンショットの Discord 投稿（チャット上のボタンから手動投稿、または設定による撮影時の自動投稿）、チャット内の Discord 画像プレビュー・ゲーム内拡大表示、URL（http / https）のリンク化
 - **座標共有（NeoForge / Fabric 共通）**: JourneyMap で座標をチャット共有した際に、コピーしやすい形式の座標と Web マップ（BlueMap）のリンクを付与します（ネザーと他ディメンションをまたぐ共有には付きません）。操作設定からキーを割り当てれば、現在地の座標をチャット欄へ入力することも可能です。マップリンクを使うには、サーバー側で `map_links` 機能を有効にし、`config/gomacraft_utility-map_links.toml` に URL を設定してください。
-- **軽量化・不具合修正（NeoForge 版）**: AE2 ターミナルの並べ替え最適化、EMI / JEI 読み込みのキャッシュ最適化、Refined Storage のツールチップエラー修正、TTF フォント読み込み保護など
+- **軽量化・不具合修正（NeoForge 版）**: AE2 ターミナルの並べ替え最適化、EMI / JEI 読み込みのキャッシュ最適化、Refined Storage のツールチップエラー修正、TTF フォント読み込み保護、Sophisticated 系コントローラーに AE2 等を接続した際のスロット探索軽量化など
 
 ## スクリーンショット投稿の送り先
 
