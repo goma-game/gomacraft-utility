@@ -168,7 +168,7 @@ def compare(region, record, dimension):
             saved[y // 8] += v
         mine = {int(k): v for k, v in d['ores'].get(name, {}).items()}
         if name not in d['ores']:
-            print('⚠ 記録に無い(c:ores のタグが無いブロックなら正しい): %s %d 個' % (name, sum(saved.values())))
+            print('⚠ 記録に無い(c:ores と c:ores/<種類> のタグが無いブロックなら正しい): %s %d 個' % (name, sum(saved.values())))
         elif any(saved.get(b, 0) != mine.get(b, 0) for b in set(saved) | set(mine)):
             bad = True
             print('NG: %s 記録 %s / 保存 %s' % (name, dict(sorted(mine.items())), dict(sorted(saved.items()))))

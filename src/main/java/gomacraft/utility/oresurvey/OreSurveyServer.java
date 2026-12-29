@@ -39,7 +39,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -227,12 +226,19 @@ public final class OreSurveyServer {
         Set<BlockState> states = oreStates;
         if (states == null) {
             states = Collections.newSetFromMap(new IdentityHashMap<>());
-            for (Holder<Block> block : BuiltInRegistries.BLOCK.getTagOrEmpty(Tags.Blocks.ORES)) {
-                states.addAll(block.value().getStateDefinition().getPossibleStates());
+            // 親の c:ores に入れず、c:ores/<種類> だけに入れる Mod がある(Allthemodium の 3 種)ので、子のタグも見る
+            for (Holder<Block> block : BuiltInRegistries.BLOCK.holders().toList()) {
+                if (block.tags().anyMatch(tag -> isOres(tag.location()))) {
+                    states.addAll(block.value().getStateDefinition().getPossibleStates());
+                }
             }
             oreStates = states;
         }
         return states;
+    }
+
+    private static boolean isOres(ResourceLocation tag) {
+        return tag.getNamespace().equals("c") && (tag.getPath().equals("ores") || tag.getPath().startsWith("ores/"));
     }
 
     /** 1 つのチャンクの数えかけ。 */
