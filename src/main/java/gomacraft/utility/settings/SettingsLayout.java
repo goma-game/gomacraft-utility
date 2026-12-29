@@ -22,6 +22,7 @@ import gomacraft.utility.features.server_switch_logout.ServerSwitchLogout;
 import gomacraft.utility.features.sophisticated_replaced_recipe_index.SophisticatedReplacedRecipeIndex;
 import gomacraft.utility.features.minecolonies_jei_filter_cache.MinecoloniesJeiFilterCache;
 import gomacraft.utility.features.botanypots_recipe_cache.BotanyPotsRecipeCache;
+import gomacraft.utility.features.transparent_block_entities.TransparentBlockEntities;
 import gomacraft.utility.features.ttf_glyph_lock.TtfGlyphLock;
 import gomacraft.utility.features.vanilla_server_join.VanillaServerJoin;
 import gomacraft.utility.features.vanilla_server_join_adastra_gravity.VanillaServerJoinAdAstraGravity;
@@ -293,7 +294,8 @@ public final class SettingsLayout {
                                 feature(EmiTagIngredientIndex.ID),
                                 feature(EmiCraftingRemainders.ID),
                                 feature(EmiRecipeTableSize.ID),
-                                feature(TtfGlyphLock.ID)),
+                                feature(TtfGlyphLock.ID),
+                                feature(TransparentBlockEntities.ID)),
                         group("connection", List.of(),
                                 feature(VanillaServerJoin.ID),
                                 feature(VanillaServerJoinSendGuard.ID),

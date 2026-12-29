@@ -12,6 +12,8 @@
   ],
   "client": [
     "emi_recipe_table_size.EmiRecipesManagerMixin",
+    "transparent_block_entities.BCClientEventHandlerMixin",
+    "transparent_block_entities.BlockEntityRenderDispatcherMixin",
     "botanypots_recipe_cache.RecipeCacheMixin",
     "emi_ae_stock.EmiScreenSpaceMixin",
     "emi_ars_stock.EmiScreenSpaceArsMixin",

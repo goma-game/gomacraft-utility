@@ -224,6 +224,11 @@ dependencies {
     compileOnly "curse.maven:cyclops-core-232758:${cyclopscore_file}"
     compileOnly "curse.maven:common-capabilities-247007:${commoncapabilities_file}"
 
+    // transparent_block_entities: Brandon's Core の半透明の描き手の型と、描く段の当て先(プロジェクト 231382)。
+    // 依存の CodeChickenLib などの型は使わないので引かない
+    compileOnly("curse.maven:brandons-core-231382:${brandonscore_file}") { transitive = false }
+    testRuntimeOnly("curse.maven:brandons-core-231382:${brandonscore_file}") { transitive = false }
+
     // emi_create_stock・emi_create_order・create_english_search と Create の検索の機能: Create の Stock Keeper の在庫の
     // 要求の画面の写しと検索を読む。画面の型は catnip(Create が jar の中に持つ Ponder の jar にある)の型を使うので、
     // Ponder も組み立てにだけ積む(依存は引かない)
