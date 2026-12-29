@@ -69,6 +69,8 @@ public final class Features {
         features.addAll(gomacraft.utility.emicreate.EmiCreateFeatures.all());
         // EMI と RFTools Storage のストレージ スキャナー(#132。在庫の数はサーバへ問い合わせる)
         features.addAll(gomacraft.utility.emirft.EmiRftFeatures.all());
+        // 鉱石が実際にどの高さにどれだけ在るかを、サーバが数えて EMI に出す(#237)
+        features.add(new gomacraft.utility.oresurvey.OreSurvey());
         // 段 3(動作まわり)。専用サーバでだけ当てる直し
         features.add(new gomacraft.utility.features.mekagun_server.MekaGunServerFix());
         // サーバの重さ: EnderDrives の代表のセルの答えを同じ tick の中で使い回す。専用サーバだけ

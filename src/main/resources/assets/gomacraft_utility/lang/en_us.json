@@ -406,5 +406,13 @@
   "gomacraft_utility.location.overworld": "Overworld",
   "gomacraft_utility.location.the_nether": "Nether",
   "gomacraft_utility.location.the_end": "End",
-  "gomacraft_utility.settings.group.location": "Location"
+  "gomacraft_utility.settings.group.location": "Location",
+  "emi.category.gomacraft_utility.ore_survey": "Measured Ores",
+  "gomacraft_utility.settings.group.recipe_view": "Recipe Viewer",
+  "gomacraft_utility.feature.ore_survey": "Measured Ores",
+  "gomacraft_utility.feature.ore_survey.tooltip": "Shows server-measured ore averages per chunk and height distribution in EMI. Open a recipe for an ore or its drop to view. Requires this mod on the server; starts empty and grows as new terrain generates.",
+  "gomacraft_utility.ore_survey.per_chunk": "%s/chunk",
+  "gomacraft_utility.ore_survey.best": "Peak: Y %s to %s",
+  "gomacraft_utility.ore_survey.sampled": "Measured: %s chunks",
+  "gomacraft_utility.ore_survey.bar": "Y %s to %s: %s/chunk"
 }
